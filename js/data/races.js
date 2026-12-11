@@ -142,7 +142,7 @@ window.RACAS = [
     ]
   },
   {
-    id: 'elfo', nome: 'Elfo', tamanho: 'Médio', deslocamento: 9, visaoEscuro: 0, deslocamentoSuposto: true,
+    id: 'elfo', nome: 'Elfo', tamanho: 'Médio', deslocamento: 9, visaoEscuro: 0,
     asi: [{ label: '+2 Des', fixo: { des: 2 } }],
     idiomas: 2, periciasFixas: ['Percepção'],
     tracos: [
@@ -211,7 +211,7 @@ window.RACAS = [
     ]
   },
   {
-    id: 'hobgoblin', nome: 'Hobgoblin', tamanho: 'Médio', deslocamento: 9, visaoEscuro: 0, deslocamentoSuposto: true,
+    id: 'hobgoblin', nome: 'Hobgoblin', tamanho: 'Médio', deslocamento: 9, visaoEscuro: 0,
     asi: [{ label: '+2 Int, +1 For', fixo: { int: 2, for: 1 } }],
     idiomas: 1,
     proficiencias: { armaduras: ['Leves'] },
