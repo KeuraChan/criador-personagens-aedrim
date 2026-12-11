@@ -289,3 +289,17 @@ header,.passos{animation:surgir .6s ease both}
 .esp-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;margin-bottom:8px}
 .esp-grade .it.esp{border:1px solid var(--line);border-radius:8px;padding:4px 8px;border-top:1px solid var(--line);flex-wrap:wrap;gap:6px}
 .esp-grade .ec{width:auto}
+/* Loja: filtros em linha e tabela com cabeçalho fixo e rolagem */
+.loja-filtros{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.lf-pag{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-weight:400}
+.lf-pag input{width:auto;min-height:0}
+.loja-tab{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.loja-tab table{border-collapse:collapse;width:100%;font-size:14px}
+.loja-tab th{position:sticky;top:0;background:var(--bg3);text-align:left;z-index:1}
+.loja-tab th,.loja-tab td{padding:5px 8px;border-top:1px solid var(--line);vertical-align:middle}
+.loja-tab td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.loja-tab td.det{color:var(--mut);font-size:13px;min-width:160px}
+.loja-tab .loja-q{width:58px;min-height:30px;padding:2px 4px;text-align:center}
+.loja-tab tr.caro td{opacity:.55}
+.loja-tab tr:hover td{background:var(--bg3)}
+#modal .caixa:has(.loja-tab){max-width:1000px}

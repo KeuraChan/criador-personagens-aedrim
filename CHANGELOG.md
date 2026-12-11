@@ -2,6 +2,12 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.0.10
+- Loja em tabela com busca, categorias do Livro do Jogador e filtro "só o que posso pagar".
+- Itens da loja num arquivo próprio (js/data/equipamentos.js), separados por categoria, com peso em kg.
+- Ficha: botão "Abrir loja" no Equipamento; a compra desconta das moedas e, se for arma, entra nos Ataques.
+- "Odre" agora se chama "Cantil" na loja.
+
 ## 1.0.9
 - Escolha de magias: nomes longos quebram sem desalinhar a lista.
 - Tabelas das características (ex.: Surto de Magia Selvagem) mostradas como tabela.
