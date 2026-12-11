@@ -169,3 +169,27 @@ textarea{min-height:110px;resize:vertical}
 @media (max-width:640px){.tal-picker{grid-template-columns:1fr}}
 /* A escolha de talento ocupa a linha inteira, para a prévia ter espaço. */
 .linha>.tal-escolha{flex:1 1 100%}
+/* Dados rolados (Aedrim não usa média): cada resultado no formato do dado. */
+.dados{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.dados figure{margin:0;text-align:center}
+.dados figcaption{font-size:12px;color:var(--mut)}
+svg.dado{width:58px;height:58px;display:block}
+svg.dado polygon,svg.dado rect,svg.dado circle{fill:var(--bg3);stroke:var(--acc);stroke-width:4;stroke-linejoin:round}
+svg.dado .aresta{fill:none;stroke:var(--acc);stroke-width:2;opacity:.55}
+svg.dado text{font:700 34px Cinzel,serif;fill:var(--ink)}
+svg.dado.max polygon,svg.dado.max rect{stroke:#d9a441}
+svg.dado.min text{fill:#b44}
+.painel-dados{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:12px 0}
+/* Escolha "aumentar atributos" ou "talento" no LVL UP: rádios pequenos ao lado do texto. */
+.lvl-asi [role=radiogroup] label{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;margin:4px 16px 4px 0;font-weight:600;cursor:pointer}
+.lvl-asi input[type=radio]{width:18px;height:18px;min-height:18px;margin:0;padding:0;accent-color:var(--acc)}
+/* Caixa "o mestre liberou" da multiclasse. */
+.lvl-liberar{display:flex;align-items:center;gap:8px;margin:6px 0 10px;font-weight:600;cursor:pointer}
+.lvl-liberar input{width:18px;height:18px;min-height:18px;margin:0;padding:0;flex:none;accent-color:var(--acc)}
+/* Aviso sobre a janela principal. */
+.modal.modal2{z-index:20}
+.modal2 .caixa{max-width:480px;border:2px solid var(--acc)}
+/* Cartões de classe nova no LVL UP; bloqueadas com contorno vermelho (clicar mostra o motivo). */
+.mini-cartoes{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.cartao.bloqueada{border:2px solid #c0283d;opacity:.8}
+.cartao.bloqueada small{color:#c0283d}

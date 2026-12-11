@@ -79,7 +79,7 @@ const novoEstado = () => ({
   classeId: null, subclasseId: null, subclasseOutra: '', nivel: 1, classeEscolhas: {},
   pontos: { for: 8, des: 8, con: 8, int: 8, sab: 8, car: 8 },
   antecedenteId: null, antecedenteEscolhas: [], periciasClasse: [], periciasLivres: [], especializacao: [],
-  idiomas: [], riqueza: { modo: 'media', rolagem: null }, compras: [], lojaCat: 'weapon', lojaMsg: '', compSub: '', compMsg: '', opcionais: [], idiomaLeitura: '',
+  idiomas: [], riqueza: { modo: 'rolar', rolagem: null }, compras: [], lojaCat: 'weapon', lojaMsg: '', compSub: '', compMsg: '', opcionais: [], idiomaLeitura: '', pvRolagens: [],
   detalhes: { nome: '', jogador: '', alinhamento: '', idade: '', altura: '', peso: '', aparencia: '', historia: '', tracos: '', ideais: '', vinculos: '', defeitos: '' },
   ficha: null
 });
@@ -203,6 +203,28 @@ function textoAlfabetizacao() {
   if (a.modo === 'uma') return 'Lê e escreve apenas ' + (a.le[0] || '(escolha a língua)') + ' (Inteligência ' + a.int + ').';
   return 'Lê e escreve todas as línguas que conhece.';
 }
+/**
+ * Desenho de um dado com o resultado no meio, no formato do dado (d4 triângulo, d6 quadrado, d8 losango,
+ * d10 pipa, d12 pentágono, d20 hexágono). Regra de Aedrim: não existe "pegar a média", só rolar,
+ * então o resultado aparece como um dado de verdade.
+ */
+function dadoSVG(lados, valor) {
+  const F = {
+    4: '<polygon points="50,6 95,90 5,90"/>',
+    6: '<rect x="10" y="10" width="80" height="80" rx="10"/>',
+    8: '<polygon points="50,3 95,50 50,97 5,50"/><polyline points="5,50 95,50" class="aresta"/>',
+    10: '<polygon points="50,3 94,40 50,97 6,40"/><polyline points="6,40 50,58 94,40" class="aresta"/><line x1="50" y1="58" x2="50" y2="97" class="aresta"/>',
+    12: '<polygon points="50,4 95,37 78,93 22,93 5,37"/><polygon points="50,24 72,40 64,68 36,68 28,40" class="aresta"/>',
+    20: '<polygon points="50,3 93,27 93,73 50,97 7,73 7,27"/><polygon points="50,22 78,70 22,70" class="aresta"/>'
+  }[lados] || '<circle cx="50" cy="50" r="45"/>';
+  const y = lados === 4 ? 70 : lados === 10 ? 48 : lados === 12 ? 56 : 52;
+  const max = valor === lados ? ' max' : valor === 1 ? ' min' : '';
+  return `<svg class="dado${max}" viewBox="0 0 100 100" role="img" aria-label="d${lados}: ${valor}">${F}<text x="50" y="${y}" dominant-baseline="middle" text-anchor="middle">${valor}</text></svg>`;
+}
+/** Vários dados lado a lado, com o tipo embaixo (ex.: 4 × d4). */
+const dadosHTML = (lados, valores) => `<div class="dados">${valores.map(v => `<figure>${dadoSVG(lados, v)}<figcaption>d${lados}</figcaption></figure>`).join('')}</div>`;
+/** Rola um dado de N lados. */
+const rolarDado = lados => 1 + Math.floor(Math.random() * lados);
 /** Deslocamento em metros, considerando sub-raça e traços que aumentam a velocidade. */
 function deslocamento() {
   const r = raca(), s = subraca(); if (!r) return 9;
@@ -220,7 +242,8 @@ function deslocamento() {
 function calcularPV(at) {
   const c = classe(), s = subraca(); if (!c) return 0;
   const cm = mod(at.con), n = E.nivel;
-  let pv = c.dv + cm + (n - 1) * (Math.floor(c.dv / 2) + 1 + cm);
+  // Nível 1: dado máximo. Níveis seguintes: os dados rolados no passo Classe (Aedrim não usa a média).
+  let pv = c.dv + cm + arr(E.pvRolagens).slice(0, n - 1).reduce((t, r) => t + Math.max(1, r + cm), 0);
   if (s?.pvNivel1) pv += s.pvNivel1 + (n - 1) * (s.pvPorNivel || 0);
   if (s?.pvMetadeNivel) pv += Math.ceil(n / 2);
   return Math.max(1, pv);
@@ -250,8 +273,8 @@ function calcularCA(at) {
  */
 function riquezaClasse() {
   const c = classe(); if (!c) return 0;
-  if (E.riqueza.modo === 'rolar' && E.riqueza.rolagem) return E.riqueza.rolagem.total * c.riqueza.mult;
-  return Math.round(c.riqueza.dados * 2.5) * c.riqueza.mult;
+  // Aedrim: a riqueza inicial é sempre rolada (sem média). Antes de rolar, a classe não dá ouro.
+  return E.riqueza.rolagem ? E.riqueza.rolagem.total * c.riqueza.mult : 0;
 }
 /** Características das classes/subclasses retrabalhadas de Aedrim até o nível "ate". */
 function featuresAedrim(chave, ate) {
@@ -598,6 +621,7 @@ function pendencias(passo) {
   if (passo === 'classe') {
     const c = classe(); if (!c) return ['Escolha uma classe.'];
     if (c.nivelSub <= E.nivel && !E.subclasseId) p.push(`Escolha: ${c.rotuloSub}.`);
+    if (E.nivel > 1 && arr(E.pvRolagens).length < E.nivel - 1) p.push('Role os dados de vida dos níveis acima do 1º.');
     if (E.subclasseId === 'outra' && !E.subclasseOutra.trim()) p.push('Escreva o nome da subclasse e o livro.');
     (c.escolhas || []).forEach(e => { if (!E.classeEscolhas[e.id]) p.push(`Escolha: ${e.label}.`); });
   }
@@ -614,6 +638,7 @@ function pendencias(passo) {
     if (E.idiomas.filter(Boolean).length < idiomasInfo().livres) p.push('Escolha todos os idiomas.');
     else if (alfabetizacao().modo === 'uma' && !alfabetizacao().le.length) p.push('Escolha a língua que o personagem sabe ler e escrever.');
   }
+  if (passo === 'riqueza' && !E.riqueza.rolagem) p.push('Role a riqueza inicial da classe.');
   if (passo === 'detalhes' && !E.detalhes.nome.trim()) p.push('Dê um nome ao personagem.');
   return p;
 }
@@ -756,6 +781,7 @@ function telaClasse() {
         ${(c.escolhas || []).map(e => `<div><label>${esc(e.label)}</label>${selectHTML(`data-ce="${e.id}"`, e.opcoes, E.classeEscolhas[e.id])}</div>`).join('')}
       </div>
       ${resumo.length ? `<p><b>No nível ${E.nivel}:</b> ${esc(resumo.join(' · '))}</p>` : ''}
+      ${pvRolagensHTML(c)}
       ${!c.aedrim && c.nivel1 ? `<details><summary>Resumo do 1º nível em português</summary>${tracosHTML(c.nivel1)}</details>` : ''}
       <h3>Características até o nível ${E.nivel}</h3>
       ${!c.aedrim ? '<p class="nota">Texto do SRD 5.1 (já incluído no site, traduzido).</p>' : ''}
@@ -833,12 +859,24 @@ const talentoPrevia = t => t ? `<b>${esc(t.nome)}</b> <span class="nota">(${esc(
  * Por que não só o <select>: a lista nativa não mostra descrição no hover. A prévia é trocada
  * direto no DOM (evento mouseover), sem re-renderizar a tela, para não perder a rolagem da lista.
  */
-function talentosHTML(escolhido) {
+function talentosHTML(escolhido, alvo = 'raca') {
   const tal = talentosPermitidos();
   return `<div class="tal-picker">
-      <div class="tal-lista" role="listbox" aria-label="Talentos">${tal.map(t => `<button type="button" role="option" class="tal-item" data-tal="${esc(t.nome)}" aria-selected="${t.nome === escolhido}">${esc(t.nome)}${t.prereq ? ' <span class="nota">*</span>' : ''}</button>`).join('')}</div>
-      <div class="tal-prev" id="tal-prev">${talentoPrevia(tal.find(t => t.nome === escolhido))}</div>
+      <div class="tal-lista" role="listbox" aria-label="Talentos">${tal.map(t => `<button type="button" role="option" class="tal-item" data-tal="${esc(t.nome)}" data-tal-alvo="${alvo}" aria-selected="${t.nome === escolhido}">${esc(t.nome)}${t.prereq ? ' <span class="nota">*</span>' : ''}</button>`).join('')}</div>
+      <div class="tal-prev">${talentoPrevia(tal.find(t => t.nome === escolhido))}</div>
     </div><p class="nota">* tem pré-requisito.</p>`;
+}
+/**
+ * Pontos de vida dos níveis 2 em diante na criação: em Aedrim não há média, então cada nível acima do 1º
+ * pede um dado de vida rolado (o 1º nível é o dado máximo). Os dados ficam em E.pvRolagens; subir o nível
+ * só acrescenta dados, baixar corta os excedentes (assim não dá para "rolar de novo" mudando o nível).
+ */
+function pvRolagensHTML(c) {
+  if (E.nivel <= 1) return '';
+  const r = arr(E.pvRolagens).slice(0, E.nivel - 1), falta = E.nivel - 1 - r.length;
+  return `<div class="painel-dados"><b>Pontos de vida:</b> 1º nível = ${c.dv} (dado máximo) + Constituição; do 2º ao ${E.nivel}º nível, 1d${c.dv} + Constituição por nível (regra de Aedrim: sempre rolado, sem média).
+    ${r.length ? dadosHTML(c.dv, r) : ''}
+    ${falta ? `<button type="button" class="btn pri" id="pv-rolar">Rolar ${falta}d${c.dv}</button>` : ''}</div>`;
 }
 /** Passo 5: perícias da classe, perícias livres por repetição, especialização e idiomas. */
 function telaPericias() {
@@ -870,16 +908,15 @@ function telaPericias() {
   </section>${resumoHTML()}</div>`;
 }
 
-/** Passo 6: riqueza inicial (média ou rolada) e loja para gastá-la. */
+/** Passo 6: riqueza inicial (rolada) e loja para gastá-la. */
 function telaRiqueza() {
   const c = classe(), a = antecedente(), r = E.riqueza;
-  const media = Math.round(c.riqueza.dados * 2.5) * c.riqueza.mult;
   return `<div class="grade"><section>
     <h2>Riqueza e equipamento</h2>
     <p class="aviso">Regra de Aedrim: você começa com o equipamento do antecedente e a riqueza inicial da classe. Você não recebe o equipamento inicial da classe.</p>
     <div class="painel"><h3 style="margin-top:0">Riqueza de ${esc(c.nome)}: ${c.riqueza.dados}d4${c.riqueza.mult > 1 ? ' × ' + c.riqueza.mult : ''} po</h3>
-      <div class="cartoes">${cartao('riq', 'media', 'Usar a média', media + ' po', r.modo === 'media')}${cartao('riq', 'rolar', 'Rolar os dados', r.rolagem ? r.rolagem.dados.join(' + ') + ' = ' + r.rolagem.total * c.riqueza.mult + ' po' : 'Clique para rolar', r.modo === 'rolar')}</div>
-      ${r.modo === 'rolar' ? '<button type="button" class="btn" id="rolar">Rolar de novo</button>' : ''}
+      <p class="nota">Regra de Aedrim: a riqueza inicial é sempre rolada, sem a opção de usar a média. A rolagem vale uma vez.</p>
+      ${r.rolagem ? dadosHTML(4, r.rolagem.dados) + `<p>${r.rolagem.dados.join(' + ')} = ${r.rolagem.total}${c.riqueza.mult > 1 ? ' × ' + c.riqueza.mult : ''}</p>` : `<button type="button" class="btn pri" id="rolar">Rolar ${c.riqueza.dados}d4</button>`}
       <p class="pontos"><b>${riquezaClasse()}</b> po da classe</p>
     </div>
     <div class="painel"><h3 style="margin-top:0">Equipamento de ${esc(a.nome)}</h3><p>${esc(a.equipamento)}</p><p><b>Moedas:</b> ${esc(Object.entries(a.moedas).map(([k, v]) => v + ' ' + k).join(', '))}</p>
@@ -1034,6 +1071,7 @@ function telaFicha() {
     <article class="ficha${travada ? ' travada' : ''}" id="ficha">
       <div class="cab">
         <div class="nm">${inp('nome', 'Nome do personagem')}${inp('jogador', 'Jogador')}</div>
+        ${window.textoClasses(f) ? `<p class="nota"><b>Multiclasse:</b> ${esc(window.textoClasses(f))} · nível de personagem ${f.nivel}</p>` : ''}
         <div class="campos">${inp('classe', 'Classe')}${inp('subclasse', 'Subclasse')}${inp('nivel', 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra')}</div>
       </div>
       <div class="corpo">
@@ -1118,7 +1156,7 @@ const grim = f => (f.grimorio = f.grimorio && typeof f.grimorio === 'object' ? f
  */
 function dadosGrimorio(f) {
   const g = grim(f), c = classeDaFicha(f), sc = subDaFicha(f, c), modo = modoMagias(f);
-  const info = c ? infoNivel(c, sc, Math.min(20, Math.max(1, Number(f.nivel) || 1))) : {};
+  const info = c ? infoNivel(c, sc, Math.min(20, nivelPrincipal(f))) : {}; // multiclasse: o grimório é o da classe principal
   const max = c ? info.maxCirculo : (f.maxCirculo === undefined || f.maxCirculo === '' ? 9 : Number(f.maxCirculo));
   const nucSub = sc?.en ? nucleo(sc.en).toLowerCase() : '';
   const enClasse = c ? NOME_EN[c.id] : '';
@@ -1132,7 +1170,7 @@ function dadosGrimorio(f) {
   let conhecidas = g.conhecidas.map(n => porNome[n] || { nome: n, nivel: 0, escola: '', texto: '', avulsa: true });
   if (modo === 'todas') { const ja = new Set(g.conhecidas); conhecidas = conhecidas.concat(disponiveis.filter(x => x.nivel > 0 && !ja.has(x.nome)).map(x => Object.assign({ auto: true }, x))); }
   conhecidas.sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome));
-  const mh = f.habConjuracao ? mod(Number(f.atributos[f.habConjuracao]) || 10) : 0, nv = Number(f.nivel) || 1;
+  const mh = f.habConjuracao ? mod(Number(f.atributos[f.habConjuracao]) || 10) : 0, nv = nivelPrincipal(f);
   const limPrep = modo === 'conhecidas' ? null : Math.max(1, mh + (['paladino', 'artifice'].includes(c?.id) ? Math.floor(nv / 2) : nv));
   const prep = new Set(g.preparadas);
   return { g, modo, disponiveis, conhecidas, sempre, prep, info, limPrep,
@@ -1272,6 +1310,8 @@ async function baixar(nome, dados, tipo) {
 /** Nome de arquivo seguro a partir do nome do personagem (sem acentos nem espaços). */
 const nomeArquivo = ext => (E.ficha.nome || 'personagem').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').toLowerCase() + '.' + ext;
 
+/** Aviso por cima da janela aberta (a janela de baixo continua como estava). */
+function aviso(titulo, html) { $('#modal2-titulo').textContent = titulo; $('#modal2-corpo').innerHTML = html; $('#modal2').hidden = false; }
 /** Janela modal simples (sem alert/prompt, que são bloqueados em alguns ambientes). */
 function modal(titulo, html) {
   $('#modal-titulo').textContent = titulo; $('#modal-corpo').innerHTML = html; $('#modal').hidden = false;
@@ -1279,13 +1319,14 @@ function modal(titulo, html) {
 $('#modal-fechar').addEventListener('click', () => { $('#modal').hidden = true; });
 // Prévia do talento ao passar o mouse (ou focar pelo teclado) na lista de talentos.
 ['mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => {
-  const b = e.target.closest?.('[data-tal]'), prev = $('#tal-prev'); if (!b || !prev) return;
+  const b = e.target.closest?.('[data-tal]'), prev = b?.closest('.tal-picker')?.querySelector('.tal-prev'); if (!b || !prev) return;
   prev.innerHTML = talentoPrevia(talentosPermitidos().find(t => t.nome === b.dataset.tal));
 }));
 // Ao sair da lista, a prévia volta para o talento escolhido.
 document.addEventListener('mouseout', e => {
-  const l = e.target.closest?.('.tal-lista'), prev = $('#tal-prev'); if (!l || !prev || l.contains(e.relatedTarget)) return;
-  prev.innerHTML = talentoPrevia(talentosPermitidos().find(t => t.nome === arr(E.racaEscolhas.talento)[0]));
+  const l = e.target.closest?.('.tal-lista'), prev = l?.closest('.tal-picker')?.querySelector('.tal-prev'); if (!l || !prev || l.contains(e.relatedTarget)) return;
+  const sel = l.querySelector('[aria-selected="true"]');
+  prev.innerHTML = talentoPrevia(talentosPermitidos().find(t => t.nome === sel?.dataset.tal));
 });
 
 /**
@@ -1373,50 +1414,174 @@ function comContextoDaFicha(f, fn) {
   E.opcionais = arr(f.criacao?.opcionais);
   try { return fn(); } finally { E.classeId = antes.classeId; E.livroExtra = antes.livroExtra; E.opcionais = antes.opcionais; }
 }
-/** O que o personagem ganha ao chegar no nível n (características da classe e da subclasse). */
-function ganhosDoNivel(f, n, sc) {
+// ===================== multiclasse =====================
+// A ficha guarda a classe principal em criacao.classeId e as outras em f.multiclasses:
+// [{ classeId, nome, nivel, subclasseId, subclasse }]. f.nivel é o nível do PERSONAGEM (soma de todas),
+// usado no bônus de proficiência; o nível da classe principal é f.nivel menos as outras.
+/** Pré-requisitos de multiclasse (Livro do Jogador). Cada grupo interno é "um destes"; todos os grupos valem.
+ *  Bruxo pede Inteligência porque em Aedrim o Bruxo conjura com INT. */
+const MULTI_REQ = { barbaro: [['for']], bardo: [['car']], bruxo: [['int']], clerigo: [['sab']], druida: [['sab']], feiticeiro: [['car']],
+  guardiao: [['des'], ['sab']], guerreiro: [['for', 'des']], ladino: [['des']], mago: [['int']], monge: [['des'], ['sab']], paladino: [['for'], ['car']], artifice: [['int']] };
+/** Proficiências que a classe dá quando entra por multiclasse (Livro do Jogador, tabela de multiclasse). */
+const MULTI_PROF = { barbaro: 'Escudos, armas simples e armas marciais', bardo: 'Armaduras leves, uma perícia à escolha e um instrumento musical à escolha',
+  bruxo: 'Armaduras leves e armas simples', clerigo: 'Armaduras leves, armaduras médias e escudos', druida: 'Armaduras leves, armaduras médias e escudos (druidas não usam metal)',
+  feiticeiro: '', guardiao: 'Armaduras leves, armaduras médias, escudos, armas simples, armas marciais e uma perícia da lista da classe',
+  guerreiro: 'Armaduras leves, armaduras médias, escudos, armas simples e armas marciais', ladino: 'Armaduras leves, uma perícia da lista da classe e ferramentas de ladrão',
+  mago: '', monge: 'Armas simples e espadas curtas', paladino: 'Armaduras leves, armaduras médias, escudos, armas simples e armas marciais',
+  artifice: 'Armaduras leves, armaduras médias, escudos, ferramentas de ladrão e ferramentas de funileiro' };
+const mcs = f => arr(f.multiclasses);
+const nivelPrincipal = f => Math.max(1, (Number(f.nivel) || 1) - mcs(f).reduce((t, m) => t + (Number(m.nivel) || 0), 0));
+/** Texto do que falta para a classe cid (vazio = atende). */
+function faltaRequisito(f, cid) {
+  return (MULTI_REQ[cid] || []).filter(g => !g.some(a => (Number(f.atributos[a]) || 10) >= 13))
+    .map(g => g.map(a => ATR_NOME[a]).join(' ou ') + ' 13').join(' e ');
+}
+/** "Guerreiro 3 / Mago 2" (ou só o nome da classe principal, sem multiclasse). Usado na ficha, PDF e Firecast. */
+window.textoClasses = f => mcs(f).length ? [`${f.classe} ${nivelPrincipal(f)}`, ...mcs(f).map(m => `${m.nome} ${m.nivel}${m.subclasse ? ' (' + m.subclasse + ')' : ''}`)].join(' / ') : '';
+/** Dados de vida somados por tipo: "5d10 + 2d6". */
+function textoDadosVida(f) {
+  const c = classeDaFicha(f), t = {};
+  t[dadoVidaFicha(f)] = nivelPrincipal(f);
+  mcs(f).forEach(m => { const x = window.CLASSES.find(k => k.id === m.classeId); if (x) t[x.dv] = (t[x.dv] || 0) + m.nivel; });
+  return Object.entries(t).sort((a, b) => b[0] - a[0]).map(([d, q]) => `${q}d${d}`).join(' + ');
+}
+/** Tipo de conjurador para somar espaços de multiclasse: 1 = completo, 1/2, 1/3 (subclasse), 'pacto' (Bruxo). */
+function conjuradorTipo(c, sc) {
+  if (c.id === 'bruxo') return 'pacto';
+  if (['bardo', 'clerigo', 'druida', 'feiticeiro', 'mago'].includes(c.id)) return 1;
+  if (['paladino', 'guardiao'].includes(c.id)) return 0.5;
+  if (c.id === 'artifice') return 'art';
+  if (sc?.conjuracao) return 1 / 3;
+  return 0;
+}
+/** Todas as classes da ficha com nível e subclasse: [{ c, sc, nivel, nome }]. */
+function classesDaFicha(f) {
   const c = classeDaFicha(f); if (!c) return [];
+  const l = [{ c, sc: subDaFicha(f, c), nivel: nivelPrincipal(f), principal: true }];
+  mcs(f).forEach(m => { const x = window.CLASSES.find(k => k.id === m.classeId); if (x) l.push({ c: x, sc: m.subclasseId ? subDaFicha({ criacao: { subclasseId: m.subclasseId }, livroExtra: f.livroExtra }, x) : null, nivel: m.nivel, m }); });
+  return l;
+}
+/**
+ * Espaços de magia da ficha. Uma classe conjuradora: a tabela dela. Duas ou mais (sem contar o Bruxo):
+ * regra de multiclasse, soma do nível de conjurador (completo + metade + terço) na tabela do conjurador completo.
+ * A Magia de Pacto do Bruxo fica à parte e vira uma linha no campo de magias.
+ */
+function espacosDaFicha(f) {
+  const l = classesDaFicha(f).map(x => ({ ...x, tipo: conjuradorTipo(x.c, x.sc) })).filter(x => x.tipo && x.tipo !== 'pacto' && (x.tipo !== 1 / 3 || x.nivel >= 3));
+  if (l.length === 1) return infoNivel(l[0].c, l[0].sc, l[0].nivel).espacos;
+  if (!l.length) return Array(9).fill(0);
+  const nc = l.reduce((t, x) => t + (x.tipo === 'art' ? Math.ceil(x.nivel / 2) : Math.floor(x.nivel * x.tipo)), 0);
+  const mago = window.CLASSES.find(k => k.id === 'mago');
+  return nc ? infoNivel(mago, null, Math.min(20, nc)).espacos : Array(9).fill(0);
+}
+/** Linhas geradas para o campo de magias: resumo de cada classe (as de multiclasse com o nome na frente). */
+function linhasMagiasGeradas(f) {
+  return classesDaFicha(f).flatMap(x => resumoSemEspacos(x.c, x.sc, x.nivel).map(l => x.principal ? l : `${x.c.nome}: ${l}`)
+    .concat(x.c.id === 'bruxo' && classesDaFicha(f).length > 1 ? [`${x.c.nome} (Magia de Pacto) — ${textoEspacos(infoNivel(x.c, x.sc, x.nivel).espacos)}`] : []));
+}
+/** O que o personagem ganha ao chegar no nível k da classe c (características da classe e da subclasse). */
+function ganhosClasse(f, c, k, sc, novaSub) {
+  if (!c) return [];
   return comContextoDaFicha(f, () => {
-    const l = featuresClasse(c, n).filter(x => x.nivel === n).map(x => ({ ...x, fonte: c.nome }));
-    if (sc && n >= c.nivelSub) {
-      // Subclasse escolhida agora: entram todas as características dela até este nível.
-      const novaSub = !f.criacao?.subclasseId;
-      featuresSub(sc, n).filter(x => novaSub ? x.nivel <= n : x.nivel === n).forEach(x => l.push({ ...x, fonte: sc.nome }));
-    }
+    E.classeId = c.id;
+    const l = featuresClasse(c, k).filter(x => x.nivel === k).map(x => ({ ...x, fonte: c.nome }));
+    if (sc && k >= c.nivelSub) featuresSub(sc, k).filter(x => novaSub ? x.nivel <= k : x.nivel === k).forEach(x => l.push({ ...x, fonte: sc.nome }));
     return l;
   });
 }
+/** Compatibilidade: ganhos do nível da classe principal. */
+const ganhosDoNivel = (f, n, sc) => ganhosClasse(f, classeDaFicha(f), n - mcs(f).reduce((t, m) => t + m.nivel, 0), sc, !f.criacao?.subclasseId);
+
+/** Estado da janela LVL UP (entre re-desenhos): classe que sobe, dado rolado, escolhas de aumento/talento. */
+let LVL = {};
+const novoLvl = () => ({ alvo: 'principal', nova: '', asiTipo: 'atr', modo: '2', a: '', b: '', tal: '', sub: '' });
 /**
- * HTML da janela "Subir de nível": PV ganhos (média ou dado rolado), características novas,
- * escolha de subclasse (se for o nível dela) e aumento de atributo ou talento (nos níveis de ASI).
+ * Dados de vida já rolados para o próximo nível, por classe. Ficam guardados no estado (E.lvlRolagens,
+ * presos ao nível que vai ser alcançado) para que fechar a janela ou trocar de classe e voltar não permita
+ * rolar de novo.
+ */
+function rolagensLvl() {
+  const n = (Number(E.ficha?.nivel) || 1) + 1;
+  if (!E.lvlRolagens || E.lvlRolagens.nivel !== n || E.lvlRolagens.ficha !== E.ficha?.nome) E.lvlRolagens = { nivel: n, ficha: E.ficha?.nome, mapa: {} };
+  return E.lvlRolagens.mapa;
+}
+const chaveLvl = () => LVL.alvo === 'nova' ? 'nova:' + LVL.nova : LVL.alvo;
+const rolLvl = () => rolagensLvl()[chaveLvl()];
+/** Lê da janela os campos que não guardam estado sozinhos (para re-desenhar sem perder a escolha). */
+function lerLvl() {
+  ['sub', 'a', 'b'].forEach(k => { const el = $('#lvl-' + k) || $('#asi-' + k); if (el) LVL[k] = el.value; });
+  const sub = $('#lvl-sub'); if (sub) LVL.sub = sub.value;
+}
+const abrirLvl = () => { const n = (Number(E.ficha.nivel) || 1) + 1; modal('Subir para o nível ' + n, levelUpHTML(E.ficha)); };
+/** Classe que sobe nesta janela, o nível novo dela e a entrada de multiclasse (se houver). */
+function alvoLvl(f) {
+  if (LVL.alvo === 'principal') { const c = classeDaFicha(f); return { c, k: nivelPrincipal(f) + 1, principal: true }; }
+  if (LVL.alvo === 'nova') { const c = window.CLASSES.find(x => x.id === LVL.nova); return { c, k: 1, nova: true }; }
+  const m = mcs(f).find(x => x.classeId === LVL.alvo); const c = m && window.CLASSES.find(x => x.id === m.classeId);
+  return { c, k: (m?.nivel || 0) + 1, m };
+}
+/** Opções de atributo para o aumento: desabilita o que passaria de 20. */
+function optAtr(f, sel, inc) {
+  return '<option value="">Escolha…</option>' + ATR.map(a => { const v = Number(f.atributos[a.id]) || 10, bloq = v + inc > 20;
+    return `<option value="${a.id}" ${a.id === sel ? 'selected' : ''} ${bloq ? 'disabled' : ''}>${a.nome} (${v}${bloq ? ', máximo 20' : ''})</option>`; }).join('');
+}
+/**
+ * HTML da janela "Subir de nível": qual classe sobe (a principal, uma multiclasse ou uma nova), PV pelo
+ * dado rolado (Aedrim não usa média), subclasse no nível dela, aumento de atributo OU talento nos níveis de
+ * ASI da classe que sobe, características opcionais e as novidades do nível.
  */
 function levelUpHTML(f) {
-  const n = (Number(f.nivel) || 1) + 1, c = classeDaFicha(f), dv = dadoVidaFicha(f);
-  const media = Math.floor(dv / 2) + 1;
-  const precisaSub = c && n >= c.nivelSub && !f.criacao?.subclasseId;
-  const subs = c ? comContextoDaFicha(f, () => c.subclasses.concat(subsLivro(c))) : [];
-  const sc = c && !precisaSub ? subDaFicha(f, c) : null;
-  const ganhos = ganhosDoNivel(f, n, sc);
-  const asi = c && (NIVEIS_ASI[c.id] || NIVEIS_ASI.padrao).includes(n);
-  const tal = talentosPermitidos().map(t => t.nome);
-  // Opcionais do livro que o personagem ainda não adotou e já pode adotar neste nível.
-  const opcLvl = c ? comContextoDaFicha(f, () => opcionaisClasse(c).filter(o => o.nivel <= n && !arr(E.opcionais).includes(o.nome))) : [];
-  const optA = ATR.map(a => `<option value="${a.id}">${a.nome} (${f.atributos[a.id]})</option>`).join('');
-  return `<p>Pontos de vida: d${dv} + Constituição. Use a média (${media}) ou digite o valor que você rolou.</p>
-    <div class="linha"><div><label for="lvl-dado">Resultado do d${dv}</label><input id="lvl-dado" type="number" min="1" max="${dv}" value="${media}"></div>
-      <div style="flex:0 0 auto;align-self:end"><button type="button" class="btn" id="lvl-rolar">Rolar d${dv}</button></div></div>
-    ${precisaSub ? `<div><label for="lvl-sub">${esc(c.rotuloSub)}</label><select id="lvl-sub">${subs.map(s => `<option value="${esc(s.id)}">${esc(s.nome)}</option>`).join('')}</select>
-      <p class="nota">As características da subclasse escolhida entram na ficha.</p></div>` : ''}
-    ${asi ? `<fieldset class="lvl-asi"><legend>Aumento no Valor de Habilidade</legend>
-      <select id="asi-modo" aria-label="Tipo de aumento"><option value="2">+2 em um atributo</option><option value="11">+1 em dois atributos</option>${tal.length ? '<option value="tal">Talento</option>' : ''}</select>
-      <div class="linha"><select id="asi-a" aria-label="Primeiro atributo">${optA}</select><select id="asi-b" aria-label="Segundo atributo (só para +1/+1)">${optA}</select></div>
-      ${tal.length ? `<select id="asi-tal" aria-label="Talento">${tal.map(t => `<option title="${esc((talentosPermitidos().find(x => x.nome === t) || {}).texto || '')}">${esc(t)}</option>`).join('')}</select>` : ''}
-      <p class="nota">O limite de cada atributo é 20.</p></fieldset>` : ''}
-    ${opcLvl.length ? `<fieldset class="lvl-asi"><legend>Características opcionais (${esc(opcLvl[0].origem)})</legend>
-      ${opcLvl.map(o => `<label><input type="checkbox" class="lvl-opc" value="${esc(o.nome)}"> ${esc(o.nome)} <span class="nota">(nível ${o.nivel})</span></label>`).join('<br>')}</fieldset>` : ''}
-    <h4>Novidades do nível ${n}</h4>
-    ${ganhos.length ? `<ul class="tracos">${ganhos.map(g => `<li><b>${esc(g.nome)}</b> (${esc(g.fonte)})</li>`).join('')}</ul>` : `<p class="nota">${precisaSub ? 'Escolha a subclasse acima.' : 'Nenhuma característica nova listada para este nível.'}</p>`}
-    <button type="button" class="btn pri" id="lvl-ok">Subir para o nível ${n}</button>`;
+  const n = (Number(f.nivel) || 1) + 1, cp = classeDaFicha(f);
+  const { c, k, m, nova, principal } = alvoLvl(f);
+  // 1. qual classe sobe
+  const usadas = new Set([cp?.id, ...mcs(f).map(x => x.classeId)]);
+  const faltaAtual = classesDaFicha(f).map(x => faltaRequisito(f, x.c.id) && `${x.c.nome} (classe atual) precisa de ${faltaRequisito(f, x.c.id)}`).filter(Boolean);
+  const disponiveis = window.CLASSES.filter(x => !usadas.has(x.id) && (!x.livro || x.livro === f.livroExtra || x.livro === E.livroExtra));
+  let html = `<div class="linha"><div><label for="lvl-classe">Classe que sobe de nível</label><select id="lvl-classe">
+      <option value="principal" ${LVL.alvo === 'principal' ? 'selected' : ''}>${esc(cp?.nome || f.classe)} (${nivelPrincipal(f)} → ${nivelPrincipal(f) + 1})</option>
+      ${mcs(f).map(x => `<option value="${x.classeId}" ${LVL.alvo === x.classeId ? 'selected' : ''}>${esc(x.nome)} (${x.nivel} → ${x.nivel + 1})</option>`).join('')}
+      <option value="nova" ${LVL.alvo === 'nova' ? 'selected' : ''}>Nova classe (multiclasse)…</option></select></div>
+</div>
+    ${nova ? `<label>Nova classe</label><div class="cartoes mini-cartoes">${disponiveis.map(x => {
+      // Bloqueada: contorno vermelho; o clique abre um aviso com o motivo em vez de escolher.
+      const motivo = [faltaRequisito(f, x.id) && `${x.nome} precisa de ${faltaRequisito(f, x.id)}`, ...faltaAtual].filter(Boolean);
+      return `<button type="button" class="cartao${motivo.length ? ' bloqueada' : ''}" data-nova="${x.id}" ${motivo.length ? `data-motivo="${esc(motivo.join('|'))}"` : ''} aria-pressed="${x.id === LVL.nova}"><b>${esc(x.nome)}</b><small>d${x.dv}${motivo.length ? ' · bloqueada' : ''}</small></button>`; }).join('')}</div>` : ''}`;
+  if (nova) html += `<p class="nota">Multiclasse (Livro do Jogador): é preciso ter 13 no atributo principal da classe nova e das classes atuais. As classes bloqueadas aparecem com contorno vermelho; clique nelas para ver o motivo.</p>`;
+  if (!c) return html + `<button type="button" class="btn pri" id="lvl-ok" disabled>Subir para o nível ${n}</button>`;
+  // 2. pontos de vida: só rolando
+  html += `<div class="painel-dados"><b>Pontos de vida:</b> 1d${c.dv} + Constituição (regra de Aedrim: sempre rolado, sem média).
+    ${rolLvl() ? dadosHTML(c.dv, [rolLvl()]) : `<div><button type="button" class="btn pri" id="lvl-rolar">Rolar 1d${c.dv}</button></div>`}</div>`;
+  if (nova && MULTI_PROF[c.id]) html += `<p><b>Proficiências da multiclasse:</b> ${esc(MULTI_PROF[c.id])}.</p>`;
+  // 3. subclasse, se a classe que sobe chega ao nível dela agora
+  const temSub = principal ? f.criacao?.subclasseId : m?.subclasseId;
+  const precisaSub = k >= c.nivelSub && !temSub;
+  const subs = comContextoDaFicha(f, () => c.subclasses.concat(subsLivro(c)));
+  if (precisaSub) html += `<div><label for="lvl-sub">${esc(c.rotuloSub)}</label><select id="lvl-sub">${subs.map(x => `<option value="${esc(x.id)}" ${x.id === LVL.sub ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
+      <p class="nota">As características da subclasse escolhida entram na ficha.</p></div>`;
+  const sc = precisaSub ? subs.find(x => x.id === (LVL.sub || subs[0]?.id)) : principal ? subDaFicha(f, c) : m?.subclasseId ? subs.find(x => x.id === m.subclasseId) : null;
+  // 4. aumento de atributo OU talento
+  const asi = (NIVEIS_ASI[c.id] || NIVEIS_ASI.padrao).includes(k), tal = talentosPermitidos();
+  if (asi) {
+    const inc = LVL.modo === '2' ? 2 : 1;
+    html += `<fieldset class="lvl-asi"><legend>Aumento no Valor de Habilidade (${esc(c.nome)} ${k})</legend>
+      <div class="linha" role="radiogroup">
+        <label><input type="radio" name="asi-tipo" value="atr" ${LVL.asiTipo === 'atr' ? 'checked' : ''}> Aumentar atributos</label>
+        ${tal.length ? `<label><input type="radio" name="asi-tipo" value="tal" ${LVL.asiTipo === 'tal' ? 'checked' : ''}> Escolher um talento</label>` : ''}</div>
+      ${LVL.asiTipo === 'atr' ? `<select id="asi-modo" aria-label="Tipo de aumento"><option value="2" ${LVL.modo === '2' ? 'selected' : ''}>+2 em um atributo</option><option value="11" ${LVL.modo === '11' ? 'selected' : ''}>+1 em dois atributos</option></select>
+        <div class="linha"><select id="asi-a" aria-label="Primeiro atributo">${optAtr(f, LVL.a, inc)}</select>${LVL.modo === '11' ? `<select id="asi-b" aria-label="Segundo atributo">${optAtr(f, LVL.b, 1)}</select>` : ''}</div>
+        <p class="nota">Nenhum atributo passa de 20: as opções que passariam ficam bloqueadas.</p>`
+      : talentosHTML(LVL.tal, 'lvl')}</fieldset>`;
+  }
+  // 5. características opcionais do livro que já podem ser adotadas na classe que sobe
+  const opcLvl = comContextoDaFicha(f, () => opcionaisClasse(c).filter(o => o.nivel <= k && !arr(E.opcionais).includes(o.nome)));
+  if (opcLvl.length) html += `<fieldset class="lvl-asi"><legend>Características opcionais (${esc(opcLvl[0].origem)})</legend>
+      ${opcLvl.map(o => `<label><input type="checkbox" class="lvl-opc" value="${esc(o.nome)}"> ${esc(o.nome)} <span class="nota">(nível ${o.nivel})</span></label>`).join('<br>')}</fieldset>`;
+  // 6. novidades
+  const ganhos = ganhosClasse(f, c, k, sc, precisaSub);
+  html += `<h4>Novidades de ${esc(c.nome)} ${k}</h4>
+    ${ganhos.length ? `<ul class="tracos">${ganhos.map(g => `<li><b>${esc(g.nome)}</b> (${esc(g.fonte)})</li>`).join('')}</ul>` : '<p class="nota">Nenhuma característica nova listada para este nível.</p>'}`;
+  const falta = [!rolLvl() && 'role o dado de vida', asi && LVL.asiTipo === 'tal' && !LVL.tal && 'escolha o talento', asi && LVL.asiTipo === 'atr' && (!LVL.a || (LVL.modo === '11' && (!LVL.b || LVL.b === LVL.a))) && 'escolha os atributos'].filter(Boolean);
+  return html + `${falta.length ? `<p class="nota">Falta: ${falta.join(', ')}.</p>` : ''}<button type="button" class="btn pri" id="lvl-ok" ${falta.length ? 'disabled' : ''}>Subir para o nível ${n}</button>`;
 }
 /**
  * Aplica a subida de nível na ficha. A ordem importa: primeiro o aumento de atributo (se a Constituição
@@ -1425,63 +1590,63 @@ function levelUpHTML(f) {
  */
 function aplicarLevelUp(f) {
   const n = (Number(f.nivel) || 1) + 1; if (n > 20) return 'O nível máximo é 20.';
-  const c = classeDaFicha(f), dv = dadoVidaFicha(f);
-  const conAntes = mod(Number(f.atributos.con) || 10);
+  const { c, k, m, nova, principal } = alvoLvl(f); if (!c || !rolLvl()) return 'Nada mudou.';
+  const conAntes = mod(Number(f.atributos.con) || 10), magiasAntes = new Set(linhasMagiasGeradas(f));
   const extras = [];
-  // 1. subclasse, se for o nível de escolhê-la
+  // 1. classe nova / subclasse
+  let entrada = m;
+  if (nova) { entrada = { classeId: c.id, nome: c.nome, nivel: 0, subclasseId: '', subclasse: '' }; f.multiclasses = mcs(f).concat([entrada]);
+    if (MULTI_PROF[c.id]) { f.proficiencias = (f.proficiencias || '').replace(/\s+$/, '') + `\nMulticlasse (${c.nome}): ${MULTI_PROF[c.id]}`; extras.push(`Multiclasse em ${c.nome}: proficiências — ${MULTI_PROF[c.id]}`); } }
   const selSub = $('#lvl-sub');
-  if (selSub && c) {
-    f.criacao = Object.assign({}, f.criacao, { subclasseId: selSub.value, classeId: c.id });
-    const sc = subDaFicha(f, c); if (sc) f.subclasse = sc.nome.replace(' (Aedrim)', '');
+  const subs = comContextoDaFicha(f, () => c.subclasses.concat(subsLivro(c)));
+  const novaSub = !!selSub;
+  if (selSub) {
+    const sc = subs.find(x => x.id === selSub.value);
+    if (principal) { f.criacao = Object.assign({}, f.criacao, { subclasseId: selSub.value, classeId: c.id }); if (sc) f.subclasse = sc.nome.replace(' (Aedrim)', ''); }
+    else { entrada.subclasseId = selSub.value; entrada.subclasse = sc ? sc.nome.replace(' (Aedrim)', '') : ''; }
   }
-  const sc = c ? subDaFicha(f, c) : null;
-  // 2. aumento de atributo ou talento
-  const modo = $('#asi-modo')?.value;
-  if (modo === 'tal') {
-    const t = talentosPermitidos().find(x => x.nome === $('#asi-tal').value);
-    if (t) extras.push(`Talento: ${t.nome}${t.prereq ? ' (pré-requisito: ' + t.prereq + ')' : ''}: ${t.texto}`);
-  } else if (modo) {
-    const a = $('#asi-a').value, b = $('#asi-b').value;
-    const soma = (k, v) => { f.atributos[k] = Math.min(20, (Number(f.atributos[k]) || 10) + v); };
-    if (modo === '2') soma(a, 2); else { soma(a, 1); soma(b === a ? ATR.find(x => x.id !== a).id : b, 1); }
-    extras.push(`Aumento no Valor de Habilidade (nível ${n}): ${modo === '2' ? '+2 ' + ATR_NOME[a] : '+1 ' + ATR_NOME[a] + ', +1 ' + ATR_NOME[b === a ? ATR.find(x => x.id !== a).id : b]}`);
+  const sc = principal ? subDaFicha(f, c) : entrada.subclasseId ? subs.find(x => x.id === entrada.subclasseId) : null;
+  // 2. aumento de atributo ou talento (limite 20)
+  if ((NIVEIS_ASI[c.id] || NIVEIS_ASI.padrao).includes(k)) {
+    if (LVL.asiTipo === 'tal') {
+      const t = talentosPermitidos().find(x => x.nome === LVL.tal);
+      if (t) extras.push(`Talento: ${t.nome}${t.prereq ? ' (pré-requisito: ' + t.prereq + ')' : ''}: ${t.texto}`);
+    } else if (LVL.a) {
+      const soma = (a, v) => { f.atributos[a] = Math.min(20, (Number(f.atributos[a]) || 10) + v); };
+      if (LVL.modo === '2') soma(LVL.a, 2); else { soma(LVL.a, 1); soma(LVL.b, 1); }
+      extras.push(`Aumento no Valor de Habilidade (${c.nome} ${k}): ${LVL.modo === '2' ? '+2 ' + ATR_NOME[LVL.a] : '+1 ' + ATR_NOME[LVL.a] + ', +1 ' + ATR_NOME[LVL.b]}`);
+    }
   }
-  // 2b. características opcionais marcadas na janela
+  // 2b. características opcionais marcadas
   const opcNovas = [...document.querySelectorAll('.lvl-opc:checked')].map(x => x.value);
-  if (opcNovas.length && c) {
+  if (opcNovas.length) {
     f.criacao = Object.assign({}, f.criacao, { opcionais: arr(f.criacao?.opcionais).concat(opcNovas) });
-    // As do próprio nível n já entram pelas "características novas" (passo 4); aqui só as de níveis anteriores.
-    comContextoDaFicha(f, () => opcionaisClasse(c).filter(o => opcNovas.includes(o.nome) && o.nivel < n))
+    comContextoDaFicha(f, () => opcionaisClasse(c).filter(o => opcNovas.includes(o.nome) && o.nivel < k))
       .forEach(o => extras.push(`${o.nome} [nível ${o.nivel}] (opcional, ${o.origem}): ${o.texto}`));
   }
-  // 3. pontos de vida: dado (ou média) + Con, mínimo 1; se o modificador de Con subiu, ajusta os níveis anteriores
+  // 3. pontos de vida: dado rolado + Con, mínimo 1; se o modificador de Con subiu, ajusta os níveis anteriores
   const conDepois = mod(Number(f.atributos.con) || 10);
-  const dado = Math.min(dv, Math.max(1, Number($('#lvl-dado')?.value) || Math.floor(dv / 2) + 1));
-  let ganho = Math.max(1, dado + conDepois) + (conDepois - conAntes) * (n - 1);
+  let ganho = Math.max(1, rolLvl() + conDepois) + (conDepois - conAntes) * (n - 1);
   const s = window.RACAS.find(r => r.id === f.criacao?.racaId)?.subracas?.find(x => x.id === f.criacao?.subracaId);
-  if (s?.pvPorNivel) ganho += s.pvPorNivel;                       // Anão da Colina: +1 por nível
-  if (s?.pvMetadeNivel) ganho += Math.ceil(n / 2) - Math.ceil((n - 1) / 2); // Andarilho do Abismo: +metade do nível
+  if (s?.pvPorNivel) ganho += s.pvPorNivel;
+  if (s?.pvMetadeNivel) ganho += Math.ceil(n / 2) - Math.ceil((n - 1) / 2);
   f.pvMax = (Number(f.pvMax) || 0) + ganho; f.pvAtual = (Number(f.pvAtual) || 0) + ganho;
-  f.nivel = n; f.dadosVida = `${n}d${dv}`;
+  f.nivel = n; if (entrada) entrada.nivel = k;
+  f.dadosVida = textoDadosVida(f);
   // 4. características novas
-  const ganhos = ganhosDoNivel(Object.assign({}, f, { criacao: selSub ? Object.assign({}, f.criacao, { subclasseId: '' }) : f.criacao }), n, sc);
-  const linhas = ganhos.map(g => `${g.nome} [nível ${g.nivel}] (${g.fonte}): ${g.texto}`).concat(extras);
-  if (linhas.length) f.caracteristicas = (f.caracteristicas || '').replace(/\s+$/, '') + `\n\n— Nível ${n} —\n` + linhas.join('\n\n');
+  const ganhos = ganhosClasse(f, c, k, sc, novaSub);
+  const linhas = ganhos.map(g => `${g.nome} [${c.nome} ${g.nivel}] (${g.fonte}): ${g.texto}`).concat(extras);
+  if (linhas.length) f.caracteristicas = (f.caracteristicas || '').replace(/\s+$/, '') + `\n\n— Nível ${n} (${c.nome} ${k}) —\n` + linhas.join('\n\n');
   // 5. Bardo no 2º nível: Versatilidade = meia proficiência nas perícias sem proficiência
-  if (c?.id === 'bardo' && n === 2) Object.keys(f.pericias).forEach(p => { if (!Number(f.pericias[p])) f.pericias[p] = 0.5; });
-  // 6. magias: troca o resumo do nível anterior pelo novo e mantém as anotações do jogador
-  if (c) {
-    const antigo = new Set(resumoNivel(c, sc, n - 1));
-    const notas = String(f.magias || '').split('\n').filter(l => l.trim() && !antigo.has(l) && !l.startsWith('Espaços de magia'));
-    f.magias = resumoSemEspacos(c, sc, n).concat(notas).join('\n');
-    const info = infoNivel(c, sc, n);
-    // Espaços novos do nível; os já gastos continuam marcados (subir de nível não é descanso).
-    f.espacos = Array.from({ length: 9 }, (_, i) => info.espacos[i] || 0);
-    f.maxCirculo = info.maxCirculo;
-    const hab = c.conjuracao || (sc?.conjuracao && n >= c.nivelSub ? sc.conjuracao : '');
-    if (hab && !f.habConjuracao) { f.habConjuracao = hab; f.listaMagias = sc?.conjuracao && !c.conjuracao ? 'wizard' : c.srd; }
-  }
-  return `Subiu para o nível ${n}: +${ganho} PV${linhas.length ? ', ' + linhas.length + ' novidade(s) em Características' : ''}.`;
+  if (c.id === 'bardo' && k === 2) Object.keys(f.pericias).forEach(p => { if (!Number(f.pericias[p])) f.pericias[p] = 0.5; });
+  // 6. magias: troca as linhas geradas e mantém as anotações do jogador; espaços pela regra de multiclasse
+  const notas = String(f.magias || '').split('\n').filter(l => l.trim() && !magiasAntes.has(l) && !l.startsWith('Espaços de magia'));
+  f.magias = linhasMagiasGeradas(f).concat(notas).join('\n');
+  f.espacos = espacosDaFicha(f);
+  const cp = classeDaFicha(f); f.maxCirculo = cp ? infoNivel(cp, subDaFicha(f, cp), nivelPrincipal(f)).maxCirculo : f.maxCirculo;
+  const hab = c.conjuracao || (sc?.conjuracao && k >= c.nivelSub ? sc.conjuracao : '');
+  if (hab && !f.habConjuracao) { f.habConjuracao = hab; f.listaMagias = sc?.conjuracao && !c.conjuracao ? 'wizard' : c.srd; }
+  return `Subiu para o nível ${n} (${c.nome} ${k}): +${ganho} PV${linhas.length ? ', ' + linhas.length + ' novidade(s) em Características' : ''}.`;
 }
 
 /** Ficha vazia com todos os campos: base para a importação. */
@@ -1546,12 +1711,13 @@ document.addEventListener('click', ev => {
   if (g === 'raca') { if (E.racaId !== t.dataset.id) { E.racaId = t.dataset.id; E.subracaId = null; E.asiOpcao = 0; E.asiEscolhas = {}; E.racaEscolhas = {}; E.idiomas = []; E.periciasLivres = []; } }
   else if (g === 'subraca') { E.subracaId = t.dataset.id; Object.keys(E.asiEscolhas).filter(k => k.startsWith('s')).forEach(k => delete E.asiEscolhas[k]); }
   else if (g === 'asi') { E.asiOpcao = Number(t.dataset.id); E.asiEscolhas = {}; }
-  else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.especializacao = []; E.riqueza = { modo: 'media', rolagem: null }; } }
+  else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.pvRolagens = []; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.especializacao = []; E.riqueza = { modo: 'rolar', rolagem: null }; } }
   else if (t.dataset.tal !== undefined) {
-    // Re-renderiza (as pendências do passo mudam), mas devolve a rolagem da lista para onde estava.
-    E.racaEscolhas.talento = [t.dataset.tal];
-    const topo = $('.tal-lista')?.scrollTop || 0; salvar(); render();
-    const l = $('.tal-lista'); if (l) l.scrollTop = topo;
+    // Re-renderiza (as pendências mudam), mas devolve a rolagem da lista para onde estava.
+    const topo = t.closest('.tal-lista')?.scrollTop || 0;
+    if (t.dataset.talAlvo === 'lvl') { LVL.tal = t.dataset.tal; abrirLvl(); }
+    else { E.racaEscolhas.talento = [t.dataset.tal]; salvar(); render(); }
+    const l = (t.dataset.talAlvo === 'lvl' ? $('#modal') : app).querySelector('.tal-lista'); if (l) l.scrollTop = topo;
     return;
   }
   else if (g === 'subclasse') {
@@ -1562,7 +1728,8 @@ document.addEventListener('click', ev => {
   }
   else if (g === 'antecedente') { if (E.antecedenteId !== t.dataset.id) { E.antecedenteId = t.dataset.id; E.antecedenteEscolhas = []; E.periciasLivres = []; E.idiomas = []; } }
   else if (g === 'riq') { E.riqueza.modo = t.dataset.id; if (t.dataset.id === 'rolar' && !E.riqueza.rolagem) rolar(); }
-  else if (t.id === 'rolar') rolar();
+  else if (t.id === 'rolar') { if (!E.riqueza.rolagem) rolar(); }
+  else if (t.id === 'pv-rolar') { const c = classe(); E.pvRolagens = arr(E.pvRolagens).slice(0, E.nivel - 1); while (E.pvRolagens.length < E.nivel - 1) E.pvRolagens.push(rolarDado(c.dv)); }
   else if (t.id === 'comp-aviso') {
     modal('Atenção: conteúdo fora das regras', `<p>Pelas regras de Aedrim, só valem o Livro do Jogador, o material de Aedrim e um livro extra oficial. Conteúdo de outros livros, de cenário ou de Unearthed Arcana só pode ser usado com a aprovação do mestre.</p>
       <p>O texto dos arquivos aparece como estiver neles (sem tradução).</p><button type="button" class="btn pri" id="comp-confirma">O mestre aprovou, escolher arquivo</button>`);
@@ -1622,8 +1789,13 @@ document.addEventListener('click', ev => {
   else if (t.id === 'nova') { modal('Começar uma nova ficha?', '<p>A ficha atual fica guardada só se você exportá-la antes (XML ou PDF).</p><button type="button" class="btn pri" id="confirma-nova">Começar do zero</button>'); return; }
   else if (t.id === 'descanso') { E.ficha.espacosGastos = {}; salvar(); render(true); status('Espaços de magia recuperados.'); return; }
   else if (t.id === 'travar') { E.travada = E.travada === false; salvar(); return render(); }
-  else if (t.id === 'lvlup') { modal('Subir para o nível ' + ((Number(E.ficha.nivel) || 1) + 1), levelUpHTML(E.ficha)); return; }
-  else if (t.id === 'lvl-rolar') { const dv = dadoVidaFicha(E.ficha); $('#lvl-dado').value = 1 + Math.floor(Math.random() * dv); return; }
+  else if (t.id === 'lvlup') { LVL = novoLvl(); abrirLvl(); return; }
+  else if (t.dataset.nova !== undefined) {
+    if (t.dataset.motivo) return aviso('Multiclasse bloqueada', `<p>Pela regra de multiclasse do Livro do Jogador, o personagem precisa ter 13 no atributo principal da classe nova <b>e</b> no das classes que já tem.</p><ul>${t.dataset.motivo.split('|').map(m => `<li>${esc(m)}</li>`).join('')}</ul><p class="nota">Valores atuais: ${ATR.map(a => a.nome + ' ' + E.ficha.atributos[a.id]).join(' · ')}</p>`);
+    lerLvl(); LVL.nova = t.dataset.nova; return abrirLvl();
+  }
+  else if (t.id === 'modal2-fechar') { $('#modal2').hidden = true; return; }
+  else if (t.id === 'lvl-rolar') { const { c } = alvoLvl(E.ficha); lerLvl(); if (c && !rolLvl()) rolagensLvl()[chaveLvl()] = rolarDado(c.dv); salvar(); abrirLvl(); return; }
   else if (t.id === 'lvl-ok') { const msg = aplicarLevelUp(E.ficha); $('#modal').hidden = true; salvar(); render(); status(msg); return; }
   else if (t.id === 'confirma-nova') { $('#modal').hidden = true; E = novoEstado(); salvar(); return render(); }
   else return;
@@ -1648,6 +1820,15 @@ function ordemSugerida(c) {
  */
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
+  // Janela LVL UP: cada escolha re-desenha a janela (muda o dado, a subclasse, as opções de atributo...).
+  if (t.closest?.('#modal') && ['lvl-classe', 'lvl-nova', 'lvl-sub', 'asi-modo', 'asi-a', 'asi-b'].includes(t.id) || t.name === 'asi-tipo') {
+    lerLvl();
+    if (t.id === 'lvl-classe') { LVL.alvo = t.value; LVL.sub = ''; LVL.nova = ''; }
+    else if (t.id === 'lvl-nova') LVL.nova = t.value;
+    else if (t.id === 'asi-modo') { LVL.modo = t.value; LVL.a = ''; LVL.b = ''; }
+    else if (t.name === 'asi-tipo') LVL.asiTipo = t.value;
+    return abrirLvl();
+  }
   if (t.id === 'arquivo' && t.files[0]) { t.files[0].text().then(importarTexto); t.value = ''; return; }
   if (t.id === 'comp-arq' && t.files.length) {
     const nomes = [...t.files].map(f => f.name);

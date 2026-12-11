@@ -161,7 +161,7 @@ window.FichaFirecast = (function () {
     const m = f.moedas || {};
     const raiz = no('database', {
       nome: S(f.nome), nomeDoJogador: S(f.jogador), raca: S(f.raca), antecedentes: S(f.antecedente), tendencia: S(f.alinhamento),
-      classeENivel: S(`${f.classe} ${nivel}${f.subclasse ? ' (' + f.subclasse + ')' : ''}`),
+      classeENivel: S((window.textoClasses && window.textoClasses(f)) || `${f.classe} ${nivel}${f.subclasse ? ' (' + f.subclasse + ')' : ''}`), // multiclasse: "Guerreiro 3 / Mago 2"
       CA: N(Number(f.ca) || 10), caEquip: N(bonusCA), iniciativa: S(calc.iniciativa), deslocamento: S(br(String(f.deslocamento || '').replace(/\s*m$/, ''))),
       PV: S(f.pvAtual), PVMax: S(f.pvMax), PVTemporario: S(f.pvTemp || ''), DadosDeVida: S(f.dadosVida), DadosDeVidaTotal: S(f.dadosVida),
       bonusProficiencia: S(calc.profTxt), sabedoriaPassiva: S(calc.percepcaoPassiva), idiomas: S(f.idiomas), inspiracao: B(!!f.inspiracao),
