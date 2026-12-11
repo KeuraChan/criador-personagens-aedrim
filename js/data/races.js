@@ -52,7 +52,7 @@ window.RACAS = [
     ]
   },
   {
-    id: 'bugurso', nome: 'Bugurso', tamanho: 'Médio', deslocamento: 9, visaoEscuro: 0, deslocamentoSuposto: true,
+    id: 'bugurso', nome: 'Bugurso', tamanho: 'Médio', deslocamento: 9, visaoEscuro: 0,
     asi: [{ label: '+2 For, +1 Des', fixo: { for: 2, des: 1 } }],
     idiomas: 1,
     tracos: [
@@ -66,7 +66,7 @@ window.RACAS = [
   {
     id: 'croaxar', nome: 'Croaxar', tamanho: 'Médio', deslocamento: 6, natacao: 10.5, visaoEscuro: 0,
     asi: [{ label: '+1 Des, +1 Con', fixo: { des: 1, con: 1 } }],
-    idiomas: 1, idiomasSupostos: true,
+    idiomas: 1,
     tracos: [
       { nome: 'Deslocamento', texto: '6 m de caminhada e 10,5 m de natação.' },
       { nome: 'Pernas Fortes', texto: 'Salto em distância mínimo de 3 m; altura de salto dobrada; não precisa de corrida para o salto máximo.' },
