@@ -182,3 +182,36 @@ window.SUB_EN_LIVRO = {
   // Guia do Mestre
   'Domínio da Morte': 'Death', 'Quebrador de Juramento': 'Oathbreaker'
 };
+
+/**
+ * Deuses de Aedrim (documento "AEDRIM: Mundo, Deuses e Histórias", Apêndice A e "Os Deuses Menores").
+ * Usados na pergunta "Seu personagem segue um dos deuses de Aedrim?" do passo Detalhes.
+ * dominios/tendencia vêm da tabela do Apêndice A; os Deuses Menores têm só o título.
+ */
+window.DEUSES = {
+  maiores: [
+    { nome: 'Thalhos', dominios: 'Tempestade, Natureza', tendencia: 'CM', resumo: 'Deus dos raios e tempestades; seus seguidores são mensageiros que perseguem os indignos.' },
+    { nome: 'Cabus', dominios: 'Tempestade', tendencia: 'CB', resumo: 'O primeiro Deus Maior, mestre dos ventos; orgulhoso, adora desafios e testa a devoção dos seguidores.' },
+    { nome: 'Allure', dominios: 'Arcano, Sabedoria, Ordem', tendencia: 'OB', resumo: 'A Mãe da Sabedoria e Magia, deusa do saber; seguida por magos e estudiosos.' },
+    { nome: 'Markhath', dominios: 'Arcano, Sabedoria, Enganação', tendencia: 'ON', resumo: 'Deus da música e da magia dos bardos; incentiva a busca pelo conhecimento.' },
+    { nome: 'Norb', dominios: 'Túmulo, Morte', tendencia: 'OB', resumo: 'Deus do Salão da Passagem, responsável pelo julgamento das almas.' },
+    { nome: 'Morduür', dominios: 'Morte', tendencia: 'NM', resumo: 'Criador da mortalidade; símbolo: um crânio com estrelas nas órbitas.' },
+    { nome: 'Morgana', dominios: 'Vida, Paz', tendencia: 'NB', resumo: 'Deusa do sangue, mãe da humanidade; seus clérigos evitam derramar sangue violentamente.' },
+    { nome: 'Imae', dominios: 'Vida, Natureza', tendencia: 'N', resumo: 'Criadora da vida no mundo; seus clérigos preservam a vida e combatem mortos-vivos.' },
+    { nome: 'Tallar', dominios: 'Guerra, Forja', tendencia: 'CB', resumo: 'O Criador do Aço, gêmeo de Kirano; prova guerreiros em lutas justas.' },
+    { nome: 'Kirano', dominios: 'Guerra, Morte', tendencia: 'CM', resumo: 'Gêmeo de Tallar; resolve conflitos pela guerra e comanda os Cavaleiros Conquistadores.' },
+    { nome: 'Chanatae', dominios: 'Natureza, Vida', tendencia: 'NB', resumo: 'Mãe das estações, plantações e cultivos; seus seguidores protegem a natureza.' },
+    { nome: 'Ionadis', dominios: 'Natureza, Enganação, Morte', tendencia: 'NM', resumo: 'Deus dos venenos, doenças e pestes; protege Elfos Negros e criaturas da escuridão.' },
+    { nome: 'Gothgen', dominios: 'Enganação, Crepúsculo', tendencia: 'CN', resumo: 'Senhor dos Ladrões e guardião dos segredos: conhecimento é poder e deve ficar escondido.' },
+    { nome: 'Huror', dominios: 'Enganação', tendencia: 'CB', resumo: 'Deus da Desinformação e das Mentiras, imprevisível e sem forma.' },
+    { nome: 'Embrace', dominios: 'Luz, Ordem', tendencia: 'OB', resumo: 'A Criadora do Sol, deusa do verão e da primavera; a igreja da Aurora caça mortos-vivos.' },
+    { nome: 'Sig', dominios: 'Luz, Crepúsculo, Enganação', tendencia: 'ON', resumo: 'Deusa da noite, da lua e das estrelas; ligada à igreja da Noite.' },
+    { nome: 'Chronok', dominios: 'Destino, Túmulo, Ordem', tendencia: 'ON', resumo: 'Guardião do destino, registra os nascimentos; seus clérigos buscam seguir o próprio destino.' },
+    { nome: 'Limuro', dominios: 'Destino, Enganação, Morte', tendencia: 'OM', resumo: 'O primeiro Deus Maligno, criador dos Diabos; adorado em sociedades secretas.' }
+  ],
+  menores: [
+    { nome: 'Laevatein e Morrigan', resumo: 'Deus dos Desesperados e da Miséria.' },
+    { nome: 'Renastere e Nezh’it', resumo: 'Deus da Renascença e dos Mortos-Vivos.' },
+    { nome: 'Dremarak', resumo: 'Deus da Riqueza, do Ouro e da Redenção.' }
+  ]
+};

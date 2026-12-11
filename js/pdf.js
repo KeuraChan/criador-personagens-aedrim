@@ -72,7 +72,7 @@ window.FichaPDF = (function () {
     doc.setFont('times', 'bold'); doc.setFontSize(20); doc.setTextColor(...vermelho);
     doc.text(limpa(f.nome || 'Personagem sem nome'), M, y + 7); y += 10;
     doc.setTextColor(60); doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-    const linha1 = [((window.textoClasses && window.textoClasses(f)) ? window.textoClasses(f) + ' (nível de personagem ' + f.nivel + ')' : `${f.classe}${f.subclasse ? ' (' + f.subclasse + ')' : ''} nível ${f.nivel}`), f.raca, f.antecedente, f.alinhamento, f.livroExtra && f.livroExtra !== 'Nenhum' ? 'Livro extra: ' + f.livroExtra : '', f.jogador ? 'Jogador: ' + f.jogador : ''].filter(Boolean).join('  |  ');
+    const linha1 = [((window.textoClasses && window.textoClasses(f)) ? window.textoClasses(f) + ' (nível de personagem ' + f.nivel + ')' : `${f.classe}${f.subclasse ? ' (' + f.subclasse + ')' : ''} nível ${f.nivel}`), f.raca, f.antecedente, f.alinhamento, f.divindade ? 'Divindade: ' + f.divindade : '', f.livroExtra && f.livroExtra !== 'Nenhum' ? 'Livro extra: ' + f.livroExtra : '', f.jogador ? 'Jogador: ' + f.jogador : ''].filter(Boolean).join('  |  ');
     doc.splitTextToSize(limpa(linha1), W - 2 * M).forEach(l => { doc.text(l, M, y + 3); y += 4.5; });
     y += 2; doc.setTextColor(0);
 

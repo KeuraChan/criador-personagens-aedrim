@@ -193,3 +193,10 @@ svg.dado.min text{fill:#b44}
 .mini-cartoes{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 .cartao.bloqueada{border:2px solid #c0283d;opacity:.8}
 .cartao.bloqueada small{color:#c0283d}
+/* Obrigações e bênção do deus escolhido (passo Detalhes) */
+.devocao{display:grid;gap:.6rem;margin-top:.6rem}
+.devocao-item{border-left:4px solid #8a6d3b;background:rgba(0,0,0,.04);padding:.5rem .8rem;border-radius:4px}
+.devocao-item.bencao{border-left-color:#2e7d4f}
+.devocao-item.ambos{border-left-color:#7a2e8a}
+.devocao-item h4{margin:0 0 .3rem}
+.devocao-item p{margin:.25rem 0}
