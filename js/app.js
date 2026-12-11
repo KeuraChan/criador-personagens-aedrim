@@ -331,6 +331,9 @@ function featuresAedrim(chave, ate) {
 
 /** Dados do SRD (js/data/srd.js). */
 const SRD = window.SRD;
+// Itens da loja: vêm de js/data/equipamentos.js, agrupados por categoria. Aqui viram uma lista só,
+// com o nome da categoria em cada item (usado nos filtros da loja).
+SRD.equipamento = Object.entries(window.EQUIPAMENTOS || {}).flatMap(([categoria, l]) => l.map(x => Object.assign({ categoria }, x)));
 /** Mostra só o Estilo de Luta que o jogador escolheu, em vez de todos os estilos que a classe lista. */
 const filtroEstilo = f => !/^Estilo de Luta: /.test(f.nome) || f.nome.toLowerCase().endsWith((E.classeEscolhas.estilo || '§').toLowerCase());
 /**
@@ -640,11 +643,89 @@ const CATS = { weapon: 'Armas', armor: 'Armaduras e escudos', 'adventuring-gear'
 /** Item do SRD pelo nome em português. */
 const itemSRD = nome => SRD.equipamento.find(e => e.nome === nome);
 /** Preço de um item em cobre. */
-const custoPc = e => e.custo * MOEDA_PC[API_MOEDA[e.moeda] || 'po'];
+const custoPc = e => e.custo * (MOEDA_PC[e.moeda] || 100); // moeda já em português (equipamentos.js)
 /** Formata um valor em cobre como "12 po 5 pp". */
 const fmtPc = v => { const po = Math.floor(v / 100), pp = Math.floor(v % 100 / 10), pc = v % 10; return [po && po + ' po', pp && pp + ' pp', pc && pc + ' pc'].filter(Boolean).join(' ') || '0 po'; };
 /** Descrição curta do item na loja (tipo, dano, CA, propriedades, peso). */
-const descItem = e => [e.sub, e.alcance, e.dano, e.ca != null && ('CA ' + e.ca + (e.dexBonus ? (e.dexMax ? ' + Des (máx. ' + e.dexMax + ')' : ' + Des') : '')), e.forMin ? 'For mín. ' + e.forMin : '', e.furtDesv ? 'desvantagem em Furtividade' : '', e.props && e.props.length && e.props.join(', '), e.peso ? e.peso + ' lb' : ''].filter(Boolean).join(' · ');
+const descItem = e => [e.sub, e.alcance, e.dano, e.ca != null && ('CA ' + e.ca + (e.dexBonus ? (e.dexMax ? ' + Des (máx. ' + e.dexMax + ')' : ' + Des') : '')), e.forMin ? 'For mín. ' + e.forMin : '', e.furtDesv ? 'desvantagem em Furtividade' : '', e.props && e.props.length && e.props.join(', ')].filter(Boolean).join(' · ');
+/** Alcance da arma em português (o arquivo guarda o original da API: 'Melee'/'Ranged'). */
+const ALCANCE_PT = { Melee: 'Corpo a corpo', Ranged: 'À distância' };
+/** Detalhes do item na tabela da loja: dano, CA, propriedades... (sem peso, que tem coluna própria). */
+const detalheItem = e => [ALCANCE_PT[e.alcance] || e.alcance, e.dano, e.ca != null && ('CA ' + e.ca + (e.dexBonus ? (e.dexMax ? ' + Des (máx. ' + e.dexMax + ')' : ' + Des') : '')), e.forMin ? 'For mín. ' + e.forMin : '', e.furtDesv ? 'desvantagem em Furtividade' : '', e.props && e.props.length && e.props.join(', ')].filter(Boolean).join(' · ');
+const fmtPeso = kg => kg ? String(kg).replace('.', ',') + ' kg' : '—';
+const fmtPreco = e => `${String(e.custo).replace('.', ',')} ${e.moeda}`;
+
+// ===================== loja (tabela com filtros) =====================
+// A mesma tabela serve ao passo Riqueza (compra com o orçamento inicial) e à ficha pronta
+// (botão "Abrir loja", que desconta das moedas da ficha). Os filtros ficam guardados por contexto.
+const LOJA_F = { criacao: { q: '', cat: '', pagavel: false }, ficha: { q: '', cat: '', pagavel: true } };
+function itensLoja(ctx, saldo) {
+  const f = LOJA_F[ctx], q = f.q.trim().toLowerCase();
+  return SRD.equipamento.filter(e => (!f.cat || e.categoria === f.cat) && (!f.pagavel || custoPc(e) <= saldo)
+    && (!q || e.nome.toLowerCase().includes(q) || (e.nomeEn || '').toLowerCase().includes(q)));
+}
+function tabelaLojaHTML(ctx, saldo) {
+  const l = itensLoja(ctx, saldo);
+  return `<p class="nota">${l.length} ite${l.length === 1 ? 'm' : 'ns'}.</p><div class="loja-tab"><table>
+    <thead><tr><th>Item</th><th>Categoria</th><th>Preço</th><th>Peso</th><th>Detalhes</th><th>Qtd.</th><th></th></tr></thead>
+    <tbody>${l.map(e => { const caro = custoPc(e) > saldo; return `<tr${caro ? ' class="caro"' : ''}><td><b>${esc(e.nome)}</b></td><td>${esc(e.categoria)}</td><td class="num">${fmtPreco(e)}</td><td class="num">${fmtPeso(e.peso)}</td><td class="det">${esc(detalheItem(e))}</td>
+      <td><input type="number" min="1" value="1" class="loja-q" aria-label="Quantidade de ${esc(e.nome)}"></td>
+      <td><button type="button" class="btn mini" data-loja-comprar="${esc(e.nome)}" data-ctx="${ctx}" ${caro ? 'title="Dinheiro insuficiente"' : ''}>Comprar</button></td></tr>`; }).join('') || '<tr><td colspan="7" class="nota">Nenhum item com esses filtros.</td></tr>'}</tbody></table></div>`;
+}
+function filtrosLojaHTML(ctx) {
+  const f = LOJA_F[ctx];
+  return `<div class="loja-filtros">
+    <div style="flex:2 1 200px"><label for="lf-q-${ctx}">Buscar</label><input id="lf-q-${ctx}" type="search" data-lf="q" data-ctx="${ctx}" value="${esc(f.q)}" placeholder="Ex.: corda, espada longa" autocomplete="off"></div>
+    <div style="flex:1 1 200px"><label for="lf-cat-${ctx}">Categoria</label><select id="lf-cat-${ctx}" data-lf="cat" data-ctx="${ctx}"><option value="">Todas</option>${Object.keys(window.EQUIPAMENTOS || {}).map(k => `<option ${k === f.cat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
+    <label class="lf-pag"><input type="checkbox" data-lf="pagavel" data-ctx="${ctx}" ${f.pagavel ? 'checked' : ''}> Só o que posso pagar</label>
+  </div>`;
+}
+/** Saldo da ficha em cobre (todas as moedas). */
+const saldoFichaPc = f => Object.entries(f.moedas || {}).reduce((t, [k, v]) => t + (Number(v) || 0) * (MOEDA_PC[k] || 0), 0);
+/** Paga um valor com as moedas da ficha: mantém platina e electro enquanto der e devolve o troco em ouro, prata e cobre. */
+function pagarComMoedas(f, valorPc) {
+  let resto = saldoFichaPc(f) - valorPc; if (resto < 0) return false;
+  const m = f.moedas, pl = Math.min(Number(m.pl) || 0, Math.floor(resto / 1000)); resto -= pl * 1000;
+  const pe = Math.min(Number(m.pe) || 0, Math.floor(resto / 50)); resto -= pe * 50;
+  f.moedas = { pc: resto % 10, pp: Math.floor(resto % 100 / 10), pe, po: Math.floor(resto / 100), pl };
+  return true;
+}
+/** Janela "Loja" da ficha pronta. */
+function abrirLojaFicha() {
+  const saldo = saldoFichaPc(E.ficha);
+  modal('Loja', `<p class="pontos" id="loja-saldo"><b>${fmtPc(saldo)}</b> nas moedas da ficha</p>
+    <p class="nota">Itens e preços do Livro do Jogador. A compra desconta das moedas, entra no Equipamento e, se for arma, nos Ataques.</p>
+    ${filtrosLojaHTML('ficha')}<div id="loja-res-ficha">${tabelaLojaHTML('ficha', saldo)}</div>`);
+  $('#lf-q-ficha').focus();
+}
+const atualizaLoja = ctx => { const r = $('#loja-res-' + ctx); if (!r) return; const saldo = ctx === 'ficha' ? saldoFichaPc(E.ficha) : orcamentoPc() - gastoPc(); r.innerHTML = tabelaLojaHTML(ctx, saldo); };
+// Filtros: atualizam só a tabela (sem redesenhar a tela), para a busca não perder o foco a cada letra.
+document.addEventListener('input', e => {
+  const t = e.target; if (t.dataset?.lf === undefined) return;
+  const f = LOJA_F[t.dataset.ctx]; f[t.dataset.lf] = t.type === 'checkbox' ? t.checked : t.value;
+  e.stopImmediatePropagation(); atualizaLoja(t.dataset.ctx);
+}, true);
+document.addEventListener('change', e => { if (e.target.dataset?.lf !== undefined || e.target.classList?.contains('loja-q')) e.stopImmediatePropagation(); }, true);
+// Comprar (registrado em captura para não cair no tratador geral de cliques).
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-loja-comprar]'); if (!b) return;
+  e.stopImmediatePropagation();
+  const it = itemSRD(b.dataset.lojaComprar), q = Math.max(1, Number(b.closest('tr').querySelector('.loja-q').value) || 1); if (!it) return;
+  if (b.dataset.ctx === 'criacao') {
+    E.lojaMsg = '';
+    if (raca()?.semArmadura && it.cat === 'armor' && it.subEn !== 'Shield') E.lojaMsg = 'Constructos Menores não podem usar armaduras leves, médias ou pesadas (apenas escudo).';
+    else if (custoPc(it) * q > orcamentoPc() - gastoPc()) E.lojaMsg = 'Dinheiro insuficiente para ' + q + '× ' + it.nome + '.';
+    else { const x = E.compras.find(c => c.nome === it.nome); if (x) x.qtd += q; else E.compras.push({ nome: it.nome, qtd: q, custoPc: custoPc(it) }); }
+    salvar(); render(true); return;
+  }
+  const f = E.ficha;
+  if (!pagarComMoedas(f, custoPc(it) * q)) { $('#loja-saldo').innerHTML = `<b>${fmtPc(saldoFichaPc(f))}</b> nas moedas da ficha <span class="aviso">Dinheiro insuficiente para ${q}× ${esc(it.nome)}.</span>`; return; }
+  f.equipamento = (String(f.equipamento || '').replace(/\s+$/, '') + (f.equipamento ? '\n' : '') + q + '× ' + it.nome);
+  if (it.cat === 'weapon') f.ataques = (String(f.ataques || '').replace(/\s+$/, '') + (f.ataques ? '\n' : '') + linhaAtaque(it, f.atributos, prof(Number(f.nivel) || 1), [f.proficiencias].join(', ')));
+  salvar(); render(true);
+  $('#loja-saldo').innerHTML = `<b>${fmtPc(saldoFichaPc(f))}</b> nas moedas da ficha · comprado: ${q}× ${esc(it.nome)}`;
+  atualizaLoja('ficha');
+}, true);
 /** Dinheiro total em cobre: riqueza da classe + moedas do antecedente (regra de Aedrim). */
 function orcamentoPc() { const a = antecedente(); let t = riquezaClasse() * 100; Object.entries(a?.moedas || {}).forEach(([k, v]) => t += v * MOEDA_PC[k]); return t; }
 /** Quanto já foi gasto na loja, em cobre. */
@@ -657,15 +738,20 @@ const gastoPc = () => (E.compras || []).reduce((t, c) => t + c.custoPc * c.qtd, 
  */
 function ataquesTexto(at, c) {
   const pb = prof(E.nivel);
-  return (E.compras || []).map(x => ({ x, e: itemSRD(x.nome) })).filter(({ e }) => e && e.cat === 'weapon').map(({ x, e }) => {
+  const r = raca(), sr = subraca();
+  const lista = [c.armas, ...(r?.proficiencias?.armas || []), ...(sr?.proficiencias?.armas || []), ...valoresEscolha('armas')].join(', ');
+  return (E.compras || []).map(x => itemSRD(x.nome)).filter(e => e && e.cat === 'weapon').map(e => linhaAtaque(e, at, pb, lista)).join('\n');
+}
+/** Linha de ataque de uma arma: bônus para acertar e dano, conferindo a proficiência no texto das proficiências. */
+function linhaAtaque(e, at, pb, profTexto) {
+  {
     const fin = (e.propsEn || []).includes('Finesse'), dist = e.alcance === 'Ranged';
     const attr = dist ? 'des' : fin ? (mod(at.des) >= mod(at.for) ? 'des' : 'for') : 'for';
-    const r = raca(), sr = subraca();
-    const lista = [c.armas, ...(r?.proficiencias?.armas || []), ...(sr?.proficiencias?.armas || []), ...valoresEscolha('armas')].join(', ').toLowerCase();
+    const lista = String(profTexto || '').toLowerCase();
     const pt = { 'Rapier': 'rapieira', 'Longsword': 'espada longa|espadas longas', 'Shortsword': 'espada curta|espadas curtas', 'Crossbow, hand': 'bestas de mão|besta de mão', 'Crossbow, light': 'besta leve|bestas leves', 'Dagger': 'adaga', 'Dart': 'dardo', 'Sling': 'funda', 'Quarterstaff': 'bordõ|bordão', 'Club': 'clava', 'Javelin': 'azagaia', 'Mace': 'maça', 'Scimitar': 'cimitarra', 'Sickle': 'foice', 'Spear': 'lança', 'Shortbow': 'arco curto', 'Longbow': 'arco longo', 'Handaxe': 'machadinha', 'Battleaxe': 'machado de batalha', 'Light hammer': 'martelo leve', 'Warhammer': 'martelo de guerra' }[e.nomeEn];
     const temProf = (e.subEn === 'Martial' ? /marciais/.test(lista) : /simples/.test(lista)) || (pt ? new RegExp(pt).test(lista) : false);
     return `${e.nome}: ${sinal(mod(at[attr]) + (temProf ? pb : 0))} para acertar, ${e.dano} ${sinal(mod(at[attr]))}${temProf ? '' : ' (verifique a proficiência)'}${e.props?.length ? ' — ' + e.props.join(', ') : ''}`;
-  }).join('\n');
+  }
 }
 /**
  * Lista completa de magias disponíveis: SRD (em português) + magias de Aedrim + magias do compêndio
@@ -1185,21 +1271,15 @@ function telaRiqueza() {
   </section>${resumoHTML()}</div>`;
 }
 
-/** Loja: escolher categoria/item/quantidade, carrinho e saldo. */
+/** Loja do passo Riqueza: tabela com filtros, carrinho e saldo do orçamento inicial. */
 function lojaHTML() {
   const orc = orcamentoPc(), resta = orc - gastoPc();
-  const itens = SRD.equipamento.filter(e => e.cat === E.lojaCat).sort((a, b) => a.sub.localeCompare(b.sub) || a.nome.localeCompare(b.nome));
   return `<div class="painel"><h3 style="margin-top:0">Loja</h3>
-    <p class="nota">Itens e preços do Livro do Jogador (já incluídos no site). Use a riqueza da classe e as moedas do antecedente.</p>
+    <p class="nota">Itens e preços do Livro do Jogador, por categoria. Use a riqueza da classe e as moedas do antecedente.</p>
     <p class="pontos"><b>${fmtPc(resta)}</b> disponíveis de ${fmtPc(orc)}</p>
-    <div class="linha">
-      <div><label for="loja-cat">Categoria</label><select id="loja-cat">${Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${k === E.lojaCat ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-      <div style="flex:2 1 260px"><label for="loja-item">Item</label><select id="loja-item">${itens.map(e => `<option value="${esc(e.nome)}">${esc(e.nome)} — ${e.custo} ${API_MOEDA[e.moeda] || e.moeda}${e.sub ? ' (' + esc(e.sub) + ')' : ''}</option>`).join('')}</select></div>
-      <div style="flex:0 1 90px"><label for="loja-qtd">Qtd.</label><input id="loja-qtd" type="number" min="1" value="1"></div>
-      <div style="flex:0 0 auto"><button type="button" class="btn pri" id="comprar">Comprar</button></div>
-    </div>
-    <p class="nota" id="loja-desc">${esc(itens[0] ? descItem(itens[0]) : '')}</p>
     ${E.lojaMsg ? `<p class="aviso">${esc(E.lojaMsg)}</p>` : ''}
+    ${filtrosLojaHTML('criacao')}<div id="loja-res-criacao">${tabelaLojaHTML('criacao', resta)}</div>
+    <h4>Comprado</h4>
     ${E.compras.length ? `<ul class="tracos">${E.compras.map((x, i) => `<li style="display:flex;gap:10px;align-items:center;justify-content:space-between"><span>${x.qtd}× ${esc(x.nome)} <span class="nota">${fmtPc(x.custoPc * x.qtd)}</span></span><button type="button" class="btn" data-remover="${i}">Remover</button></li>`).join('')}</ul>` : '<p class="nota">Nada comprado ainda.</p>'}
   </div>`;
 }
@@ -1420,6 +1500,7 @@ function telaFicha() {
           ${ta('ataques', 'Ataques e armas', 90)}
           ${talentosPermitidos().length ? `<div class="linha" style="margin-bottom:10px"><div style="flex:2 1 220px"><label for="tal-sel">Adicionar talento (ex.: no lugar de um aumento de atributo)</label>${selectHTML('id="tal-sel"', talentosPermitidos().map(t => t.nome), '')}</div><div style="flex:0 0 auto"><button type="button" class="btn" id="tal-add">Adicionar</button></div></div>` : ''}
           ${ta('equipamento', 'Equipamento')}
+          <div data-livre style="margin:-4px 0 10px"><button type="button" class="btn" id="abrir-loja">🛒 Abrir loja</button></div>
           <label>Moedas</label><div class="moedas">${['pc', 'pp', 'pe', 'po', 'pl'].map(x => `<div><label for="m-${x}" style="text-align:center">${x.toUpperCase()}</label><input id="m-${x}" type="number" min="0" data-moeda="${x}" value="${esc(f.moedas[x])}"></div>`).join('')}</div>
           ${ta('proficiencias', 'Proficiências', 90)}
           ${inp('idiomas', 'Idiomas')}
@@ -2243,14 +2324,6 @@ document.addEventListener('click', ev => {
   else if (t.id === 'modal-ok') { $('#modal').hidden = true; return; }
   else if (t.id === 'comp-confirma') { $('#modal').hidden = true; $('#comp-arq')?.click(); return; }
   else if (t.id === 'comp-limpar') { COMP = compBase(); E.compMsg = ''; try { localStorage.removeItem(CHAVE_COMP); } catch (e) { /* ignora */ } }
-  else if (t.id === 'comprar') {
-    const e = itemSRD($('#loja-item').value), q = Math.max(1, Number($('#loja-qtd').value) || 1);
-    E.lojaMsg = '';
-    if (!e) return;
-    if (raca()?.semArmadura && e.cat === 'armor' && e.subEn !== 'Shield') E.lojaMsg = 'Constructos Menores não podem usar armaduras leves, médias ou pesadas (apenas escudo).';
-    else if (custoPc(e) * q > orcamentoPc() - gastoPc()) E.lojaMsg = 'Dinheiro insuficiente para ' + q + '× ' + e.nome + '.';
-    else { const x = E.compras.find(c => c.nome === e.nome); if (x) x.qtd += q; else E.compras.push({ nome: e.nome, qtd: q, custoPc: custoPc(e) }); }
-  }
   else if (t.dataset.remover !== undefined) { E.compras.splice(Number(t.dataset.remover), 1); E.lojaMsg = ''; }
   else if (t.id === 'tal-add') {
     const x = talentosPermitidos().find(y => y.nome === $('#tal-sel').value); if (!x) return;
@@ -2258,6 +2331,7 @@ document.addEventListener('click', ev => {
     salvar(); render(true); return;
   }
   else if (t.id === 'mag-busca') { abrirBuscaMagias(); return; }
+  else if (t.id === 'abrir-loja') { abrirLojaFicha(); return; }
   else if (t.id === 'mag-add' || t.id === 'mag-ver' || t.dataset.magVer !== undefined) {
     const nome = t.dataset.magVer !== undefined ? t.dataset.magVer : $('#mag-sel').value;
     const x = listaMagias().find(y => y.nome === nome); if (!x) return;
@@ -2359,9 +2433,7 @@ document.addEventListener('change', ev => {
   else if (d.re !== undefined) { const v = arr(E.racaEscolhas[d.re]).slice(); v[Number(d.j)] = t.value; E.racaEscolhas[d.re] = v; if (d.re === 'caracteristicas' || d.re === 'pericias' || d.re === 'pericia') E.periciasLivres = []; }
   else if (t.id === 'nivel') { E.nivel = Number(t.value); E.opcionais = opcionaisClasse(classe()).filter(o => o.nivel <= E.nivel && arr(E.opcionais).includes(o.nome)).map(o => o.nome); if (classe() && E.nivel < classe().nivelSub) { E.subclasseId = null; E.subclasseOutra = ''; } }
   else if (d.opc !== undefined) { const s = new Set(arr(E.opcionais)); if (t.checked) s.add(d.opc); else s.delete(d.opc); E.opcionais = [...s]; }
-  else if (t.id === 'loja-cat') { E.lojaCat = t.value; E.lojaMsg = ''; }
-  else if (t.id === 'loja-item') { const e = itemSRD(t.value); $('#loja-desc').textContent = e ? descItem(e) : ''; return; }
-  else if (t.id === 'loja-qtd' || t.id === 'mag-sel' || t.id === 'tal-sel') return;
+  else if (t.id === 'mag-sel' || t.id === 'tal-sel') return;
   else if (t.id === 'livro') { E.livroExtra = t.value; if (E.subclasseId && E.subclasseId !== 'outra' && !subclasse()) { E.subclasseId = null; E.subclasseOutra = ''; } }
   else if (d.ce !== undefined) E.classeEscolhas[d.ce] = t.value;
   else if (d.ao !== undefined) { if (t.tagName !== 'SELECT') return; E.antOutro = Object.assign({}, E.antOutro, { [d.ao]: t.value }); E.idiomas = []; }
