@@ -749,6 +749,23 @@ function telaInicio() {
   </section>`;
 }
 
+/**
+ * Ancestral Dracônico do Meio-Dragão em três etapas: tipo (Cromático, Metálico ou Gema, cada quadro com a
+ * sua Herança Ancestral), depois a cor/material, e por fim o elemento e o que ele muda nos traços da raça.
+ */
+function dragaoHTML(r) {
+  const val = arr(E.racaEscolhas.ancestral)[0] || '';
+  const tipo = E.racaEscolhas.dragaoTipo || (val.match(/\(([^)]+)\)$/) || [])[1] || '';
+  const d = r.dragoes[tipo];
+  const [cor, dano] = val ? val.split(' (')[0].split(' — ') : [];
+  return `<div class="dragao-escolha"><label>Ancestral Dracônico: tipo de dragão</label>
+    <div class="cartoes dragao-tipos">${Object.entries(r.dragoes).map(([t, x]) => `<button type="button" class="cartao" data-grupo="dragaoTipo" data-id="${esc(t)}" aria-pressed="${t === tipo}"><b>${esc(t)}</b><small>${esc(x.cores.map(c => c[0]).join(', '))}</small><small class="dragao-heranca">Herança (5º nível): ${esc(x.heranca)}</small></button>`).join('')}</div>
+    ${d ? `<label>${tipo === 'Gema' ? 'Material' : 'Cor'} do dragão</label><div class="cartoes mini-cartoes">${d.cores.map(([c, dn]) => cartao('dragao', `${c} — ${dn} (${tipo})`, c, dn, val === `${c} — ${dn} (${tipo})`)).join('')}</div>` : ''}
+    ${val && d ? `<div class="painel-dados dragao-elemento"><b>Elemento: ${esc(dano)}</b> (dragão ${esc(cor.toLowerCase())}, ${esc(tipo)})
+      <ul class="tracos"><li><b>Arma de Sopro:</b> cone de 4,5 m, salvaguarda de Destreza, dano ${esc(dano.toLowerCase())} (1d10; 2d10 no 5º, 3d10 no 11º, 4d10 no 17º nível).</li>
+      <li><b>Resistência a Dano:</b> ${esc(dano.toLowerCase())}.</li>
+      <li><b>Herança Ancestral (${esc(tipo)}):</b> ${esc(d.heranca)}</li></ul></div>` : ''}</div>`;
+}
 /** Passo 1: livro extra, raça, sub-raça, aumentos de atributo e escolhas raciais. O livro é escolhido aqui porque afeta subclasses, talentos e magias. */
 function telaRaca() {
   const r = raca(), s = subraca();
@@ -765,12 +782,13 @@ function telaRaca() {
     }).join('')).join('');
     const escolhaHTML = e => {
       const vals = arr(E.racaEscolhas[e.id]);
+      if (e.id === 'ancestral' && r.dragoes) return dragaoHTML(r);
       if (e.id === 'talento' && talentosPermitidos().length) return `<div class="tal-escolha"><label>${esc(e.label)}</label>${selectHTML(`data-re="talento" data-j="0"`, talentosPermitidos().map(t => t.nome), vals[0])}${talentosHTML(vals[0])}</div>`;
       if (e.opcoes === 'texto') return Array.from({ length: e.qtd }, (_, j) => `<div><label for="re-${e.id}-${j}">${esc(e.label)}${e.qtd > 1 ? ' ' + (j + 1) : ''}</label><input id="re-${e.id}-${j}" data-re="${e.id}" data-j="${j}" value="${esc(vals[j] || '')}"></div>`).join('');
       const ops = e.opcoes === 'pericias' ? TODAS_PERICIAS : e.opcoes;
       return Array.from({ length: e.qtd }, (_, j) => `<div><label>${esc(e.label)}${e.qtd > 1 ? ' ' + (j + 1) : ''}</label>${selectHTML(`data-re="${e.id}" data-j="${j}"`, ops, vals[j], 'Escolha…', vals.filter((_, k) => k !== j))}</div>`).join('');
     };
-    const detalhesEsc = Object.entries(r.detalhesEscolhas || {}).filter(([k]) => escolhasRaca().some(e => valoresEscolha(e.id).includes(k))).map(([k, v]) => ({ nome: k, texto: v }));
+    const detalhesEsc = Object.entries(r.detalhesEscolhas || {}).filter(([k]) => !r.dragoes && escolhasRaca().some(e => valoresEscolha(e.id).includes(k))).map(([k, v]) => ({ nome: k, texto: v }));
     const felinas = valoresEscolha('caracteristicas');
     const sentidos = felinas.includes('Sentidos Felinos') ? [0, 1].map(j => `<div><label>Sentidos Felinos: perícia ${j + 1}</label>${selectHTML(`data-re="sentidosFelinos" data-j="${j}"`, ['Atletismo', 'Acrobacia', 'Furtividade', 'Percepção', 'Sobrevivência'], arr(E.racaEscolhas.sentidosFelinos)[j], 'Escolha…', arr(E.racaEscolhas.sentidosFelinos).filter((_, k) => k !== j))}</div>`).join('') : '';
     const supos = [r.deslocamentoSuposto && 'O documento não informa o deslocamento desta raça; usei 9 m.', r.idiomasSupostos && 'O documento não informa os idiomas desta raça; usei 1 idioma à escolha.'].filter(Boolean);
@@ -1859,6 +1877,8 @@ document.addEventListener('click', ev => {
   if (t.id === 'importar-colado') { const v = $('#xml-colado').value; $('#modal').hidden = true; return importarTexto(v); }
   const g = t.dataset.grupo;
   if (g === 'raca') { if (E.racaId !== t.dataset.id) { E.racaId = t.dataset.id; E.subracaId = null; E.asiOpcao = 0; E.asiEscolhas = {}; E.racaEscolhas = {}; E.idiomas = []; E.periciasLivres = []; } }
+  else if (g === 'dragaoTipo') { if (E.racaEscolhas.dragaoTipo !== t.dataset.id) { E.racaEscolhas.dragaoTipo = t.dataset.id; E.racaEscolhas.ancestral = []; } }
+  else if (g === 'dragao') E.racaEscolhas.ancestral = [t.dataset.id];
   else if (g === 'subraca') { E.subracaId = t.dataset.id; Object.keys(E.asiEscolhas).filter(k => k.startsWith('s')).forEach(k => delete E.asiEscolhas[k]); }
   else if (g === 'asi') { E.asiOpcao = Number(t.dataset.id); E.asiEscolhas = {}; }
   else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.pvRolagens = []; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.periciasSub = []; E.especializacao = []; E.riqueza = { modo: 'rolar', rolagem: null }; } }

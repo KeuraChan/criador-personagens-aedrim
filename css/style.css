@@ -200,3 +200,8 @@ svg.dado.min text{fill:#b44}
 .devocao-item.ambos{border-left-color:#7a2e8a}
 .devocao-item h4{margin:0 0 .3rem}
 .devocao-item p{margin:.25rem 0}
+/* Meio-Dragão: quadros do tipo de dragão (com a Herança Ancestral) e o elemento escolhido */
+.linha>.dragao-escolha{flex:1 1 100%}
+.dragao-tipos .cartao{text-align:left;justify-content:flex-start}
+.dragao-tipos .dragao-heranca{display:block;margin-top:.4rem;line-height:1.35}
+.dragao-elemento ul{margin:.4rem 0 0}
