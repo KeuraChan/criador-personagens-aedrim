@@ -658,10 +658,55 @@ const fmtPreco = e => `${String(e.custo).replace('.', ',')} ${e.moeda}`;
 // ===================== loja (tabela com filtros) =====================
 // A mesma tabela serve ao passo Riqueza (compra com o orçamento inicial) e à ficha pronta
 // (botão "Abrir loja", que desconta das moedas da ficha). Os filtros ficam guardados por contexto.
-const LOJA_F = { criacao: { q: '', cat: '', pagavel: false }, ficha: { q: '', cat: '', pagavel: true } };
+const LOJA_F = { criacao: { q: '', cat: '', pagavel: false, prof: true }, ficha: { q: '', cat: '', pagavel: true, prof: true } };
+
+// ----- proficiência nos itens da loja -----
+// Pelas regras, qualquer um pode comprar qualquer item; a proficiência só muda o uso (bônus no ataque,
+// desvantagens com armadura, somar a proficiência no teste da ferramenta). Por isso a loja não bloqueia
+// nem avisa (pedido de Keura): só o filtro "Só com proficiência", que vem ligado e pode ser desmarcado.
+/** Kits de aventura que são ferramentas (pedem proficiência). Os outros kits (escalada, primeiros-socorros, refeição) não pedem. */
+const KITS_COM_PROF = ['Disguise Kit', "Poisoner's Kit", 'Forgery Kit', 'Herbalism Kit'];
+/** O item pede proficiência? Armas, armaduras, ferramentas e os kits acima. */
+const precisaProf = e => e.cat === 'weapon' || e.cat === 'armor' || e.cat === 'tools' || KITS_COM_PROF.includes(e.nomeEn);
+/** Texto sem acentos, em minúsculas e com cada palavra no singular simples ("espadas longas" → "espada longa"), para comparar nomes. */
+const normProf = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(\w{3,})s\b/g, '$1');
+/** Nomes que o singular simples não resolve (bordões → bordão). */
+const NOME_PROF_EXTRA = { Quarterstaff: 'bordoe' };
+/**
+ * O texto de proficiências dá proficiência neste item?
+ * Armas: "simples"/"marciais" ou o nome da arma. Armaduras: leves/médias/pesadas/todas e escudos.
+ * Ferramentas: o nome, ou a escolha genérica ainda sem item ("um instrumento musical", "ferramenta de artesão",
+ * "kit de jogo"): nesse caso qualquer item do grupo conta, porque é ele que o jogador vai escolher.
+ */
+function temProfItem(e, texto) {
+  if (!precisaProf(e)) return true;
+  const t = normProf(texto), tem = n => n && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(t);
+  if (e.cat === 'weapon') return (e.subEn === 'Martial' ? /marcia/.test(t) : /simple/.test(t)) || tem(normProf(e.nome)) || tem(NOME_PROF_EXTRA[e.nomeEn]);
+  if (e.cat === 'armor') {
+    // Só o trecho de armaduras de cada linha (do "armadura" até "arma"), para "besta leve" não contar como armadura leve.
+    const ta = (t.match(/armadura[^\n]*/g) || []).map(l => l.split(/\barma\b/)[0]).join('\n');
+    if (e.subEn === 'Shield') return /escudo/.test(ta);
+    return /\btoda/.test(ta) || ({ Light: /\bleve/, Medium: /\bmedia/, Heavy: /\bpesada/ }[e.subEn] || /$^/).test(ta);
+  }
+  if (tem(normProf(e.nome))) return true;
+  return ({ "Artisan's Tools": /artesao/, 'Musical Instrument': /instrumento/, 'Gaming Sets': /(kit|conjunto) de jogo/ }[e.subEn] || /$^/).test(t);
+}
+/** Texto de proficiências do personagem em criação (as mesmas linhas que vão para a ficha). */
+function profsCriacao() {
+  const c = classe(), a = antecedente(), r = raca(), s = subraca(); if (!c) return '';
+  const rp = r?.proficiencias || {}, sp = s?.proficiencias || {};
+  return [
+    'Armaduras: ' + [c.armaduras, ...(rp.armaduras || []), ...(sp.armaduras || [])].filter(Boolean).join(', '),
+    'Armas: ' + [c.armas, ...(rp.armas || []), ...(sp.armas || []), ...valoresEscolha('armas')].filter(Boolean).join(', '),
+    'Ferramentas: ' + [c.ferramentas, a?.ferramentas, ...(rp.ferramentas || []), ...(sp.ferramentas || []), ...valoresEscolha('ferramenta')].filter(Boolean).join(', ')
+  ].join('\n');
+}
+/** Proficiências usadas pela loja em cada contexto. */
+const profsLoja = ctx => ctx === 'ficha' ? String(E.ficha?.proficiencias || '') : profsCriacao();
 function itensLoja(ctx, saldo) {
-  const f = LOJA_F[ctx], q = f.q.trim().toLowerCase();
+  const f = LOJA_F[ctx], q = f.q.trim().toLowerCase(), profs = profsLoja(ctx);
   return SRD.equipamento.filter(e => (!f.cat || e.categoria === f.cat) && (!f.pagavel || custoPc(e) <= saldo)
+    && (!f.prof || temProfItem(e, profs))
     && (!q || e.nome.toLowerCase().includes(q) || (e.nomeEn || '').toLowerCase().includes(q)));
 }
 function tabelaLojaHTML(ctx, saldo) {
@@ -678,6 +723,7 @@ function filtrosLojaHTML(ctx) {
     <div style="flex:2 1 200px"><label for="lf-q-${ctx}">Buscar</label><input id="lf-q-${ctx}" type="search" data-lf="q" data-ctx="${ctx}" value="${esc(f.q)}" placeholder="Ex.: corda, espada longa" autocomplete="off"></div>
     <div style="flex:1 1 200px"><label for="lf-cat-${ctx}">Categoria</label><select id="lf-cat-${ctx}" data-lf="cat" data-ctx="${ctx}"><option value="">Todas</option>${Object.keys(window.EQUIPAMENTOS || {}).map(k => `<option ${k === f.cat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
     <label class="lf-pag"><input type="checkbox" data-lf="pagavel" data-ctx="${ctx}" ${f.pagavel ? 'checked' : ''}> Só o que posso pagar</label>
+    <label class="lf-pag"><input type="checkbox" data-lf="prof" data-ctx="${ctx}" ${f.prof ? 'checked' : ''}> Só com proficiência</label>
   </div>`;
 }
 /** Saldo da ficha em cobre (todas as moedas). */
@@ -713,9 +759,12 @@ document.addEventListener('click', e => {
   const it = itemSRD(b.dataset.lojaComprar), q = Math.max(1, Number(b.closest('tr').querySelector('.loja-q').value) || 1); if (!it) return;
   if (b.dataset.ctx === 'criacao') {
     E.lojaMsg = '';
-    if (raca()?.semArmadura && it.cat === 'armor' && it.subEn !== 'Shield') E.lojaMsg = 'Constructos Menores não podem usar armaduras leves, médias ou pesadas (apenas escudo).';
-    else if (custoPc(it) * q > orcamentoPc() - gastoPc()) E.lojaMsg = 'Dinheiro insuficiente para ' + q + '× ' + it.nome + '.';
-    else { const x = E.compras.find(c => c.nome === it.nome); if (x) x.qtd += q; else E.compras.push({ nome: it.nome, qtd: q, custoPc: custoPc(it) }); }
+    // Nada é bloqueado por regra de uso (pedido de Keura): só falta de dinheiro impede a compra; o resto vira aviso.
+    if (custoPc(it) * q > orcamentoPc() - gastoPc()) E.lojaMsg = 'Dinheiro insuficiente para ' + q + '× ' + it.nome + '.';
+    else {
+      const x = E.compras.find(c => c.nome === it.nome); if (x) x.qtd += q; else E.compras.push({ nome: it.nome, qtd: q, custoPc: custoPc(it) });
+      if (raca()?.semArmadura && it.cat === 'armor' && it.subEn !== 'Shield') E.lojaMsg = 'Comprado, mas atenção: Constructos Menores não podem usar armaduras leves, médias ou pesadas (apenas escudo).';
+    }
     salvar(); render(true); return;
   }
   const f = E.ficha;
@@ -747,9 +796,7 @@ function linhaAtaque(e, at, pb, profTexto) {
   {
     const fin = (e.propsEn || []).includes('Finesse'), dist = e.alcance === 'Ranged';
     const attr = dist ? 'des' : fin ? (mod(at.des) >= mod(at.for) ? 'des' : 'for') : 'for';
-    const lista = String(profTexto || '').toLowerCase();
-    const pt = { 'Rapier': 'rapieira', 'Longsword': 'espada longa|espadas longas', 'Shortsword': 'espada curta|espadas curtas', 'Crossbow, hand': 'bestas de mão|besta de mão', 'Crossbow, light': 'besta leve|bestas leves', 'Dagger': 'adaga', 'Dart': 'dardo', 'Sling': 'funda', 'Quarterstaff': 'bordõ|bordão', 'Club': 'clava', 'Javelin': 'azagaia', 'Mace': 'maça', 'Scimitar': 'cimitarra', 'Sickle': 'foice', 'Spear': 'lança', 'Shortbow': 'arco curto', 'Longbow': 'arco longo', 'Handaxe': 'machadinha', 'Battleaxe': 'machado de batalha', 'Light hammer': 'martelo leve', 'Warhammer': 'martelo de guerra' }[e.nomeEn];
-    const temProf = (e.subEn === 'Martial' ? /marciais/.test(lista) : /simples/.test(lista)) || (pt ? new RegExp(pt).test(lista) : false);
+    const temProf = temProfItem(e, profTexto);
     return `${e.nome}: ${sinal(mod(at[attr]) + (temProf ? pb : 0))} para acertar, ${e.dano} ${sinal(mod(at[attr]))}${temProf ? '' : ' (verifique a proficiência)'}${e.props?.length ? ' — ' + e.props.join(', ') : ''}`;
   }
 }
