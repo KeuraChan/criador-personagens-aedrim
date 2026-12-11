@@ -254,3 +254,6 @@ header,.passos{animation:surgir .6s ease both}
 .circulo.larga{grid-column:1/-1}
 .circulo.larga .itens{columns:2 260px;column-gap:16px}
 .circulo .itens .it{break-inside:avoid}
+/* Nome da magia clicável: abre a descrição inteira */
+.mag-nome{cursor:help;text-decoration:underline dotted var(--mut);text-underline-offset:3px;-webkit-touch-callout:none;user-select:none}
+.mag-nome:hover{color:var(--acc)}

@@ -1094,12 +1094,12 @@ function caixasMagia(fonte, tipo, opcoes, sel, max, titulo) {
   const cheio = sel.length >= max;
   return `<div class="mag-escolha"><h4>${esc(titulo)} <span class="nota">(${sel.length} de ${max})</span></h4>
     <div class="mag-lista">${opcoes.map(x => { const on = sel.includes(x.nome);
-      return `<label title="${esc((x.texto || '').slice(0, 300))}"><input type="checkbox" data-magc="${esc(fonte)}" data-magt="${tipo}" value="${esc(x.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}> ${esc(x.nome)} <span class="nota">${x.nivel ? x.nivel + 'º · ' : ''}${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></label>`; }).join('') || '<p class="nota">Nenhuma magia disponível.</p>'}</div></div>`;
+      return `<label title="${esc((x.texto || '').slice(0, 300))}"><input type="checkbox" data-magc="${esc(fonte)}" data-magt="${tipo}" value="${esc(x.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}> <span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span> <span class="nota">${x.nivel ? x.nivel + 'º · ' : ''}${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></label>`; }).join('') || '<p class="nota">Nenhuma magia disponível.</p>'}</div></div>`;
 }
 /** Painel "Magias" do passo 5: as da classe e as de talentos/traços de raça. */
 function magiasPassoHTML() {
   const lc = limitesMagiaClasse(), fontes = fontesMagiaCriacao(); if (!lc && !fontes.length) return '';
-  let h = '<div class="painel"><h3 style="margin-top:0">Magias</h3><p class="nota">Passe o mouse sobre uma magia para ler o começo da descrição. Você pode trocar as magias depois, na ficha.</p>';
+  let h = '<div class="painel"><h3 style="margin-top:0">Magias</h3><p class="nota">Toque no nome de uma magia (ou segure o dedo sobre ela) para ler a descrição inteira; passando o mouse aparece o começo. Você pode trocar as magias depois, na ficha.</p>';
   if (lc) { const e = escMag('classe'), c = classe();
     if (lc.truques) h += caixasMagia('classe', 't', magiasDaLista(lc.lista, 0), e.truques, lc.truques, `Truques de ${c.nome}`);
     if (lc.magias) h += caixasMagia('classe', 'm', magiasDaLista(lc.lista, lc.maxCirculo, 1), e.magias, lc.magias, `${lc.rotulo} (até o ${lc.maxCirculo}º círculo)`);
@@ -1533,7 +1533,7 @@ function seletorMagias(f) {
   const circ = [...new Set(d.conhecidas.map(x => x.nivel))];
   const linha = x => {
     const sem = d.sempre.has(x.nome), p = sem || d.prep.has(x.nome);
-    return `<div class="it mag"><span class="mn">${esc(x.nome)}${x.ritual ? ' <span class="a">(ritual)</span>' : ''}${sem ? ' <span class="a">(sempre preparada)</span>' : ''}${x.extra ? ` <span class="a">(${esc(x.extra)})</span>` : ''}</span>
+    return `<div class="it mag"><span class="mn"><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span>${x.ritual ? ' <span class="a">(ritual)</span>' : ''}${sem ? ' <span class="a">(sempre preparada)</span>' : ''}${x.extra ? ` <span class="a">(${esc(x.extra)})</span>` : ''}</span>
       ${prepara && x.nivel > 0 && !x.extra ? `<label class="mp"><input type="checkbox" data-mag-prep="${esc(x.nome)}" ${p ? 'checked' : ''} ${sem ? 'disabled' : ''}> Preparada</label>` : ''}
       ${x.avulsa ? '' : `<span data-livre><button type="button" class="btn mini ver" data-mag-ver="${esc(x.nome)}" aria-label="Ver ${esc(x.nome)}">Ver</button></span>`}
       ${x.auto ? '' : `<button type="button" class="btn mini" data-mag-rem="${esc(x.nome)}" aria-label="Remover ${esc(x.nome)}">Remover</button>`}</div>`;
@@ -1634,6 +1634,31 @@ function modal(titulo, html) {
   $('#modal-titulo').textContent = titulo; $('#modal-corpo').innerHTML = html; $('#modal').hidden = false;
 }
 $('#modal-fechar').addEventListener('click', () => { $('#modal').hidden = true; });
+
+// ----- Descrição da magia: tocar/clicar no nome, ou segurar o dedo sobre a linha da magia.
+// Usa a janela secundária (aviso) para funcionar também por cima de outra janela aberta.
+// O clique no nome não marca a caixinha: só abre a descrição. A caixinha continua marcando normalmente.
+function mostrarDescricaoMagia(nome) {
+  const x = listaMagias().find(y => y.nome === nome) || arr(E.ficha?.magiasExtras).find(y => y.nome === nome); if (!x) return false;
+  aviso(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'}${x.escola ? ' · ' + esc(x.escola) : ''}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(x.texto || 'Sem descrição.')}</p>`);
+  return true;
+}
+let seguraTimer = 0, seguraAbriu = false;
+document.addEventListener('click', e => {
+  if (seguraAbriu) { seguraAbriu = false; if (e.target.closest?.('.mag-lista label, .grim .mag')) { e.preventDefault(); e.stopPropagation(); return; } }
+  const n = e.target.closest?.('[data-mag-desc]'); if (!n) return;
+  e.preventDefault(); e.stopPropagation(); mostrarDescricaoMagia(n.dataset.magDesc);
+}, true);
+// Segurar (toque longo ou botão do mouse pressionado) por meio segundo abre a descrição.
+document.addEventListener('pointerdown', e => {
+  const linha = e.target.closest?.('.mag-lista label, .grim .mag'); if (!linha) return;
+  const n = linha.querySelector('[data-mag-desc]'); if (!n) return;
+  clearTimeout(seguraTimer); seguraAbriu = false;
+  seguraTimer = setTimeout(() => { seguraAbriu = mostrarDescricaoMagia(n.dataset.magDesc); }, 500);
+});
+['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach(ev => document.addEventListener(ev, () => clearTimeout(seguraTimer), true));
+// Sem o menu de contexto do navegador ao segurar o dedo sobre o nome.
+document.addEventListener('contextmenu', e => { if (e.target.closest?.('.mag-lista label, .grim .mag')) e.preventDefault(); });
 // Prévia do talento ao passar o mouse (ou focar pelo teclado) na lista de talentos.
 ['mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => {
   const b = e.target.closest?.('[data-tal]'), prev = b?.closest('.tal-picker')?.querySelector('.tal-prev'); if (!b || !prev) return;
