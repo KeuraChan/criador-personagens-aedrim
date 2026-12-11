@@ -1534,7 +1534,8 @@ function espacosDaFicha(f) {
 function espacosHTML(f) {
   const e = espacosDaFicha(f), g = f.espacosGastos || {};
   if (!e.some(Boolean) && !f.habConjuracao) return '';
-  const linhas = e.map((q, i) => ({ c: i + 1, q })).filter(x => x.q || E.travada === false && x.c <= 9 && (x.c === 1 || e[x.c - 2]));
+  // Travada: só os círculos que o personagem tem. Destravada (modo edição): os 9, para ajustar o máximo de cada um.
+  const linhas = e.map((q, i) => ({ c: i + 1, q })).filter(x => x.q || E.travada === false);
   return `<div class="lista espacos"><h4>Espaços de magia</h4>
     ${linhas.map(({ c, q }) => `<div class="it esp"><span class="ec">${c}º</span>
       <input type="number" min="0" max="9" data-esp="${c}" value="${q}" aria-label="Total de espaços de ${c}º círculo">
@@ -1544,9 +1545,7 @@ function espacosHTML(f) {
 /** HTML do bloco de magias da ficha: contadores, lista por círculo com "Preparada", e seletor para adicionar. */
 function seletorMagias(f) {
   if (!f.habConjuracao && !f.listaMagias) return '';
-  const d = dadosGrimorio(f), ja = new Set(d.conhecidas.map(x => x.nome));
-  const l = d.disponiveis.filter(x => !ja.has(x.nome));
-  const grupos = [...new Set(l.map(x => x.nivel))].sort((a, b) => a - b);
+  const d = dadosGrimorio(f);
   const prepara = d.modo !== 'conhecidas';
   const cont = [
     `Truques: ${d.nTruques}${d.info.truques ? ' de ' + d.info.truques : ''}`,
@@ -1564,9 +1563,64 @@ function seletorMagias(f) {
   return `<div class="lista grim"><h4>Magias ${d.modo === 'grimorio' ? 'do grimório' : 'conhecidas'}</h4><p class="nota">${esc(cont)}</p>
     ${d.modo === 'todas' ? '<p class="nota">Sua classe conhece todas as magias da lista dela até o círculo que você alcança. Escolha os truques e marque as magias preparadas do dia.</p>' : ''}
     ${circ.length ? `<div class="circulos">${circ.sort((a, b) => a - b).map(n => { const l = d.conhecidas.filter(x => x.nivel === n); return `<div class="circulo${l.length > 6 ? ' larga' : ''}"><h5>${n ? n + 'º círculo' : 'Truques'}</h5><div class="itens">${l.map(linha).join('')}</div></div>`; }).join('')}</div>` : '<p class="nota">Nenhuma magia escolhida ainda.</p>'}
-    ${l.length ? `<div class="linha" style="margin-top:8px"><div style="flex:2 1 220px"><label for="mag-sel">${d.modo === 'todas' ? 'Adicionar truque' : 'Adicionar magia da lista da classe'}</label><select id="mag-sel">${grupos.filter(g => d.modo !== 'todas' || g === 0).map(g => `<optgroup label="${g ? g + 'º círculo' : 'Truques'}">${l.filter(x => x.nivel === g).map(x => `<option value="${esc(x.nome)}">${esc(x.nome)}</option>`).join('')}</optgroup>`).join('')}</select></div>
-    <div style="flex:0 0 auto;display:flex;gap:6px"><button type="button" class="btn" id="mag-add">Adicionar</button><button type="button" class="btn" id="mag-ver">Ver</button></div></div>` : ''}</div>`;
+    <div class="linha" style="margin-top:8px"><button type="button" class="btn" id="mag-busca">+ Adicionar magia…</button></div></div>`;
 }
+
+// ===================== busca de magias (janela "Adicionar magia") =====================
+// Abre com os filtros nas magias que o personagem pode pegar (lista da classe/subclasse, até o círculo
+// que alcança, sem as que já tem). O jogador pode afrouxar os filtros para pegar qualquer magia
+// (ex.: com permissão do mestre, por talento ou item).
+const BM = { q: '', lista: 'pode', circ: 'pode', escola: '', ritual: false };
+/** Nome da lista de magias (chave do Livro do Jogador, ex.: 'wizard') para mostrar no filtro. */
+const nomeLista = k => (window.CLASSES.find(c => c.srd === k) || {}).nome || k;
+function resultadosBusca(f) {
+  const d = dadosGrimorio(f), ja = new Set(d.conhecidas.filter(x => !x.auto).map(x => x.nome));
+  const pode = new Set(d.disponiveis.filter(x => d.modo !== 'todas' || x.nivel === 0).map(x => x.nome));
+  const max = d.info?.maxCirculo ?? 9, q = BM.q.trim().toLowerCase();
+  return listaMagias().filter(x => !ja.has(x.nome)
+    && (BM.lista === 'pode' ? pode.has(x.nome) : BM.lista === 'todas' || x.classes.includes(BM.lista))
+    && (BM.circ === 'pode' ? x.nivel <= max : BM.circ === 'todos' || x.nivel === Number(BM.circ))
+    && (!BM.escola || x.escola === BM.escola) && (!BM.ritual || x.ritual)
+    && (!q || x.nome.toLowerCase().includes(q) || (x.nomeEn || '').toLowerCase().includes(q)))
+    .sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome));
+}
+function listaBuscaHTML(f) {
+  const r = resultadosBusca(f);
+  return `<p class="nota">${r.length} magia${r.length === 1 ? '' : 's'} encontrada${r.length === 1 ? '' : 's'}${r.length > 200 ? ' (mostrando as 200 primeiras; refine a busca)' : ''}.</p>
+    <div class="bm-res">${r.slice(0, 200).map(x => `<div class="bm-it"><button type="button" class="info-mag" data-mag-info="${esc(x.nome)}" aria-label="Descrição de ${esc(x.nome)}" title="Descrição">i</button>
+      <span class="bm-n">${esc(x.nome)} <span class="nota">${x.nivel ? x.nivel + 'º' : 'Truque'} · ${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></span>
+      <button type="button" class="btn mini" data-bm-add="${esc(x.nome)}">Adicionar</button></div>`).join('') || '<p class="nota">Nenhuma magia com esses filtros.</p>'}</div>`;
+}
+function abrirBuscaMagias() {
+  const f = E.ficha, d = dadosGrimorio(f), max = d.info?.maxCirculo ?? 9;
+  Object.assign(BM, { q: '', lista: 'pode', circ: 'pode', escola: '', ritual: false });
+  const listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))];
+  const escolas = [...new Set(listaMagias().map(x => x.escola).filter(Boolean))].sort();
+  modal('Adicionar magia', `<div class="bm-filtros">
+      <div style="flex:2 1 220px"><label for="bm-q">Buscar pelo nome</label><input id="bm-q" type="search" placeholder="Ex.: Bola de Fogo" autocomplete="off"></div>
+      <div><label for="bm-lista">Lista</label><select id="bm-lista"><option value="pode">As que posso pegar</option><option value="todas">Todas as listas</option>${listas.map(k => `<option value="${esc(k)}">${esc(nomeLista(k))}</option>`).join('')}</select></div>
+      <div><label for="bm-circ">Círculo</label><select id="bm-circ"><option value="pode">Até o ${max}º (que você alcança)</option><option value="todos">Qualquer</option><option value="0">Truques</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}">${n}º círculo</option>`).join('')}</select></div>
+      <div><label for="bm-esc">Escola</label><select id="bm-esc"><option value="">Todas</option>${escolas.map(e => `<option>${esc(e)}</option>`).join('')}</select></div>
+      <label class="bm-rit"><input type="checkbox" id="bm-rit"> Só rituais</label>
+    </div>
+    <p class="nota">Os filtros começam nas magias que o personagem pode pegar. Mudar a lista ou o círculo permite qualquer magia: confirme com seu mestre.</p>
+    <div id="bm-lista-res">${listaBuscaHTML(f)}</div>`);
+  $('#bm-q').focus();
+}
+// Eventos da janela de busca: registrados uma vez só (o corpo da janela é reaproveitado por outras janelas).
+const atualBusca = () => { const r = $('#bm-lista-res'); if (r) r.innerHTML = listaBuscaHTML(E.ficha); };
+$('#modal-corpo').addEventListener('input', e => {
+  const t = e.target; if (!$('#bm-lista-res')) return;
+  if (t.id === 'bm-q') BM.q = t.value; else if (t.id === 'bm-lista') BM.lista = t.value; else if (t.id === 'bm-circ') BM.circ = t.value;
+  else if (t.id === 'bm-esc') BM.escola = t.value; else if (t.id === 'bm-rit') BM.ritual = t.checked; else return;
+  atualBusca();
+});
+$('#modal-corpo').addEventListener('click', e => {
+  const b = e.target.closest('[data-bm-add]'); if (!b) return;
+  e.stopPropagation();
+  const g = grim(E.ficha); if (!g.conhecidas.includes(b.dataset.bmAdd)) g.conhecidas.push(b.dataset.bmAdd);
+  salvar(); render(true); atualBusca(); status(b.dataset.bmAdd + ' adicionada.');
+});
 /** Texto do grimório para o PDF. No modo "todas" lista só truques e preparadas, para não imprimir a lista inteira da classe. */
 function textoGrimorio(f) {
   if (!f.habConjuracao && !f.listaMagias) return '';
@@ -2187,6 +2241,7 @@ document.addEventListener('click', ev => {
     E.ficha.caracTalentos = ((E.ficha.caracTalentos || '').replace(/\s+$/, '') + `\n\nTalento: ${x.nome}${x.prereq ? ' (pré-requisito: ' + x.prereq + ')' : ''}: ${x.texto}`).replace(/^\s+/, '');
     salvar(); render(true); return;
   }
+  else if (t.id === 'mag-busca') { abrirBuscaMagias(); return; }
   else if (t.id === 'mag-add' || t.id === 'mag-ver' || t.dataset.magVer !== undefined) {
     const nome = t.dataset.magVer !== undefined ? t.dataset.magVer : $('#mag-sel').value;
     const x = listaMagias().find(y => y.nome === nome); if (!x) return;

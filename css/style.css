@@ -276,3 +276,12 @@ header,.passos{animation:surgir .6s ease both}
 .tab-traco th{position:sticky;top:0;background:var(--bg3);text-align:left}
 .tab-traco th,.tab-traco td{padding:4px 8px;border-top:1px solid var(--line);vertical-align:top}
 .tab-traco td:first-child{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+/* Janela "Adicionar magia": filtros em linha e lista de resultados com rolagem */
+.bm-filtros{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.bm-filtros>div{flex:1 1 150px}
+.bm-rit{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-weight:400}
+.bm-rit input{width:auto;min-height:0}
+.bm-res{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.bm-it{display:flex;align-items:center;gap:8px;padding:5px 8px;border-top:1px solid var(--line)}
+.bm-it:first-child{border-top:0}
+.bm-n{flex:1;min-width:0}
