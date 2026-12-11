@@ -962,6 +962,21 @@ function telaDetalhes() {
   </section>${resumoHTML()}</div>`;
 }
 
+/** Rótulos dos tipos de item de devoção (window.DEVOCAO, gerado do documento de Aedrim). */
+const ROTULO_DEVOCAO = { obrigacao: 'Obrigação', bencao: 'Bênção', ambos: 'Bênção e Obrigação' };
+/** Obrigações e bênção de um deus pelo nome ([] se não houver, como nos Deuses Menores). */
+const devocaoDe = n => (n && window.DEVOCAO && window.DEVOCAO[n]) || [];
+/**
+ * Bloco com as obrigações e a bênção do deus escolhido. Os Deuses Menores não têm essas regras no
+ * documento, então o jogador é orientado a combinar com o mestre.
+ */
+function devocaoHTML(g) {
+  const l = devocaoDe(g.nome);
+  if (!l.length) return '<p class="nota">O documento de Aedrim não define obrigações nem bênção para este deus; combine com o mestre.</p>';
+  return `<div class="devocao">${l.map(x => `<div class="devocao-item ${x.tipo}"><h4>${ROTULO_DEVOCAO[x.tipo]}: ${esc(x.nome)}</h4>${x.texto.map(t => `<p>${esc(t)}</p>`).join('')}</div>`).join('')}
+    <p class="nota">Ao seguir este deus, o personagem assume as obrigações acima e recebe a bênção; elas vão para as características da ficha.</p></div>`;
+}
+
 /** Deus escolhido (maior ou menor) pelo nome. */
 const deusPorNome = n => [...window.DEUSES.maiores, ...window.DEUSES.menores].find(x => x.nome === n);
 /**
@@ -976,7 +991,7 @@ function deusHTML(sel) {
     <select id="d-divindade" data-det="divindade"><option value="" ${!sel ? 'selected' : ''}>Não segue nenhum deus</option>
       <optgroup label="Deuses Maiores">${window.DEUSES.maiores.map(op).join('')}</optgroup>
       <optgroup label="Deuses Menores">${window.DEUSES.menores.map(op).join('')}</optgroup></select>
-    ${g ? `<p class="nota"><b>${esc(g.nome)}</b>${g.dominios ? ` · Domínios: ${esc(g.dominios)} · Tendência: ${g.tendencia}` : ' (Deus Menor)'}. ${esc(g.resumo)}</p>` : ''}
+    ${g ? `<p class="nota"><b>${esc(g.nome)}</b>${g.dominios ? ` · Domínios: ${esc(g.dominios)} · Tendência: ${g.tendencia}` : ' (Deus Menor)'}. ${esc(g.resumo)}</p>${devocaoHTML(g)}` : ''}
     ${classe()?.id === 'clerigo' || classe()?.id === 'paladino' ? '<p class="nota">Clérigos e paladinos costumam servir a um deus; confirme com o mestre se o domínio ou juramento combina com a divindade.</p>' : ''}</div>`;
 }
 
@@ -1005,6 +1020,8 @@ function construirFicha() {
   if (E.nivel >= c.nivelSub) add(sc?.nome || c.rotuloSub, featuresSub(sc, E.nivel).map(f => ({ nome: f.nome + ' [nível ' + f.nivel + ']', texto: f.texto })));
   valoresEscolha('talento').forEach(n => { const t = talentosPermitidos().find(x => x.nome === n); if (t) add('Talento', [{ nome: t.nome, texto: (t.prereq ? 'Pré-requisito: ' + t.prereq + '. ' : '') + t.texto }]); });
   add('Antecedente', [a.recurso]);
+  // Devoção: obrigações e bênção do deus escolhido entram como características (para consulta na mesa).
+  devocaoDe(d.divindade).forEach(x => feats.push(`${ROTULO_DEVOCAO[x.tipo]}: ${x.nome} (${d.divindade}): ${x.texto.join(' ')}`));
   const profs = [];
   const rp = Object.assign({}, r.proficiencias), sp = s?.proficiencias || {};
   profs.push('Armaduras: ' + [c.armaduras, ...(rp.armaduras || []), ...(sp.armaduras || [])].filter(Boolean).join(', '));
