@@ -2,6 +2,14 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.0.9
+- Escolha de magias: nomes longos quebram sem desalinhar a lista.
+- Tabelas das características (ex.: Surto de Magia Selvagem) mostradas como tabela.
+- Ficha: no modo edição aparecem os espaços do 1º ao 9º círculo; "Adicionar magia" abre uma busca com filtros (começa nas magias que o personagem pode pegar).
+- Janelas fecham clicando fora delas ou com Esc.
+- Correção: o total de espaços de magia editado na ficha voltava sempre ao valor da classe.
+- Espaços de magia lado a lado enquanto couberem.
+
 ## 1.0.8
 - Especialização do Ladino e do Bardo só depois de escolher todas as perícias; no LVL UP, novas perícias e Especialização na própria janela.
 - Antecedente "Outro antecedente" (personalizado, com aviso para confirmar com o mestre).
@@ -13,11 +21,6 @@ Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação 
 - Ficha: magias ao lado das anotações, acima das características, com um cartão por círculo.
 - Descrição completa da magia ao apertar e segurar sobre ela ou no botão ⓘ (passo 5 e ficha).
 - Resumo da lore de Aedrim ao escolher raça e classe.
-- Tabelas das características (ex.: Surto de Magia Selvagem) mostradas como tabela.
-- Ficha: no modo edição aparecem os espaços do 1º ao 9º círculo; "Adicionar magia" abre uma busca com filtros (começa nas magias que o personagem pode pegar).
-- Janelas fecham clicando fora delas ou com Esc.
-- Correção: o total de espaços de magia editado na ficha voltava sempre ao valor da classe.
-- Espaços de magia lado a lado enquanto couberem.
 - Características separadas em Raciais, De classe, Talentos e Antecedente/outros, nos mesmos campos da ficha do Firecast.
 
 ## 1.0.7
