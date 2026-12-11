@@ -228,6 +228,4 @@ header,.passos{animation:surgir .6s ease both}
 .bloco-magias .grande-num{font-size:22px;display:block;text-align:center}
 .bloco-magias .caixinha select{width:100%}
 /* Versão do site na página inicial */
-.versao{margin-top:14px;font-size:13px;color:var(--mut)}
-.versao summary{cursor:pointer;display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
-.versao ul{margin:8px 0 0;padding-left:18px}
+.versao{margin-top:14px;font-size:13px;color:var(--mut);display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px}

@@ -774,12 +774,8 @@ function resumoHTML() {
 // Cada função devolve o HTML de um passo a partir do estado E. Nenhuma delas altera E:
 // as mudanças acontecem só nos listeners de evento, o que deixa o fluxo fácil de seguir.
 /** Tela inicial: criar novo, continuar rascunho ou importar ficha XML (arquivo ou colado). */
-/** Selo da versão do site (js/versao.js) com as novidades de cada versão. */
-function versaoHTML() {
-  const V = window.VERSAO; if (!V) return '';
-  return `<details class="versao"><summary>Versão ${esc(V.atual)}</summary>
-    <ul>${V.historico.map(h => `<li><b>${esc(h.v)}</b>: ${esc(h.itens.join('; '))}</li>`).join('')}</ul></details>`;
-}
+/** Selo da versão do site (js/versao.js). O que mudou em cada versão fica no CHANGELOG.md do repositório. */
+const versaoHTML = () => window.VERSAO ? `<p class="versao">Versão ${esc(String(window.VERSAO))}</p>` : '';
 function telaInicio() {
   const temRascunho = E.racaId || E.classeId || E.ficha;
   return `<section class="inicio">
