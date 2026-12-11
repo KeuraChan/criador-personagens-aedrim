@@ -157,3 +157,13 @@ textarea{min-height:110px;resize:vertical}
 .opcionais label.bloq{opacity:.55;cursor:default}
 /* Subclasse antes do nível dela: cartões só para consulta. */
 .cartoes.bloq .cartao{opacity:.55;cursor:not-allowed}
+/* Escolha de talento com prévia: lista rolável à esquerda, descrição à direita. */
+.tal-picker{display:grid;grid-template-columns:minmax(180px,1fr) 2fr;gap:10px;margin-top:8px}
+.tal-lista{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px;display:flex;flex-direction:column}
+.tal-item{text-align:left;background:none;border:0;border-radius:6px;padding:6px 8px;font:inherit;color:inherit;cursor:pointer}
+.tal-item:hover,.tal-item:focus-visible{background:var(--line)}
+.tal-item[aria-selected=true]{font-weight:700;outline:2px solid var(--acc)}
+.tal-prev{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+@media (max-width:640px){.tal-picker{grid-template-columns:1fr}}
+/* A escolha de talento ocupa a linha inteira, para a prévia ter espaço. */
+.linha>.tal-escolha{flex:1 1 100%}

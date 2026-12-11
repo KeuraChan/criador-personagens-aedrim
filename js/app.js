@@ -703,7 +703,7 @@ function telaRaca() {
     }).join('')).join('');
     const escolhaHTML = e => {
       const vals = arr(E.racaEscolhas[e.id]);
-      if (e.id === 'talento' && talentosPermitidos().length) return `<div><label>${esc(e.label)}</label>${selectHTML(`data-re="talento" data-j="0"`, talentosPermitidos().map(t => t.nome), vals[0])}${vals[0] ? `<p class="nota">${esc((talentosPermitidos().find(t => t.nome === vals[0]) || {}).prereq ? 'Pré-requisito: ' + talentosPermitidos().find(t => t.nome === vals[0]).prereq : '')}</p>` : ''}</div>`;
+      if (e.id === 'talento' && talentosPermitidos().length) return `<div class="tal-escolha"><label>${esc(e.label)}</label>${selectHTML(`data-re="talento" data-j="0"`, talentosPermitidos().map(t => t.nome), vals[0])}${talentosHTML(vals[0])}</div>`;
       if (e.opcoes === 'texto') return Array.from({ length: e.qtd }, (_, j) => `<div><label for="re-${e.id}-${j}">${esc(e.label)}${e.qtd > 1 ? ' ' + (j + 1) : ''}</label><input id="re-${e.id}-${j}" data-re="${e.id}" data-j="${j}" value="${esc(vals[j] || '')}"></div>`).join('');
       const ops = e.opcoes === 'pericias' ? TODAS_PERICIAS : e.opcoes;
       return Array.from({ length: e.qtd }, (_, j) => `<div><label>${esc(e.label)}${e.qtd > 1 ? ' ' + (j + 1) : ''}</label>${selectHTML(`data-re="${e.id}" data-j="${j}"`, ops, vals[j], 'Escolha…', vals.filter((_, k) => k !== j))}</div>`).join('');
@@ -825,6 +825,20 @@ function alfaHTML() {
   if (a.modo === 'todas') return `<p class="aviso">${regra}<br>Sua Inteligência é ${a.int}: o personagem lê e escreve todas as línguas que conhece.</p>`;
   return `<p class="aviso">${regra}<br>Sua Inteligência é ${a.int}: escolha a <b>única</b> língua que o personagem sabe ler e escrever.</p>
       <div class="linha"><div><label for="idioma-leitura">Lê e escreve</label>${selectHTML('id="idioma-leitura"', a.conhecidos, a.le[0] || '', 'Escolha…')}</div></div>`;
+}
+/** Texto de um talento para a prévia (pré-requisito + descrição). */
+const talentoPrevia = t => t ? `<b>${esc(t.nome)}</b> <span class="nota">(${esc(t.origem)})</span>${t.prereq ? `<p class="nota">Pré-requisito: ${esc(t.prereq)}</p>` : ''}<p style="white-space:pre-line">${esc(t.texto)}</p>` : '<p class="nota">Passe o mouse sobre um talento para ver o que ele faz; clique para escolher.</p>';
+/**
+ * Lista de talentos com prévia ao passar o mouse (Humano Variante e afins).
+ * Por que não só o <select>: a lista nativa não mostra descrição no hover. A prévia é trocada
+ * direto no DOM (evento mouseover), sem re-renderizar a tela, para não perder a rolagem da lista.
+ */
+function talentosHTML(escolhido) {
+  const tal = talentosPermitidos();
+  return `<div class="tal-picker">
+      <div class="tal-lista" role="listbox" aria-label="Talentos">${tal.map(t => `<button type="button" role="option" class="tal-item" data-tal="${esc(t.nome)}" aria-selected="${t.nome === escolhido}">${esc(t.nome)}${t.prereq ? ' <span class="nota">*</span>' : ''}</button>`).join('')}</div>
+      <div class="tal-prev" id="tal-prev">${talentoPrevia(tal.find(t => t.nome === escolhido))}</div>
+    </div><p class="nota">* tem pré-requisito.</p>`;
 }
 /** Passo 5: perícias da classe, perícias livres por repetição, especialização e idiomas. */
 function telaPericias() {
@@ -1263,6 +1277,16 @@ function modal(titulo, html) {
   $('#modal-titulo').textContent = titulo; $('#modal-corpo').innerHTML = html; $('#modal').hidden = false;
 }
 $('#modal-fechar').addEventListener('click', () => { $('#modal').hidden = true; });
+// Prévia do talento ao passar o mouse (ou focar pelo teclado) na lista de talentos.
+['mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => {
+  const b = e.target.closest?.('[data-tal]'), prev = $('#tal-prev'); if (!b || !prev) return;
+  prev.innerHTML = talentoPrevia(talentosPermitidos().find(t => t.nome === b.dataset.tal));
+}));
+// Ao sair da lista, a prévia volta para o talento escolhido.
+document.addEventListener('mouseout', e => {
+  const l = e.target.closest?.('.tal-lista'), prev = $('#tal-prev'); if (!l || !prev || l.contains(e.relatedTarget)) return;
+  prev.innerHTML = talentoPrevia(talentosPermitidos().find(t => t.nome === arr(E.racaEscolhas.talento)[0]));
+});
 
 /**
  * Importa uma ficha XML. Mescla sobre uma ficha vazia para que campos que não existiam em versões
@@ -1386,7 +1410,7 @@ function levelUpHTML(f) {
     ${asi ? `<fieldset class="lvl-asi"><legend>Aumento no Valor de Habilidade</legend>
       <select id="asi-modo" aria-label="Tipo de aumento"><option value="2">+2 em um atributo</option><option value="11">+1 em dois atributos</option>${tal.length ? '<option value="tal">Talento</option>' : ''}</select>
       <div class="linha"><select id="asi-a" aria-label="Primeiro atributo">${optA}</select><select id="asi-b" aria-label="Segundo atributo (só para +1/+1)">${optA}</select></div>
-      ${tal.length ? `<select id="asi-tal" aria-label="Talento">${tal.map(t => `<option>${esc(t)}</option>`).join('')}</select>` : ''}
+      ${tal.length ? `<select id="asi-tal" aria-label="Talento">${tal.map(t => `<option title="${esc((talentosPermitidos().find(x => x.nome === t) || {}).texto || '')}">${esc(t)}</option>`).join('')}</select>` : ''}
       <p class="nota">O limite de cada atributo é 20.</p></fieldset>` : ''}
     ${opcLvl.length ? `<fieldset class="lvl-asi"><legend>Características opcionais (${esc(opcLvl[0].origem)})</legend>
       ${opcLvl.map(o => `<label><input type="checkbox" class="lvl-opc" value="${esc(o.nome)}"> ${esc(o.nome)} <span class="nota">(nível ${o.nivel})</span></label>`).join('<br>')}</fieldset>` : ''}
@@ -1523,6 +1547,13 @@ document.addEventListener('click', ev => {
   else if (g === 'subraca') { E.subracaId = t.dataset.id; Object.keys(E.asiEscolhas).filter(k => k.startsWith('s')).forEach(k => delete E.asiEscolhas[k]); }
   else if (g === 'asi') { E.asiOpcao = Number(t.dataset.id); E.asiEscolhas = {}; }
   else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.especializacao = []; E.riqueza = { modo: 'media', rolagem: null }; } }
+  else if (t.dataset.tal !== undefined) {
+    // Re-renderiza (as pendências do passo mudam), mas devolve a rolagem da lista para onde estava.
+    E.racaEscolhas.talento = [t.dataset.tal];
+    const topo = $('.tal-lista')?.scrollTop || 0; salvar(); render();
+    const l = $('.tal-lista'); if (l) l.scrollTop = topo;
+    return;
+  }
   else if (g === 'subclasse') {
     if (t.closest('.cartoes.bloq')) return; // abaixo do nível da subclasse: só consulta
     E.subclasseId = E.subclasseId === t.dataset.id ? null : t.dataset.id;
