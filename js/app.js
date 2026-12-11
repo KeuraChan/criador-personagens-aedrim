@@ -107,7 +107,18 @@ function subsLivro(c) {
 }
 /** Subclasse escolhida, procurando nas base, nas do livro extra e na opção "Outra". */
 const subclasse = () => { const c = classe(); return c && c.subclasses.concat(subsLivro(c), [window.SUBCLASSE_OUTRA]).find(s => s.id === E.subclasseId); };
-const antecedente = () => window.ANTECEDENTES.find(a => a.id === E.antecedenteId);
+/**
+ * Antecedente "Outro" (Livro do Jogador, Personalizando um Antecedente): o jogador escreve nome, recurso,
+ * ferramentas e equipamento, escolhe 2 perícias quaisquer e até 2 idiomas. Precisa do aval do mestre.
+ * Monta um objeto no mesmo formato dos antecedentes da lista, para o resto do site tratar igual.
+ */
+function antecedenteOutro() {
+  const o = E.antOutro || {};
+  return { id: 'outro', nome: o.nome || 'Outro antecedente', fonte: 'Outro', pericias: [], periciasEscolha: { qtd: 2, de: TODAS_PERICIAS },
+    ferramentas: o.ferramentas || '', idiomas: Number(o.idiomas) || 0, equipamento: o.equipamento || '',
+    moedas: { po: Math.max(0, Math.min(15, Number(o.po) || 0)) }, recurso: { nome: o.recursoNome || 'Recurso', texto: o.recursoTexto || '' } };
+}
+const antecedente = () => E.antecedenteId === 'outro' ? antecedenteOutro() : window.ANTECEDENTES.find(a => a.id === E.antecedenteId);
 /** Garante uma lista: escolhas antigas podiam ser um valor solto e as novas são listas. */
 const arr = v => Array.isArray(v) ? v : (v ? [v] : []);
 
@@ -706,6 +717,7 @@ function pendencias(passo) {
   if (passo === 'antecedente') {
     const a = antecedente(); if (!a) return ['Escolha um antecedente.'];
     if (a.periciasEscolha && E.antecedenteEscolhas.filter(Boolean).length < a.periciasEscolha.qtd) p.push('Escolha as perícias do antecedente.');
+    if (a.id === 'outro' && (!(E.antOutro?.nome || '').trim() || !(E.antOutro?.recursoNome || '').trim())) p.push('Escreva o nome e o recurso do antecedente.');
   }
   if (passo === 'pericias') {
     const c = classe();
@@ -934,15 +946,28 @@ function telaAntecedente() {
     <h2>Escolha seu antecedente</h2>
     <p>Você começa com o equipamento do antecedente.</p>
     ${grupos.map(g => `<h3>${g}</h3><div class="cartoes">${window.ANTECEDENTES.filter(x => x.fonte === g).map(x => cartao('antecedente', x.id, x.nome, (x.pericias.join(', ') || 'Perícias à escolha'), x.id === E.antecedenteId)).join('')}</div>`).join('')}
+    <h3>Outro</h3><div class="cartoes">${cartao('antecedente', 'outro', 'Outro antecedente', 'Confirme com seu mestre', E.antecedenteId === 'outro')}</div>
     ${a ? `<div class="painel"><h3 style="margin-top:0">${esc(a.nome)}</h3>
-      <p><b>Perícias:</b> ${esc(a.pericias.join(', ') || '—')}${a.ferramentas ? `<br><b>Ferramentas:</b> ${esc(a.ferramentas)}` : ''}${a.idiomas ? `<br><b>Idiomas:</b> ${a.idiomas} à escolha` : ''}<br><b>Equipamento:</b> ${esc(a.equipamento)}; ${esc(Object.entries(a.moedas).map(([k, v]) => v + ' ' + k).join(', '))}</p>
+      ${a.id === 'outro' ? antOutroHTML() : `<p><b>Perícias:</b> ${esc(a.pericias.join(', ') || '—')}${a.ferramentas ? `<br><b>Ferramentas:</b> ${esc(a.ferramentas)}` : ''}${a.idiomas ? `<br><b>Idiomas:</b> ${a.idiomas} à escolha` : ''}<br><b>Equipamento:</b> ${esc(a.equipamento)}; ${esc(Object.entries(a.moedas).map(([k, v]) => v + ' ' + k).join(', '))}</p>`}
       ${a.periciasEscolha ? `<div class="linha">${Array.from({ length: a.periciasEscolha.qtd }, (_, j) => `<div><label>Perícia ${j + 1}</label>${selectHTML(`data-ae="${j}"`, a.periciasEscolha.de, E.antecedenteEscolhas[j], 'Escolha…', E.antecedenteEscolhas.filter((_, k) => k !== j))}</div>`).join('')}</div>` : ''}
-      ${tracosHTML([a.recurso])}
-      <label for="custom-ant">Outro antecedente? Use as notas da ficha para registrar um antecedente do seu livro extra.</label></div>` : ''}
+      ${a.id === 'outro' ? '' : tracosHTML([a.recurso])}</div>` : ''}
     ${navegacao('atributos', 'pericias')}
   </section>${resumoHTML()}</div>`;
 }
 
+/**
+ * Campos do antecedente "Outro". Regra do Livro do Jogador: 2 perícias, um total de 2 entre idiomas e
+ * ferramentas, um recurso e um pacote de equipamento (em Aedrim, com até 15 po, como os antecedentes do livro).
+ */
+function antOutroHTML() {
+  const o = E.antOutro || {}, campo = (k, rot, extra = '') => `<div><label for="ao-${k}">${rot}</label><input id="ao-${k}" data-ao="${k}" value="${esc(o[k] || '')}" ${extra}></div>`;
+  return `<p class="aviso">Antecedente fora da lista: confirme com seu mestre. Pela regra do Livro do Jogador, ele dá 2 perícias, um total de 2 idiomas e/ou ferramentas, um recurso e um pacote de equipamento.</p>
+    <div class="linha">${campo('nome', 'Nome do antecedente')}${campo('ferramentas', 'Ferramentas (se houver)')}
+      <div><label for="ao-idiomas">Idiomas à escolha</label><select id="ao-idiomas" data-ao="idiomas">${[0, 1, 2].map(n => `<option ${Number(o.idiomas || 0) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+    <div class="linha">${campo('recursoNome', 'Nome do recurso')}${campo('po', 'Peças de ouro (até 15)', 'type="number" min="0" max="15"')}</div>
+    <label for="ao-recursoTexto">O que o recurso faz</label><textarea id="ao-recursoTexto" data-ao="recursoTexto">${esc(o.recursoTexto || '')}</textarea>
+    <label for="ao-equipamento">Equipamento</label><textarea id="ao-equipamento" data-ao="equipamento">${esc(o.equipamento || '')}</textarea>`;
+}
 /** Aviso da regra Inteligência e Leitura no painel de idiomas (com a escolha da língua quando INT é 9 ou 10). */
 function alfaHTML() {
   const a = alfabetizacao();
@@ -1943,7 +1968,11 @@ document.addEventListener('click', ev => {
     // "Outra" foge das subclasses listadas: avisa que precisa do aval do mestre.
     if (E.subclasseId === 'outra') { salvar(); render(); return modal('Confirme com seu mestre', `<p>Você escolheu uma subclasse que não está na lista do site. Confirme com seu mestre antes de usá-la.</p><p>Escreva o nome da subclasse e registre as características na ficha a partir do livro.</p><button type="button" class="btn pri" id="modal-ok">Entendi</button>`); }
   }
-  else if (g === 'antecedente') { if (E.antecedenteId !== t.dataset.id) { E.antecedenteId = t.dataset.id; E.antecedenteEscolhas = []; E.periciasLivres = []; E.idiomas = []; } }
+  else if (g === 'antecedente') {
+    if (E.antecedenteId !== t.dataset.id) { E.antecedenteId = t.dataset.id; E.antecedenteEscolhas = []; E.periciasLivres = []; E.idiomas = []; }
+    // "Outro" foge da lista: avisa que precisa do aval do mestre (igual à subclasse "Outra").
+    if (E.antecedenteId === 'outro') { salvar(); render(); return modal('Confirme com seu mestre', `<p>Você escolheu um antecedente que não está na lista do site. Confirme com seu mestre antes de usá-lo.</p><p>Preencha o nome, o recurso, as perícias, os idiomas ou ferramentas e o equipamento.</p><button type="button" class="btn pri" id="modal-ok">Entendi</button>`); }
+  }
   else if (g === 'riq') { E.riqueza.modo = t.dataset.id; if (t.dataset.id === 'rolar' && !E.riqueza.rolagem) rolar(); }
   else if (t.id === 'rolar') { if (!E.riqueza.rolagem) rolar(); }
   else if (t.id === 'pv-rolar') { const c = classe(); E.pvRolagens = arr(E.pvRolagens).slice(0, E.nivel - 1); while (E.pvRolagens.length < E.nivel - 1) E.pvRolagens.push(rolarDado(c.dv)); }
@@ -2075,6 +2104,7 @@ document.addEventListener('change', ev => {
   else if (t.id === 'loja-qtd' || t.id === 'mag-sel' || t.id === 'tal-sel') return;
   else if (t.id === 'livro') { E.livroExtra = t.value; if (E.subclasseId && E.subclasseId !== 'outra' && !subclasse()) { E.subclasseId = null; E.subclasseOutra = ''; } }
   else if (d.ce !== undefined) E.classeEscolhas[d.ce] = t.value;
+  else if (d.ao !== undefined) { if (t.tagName !== 'SELECT') return; E.antOutro = Object.assign({}, E.antOutro, { [d.ao]: t.value }); E.idiomas = []; }
   else if (d.ae !== undefined) { E.antecedenteEscolhas[Number(d.ae)] = t.value; E.periciasLivres = []; }
   else if (d.pc !== undefined) { E.periciasClasse = t.checked ? [...E.periciasClasse.filter(Boolean), d.pc] : E.periciasClasse.filter(p => p !== d.pc); E.especializacao = []; }
   else if (d.pl !== undefined) { E.periciasLivres[Number(d.pl)] = t.value; E.especializacao = []; }
@@ -2098,6 +2128,7 @@ document.addEventListener('change', ev => {
 /** Listener de digitação: salva o texto sem redesenhar a tela (só atualiza a barra de passos e o botão Continuar). */
 document.addEventListener('input', ev => {
   const t = ev.target, d = t.dataset;
+  if (d.ao !== undefined && t.tagName !== 'SELECT') { E.antOutro = Object.assign({}, E.antOutro, { [d.ao]: t.value }); salvar(); renderPassos(); const b = app.querySelector('.navegar .pri'); if (b) b.disabled = !!pendencias(E.passo).length; return; }
   if (t.id === 'sub-outra') { E.subclasseOutra = t.value; salvar(); renderPassos(); const b = app.querySelector('.navegar .pri'); if (b) b.disabled = !!pendencias(E.passo).length; return; }
   if (d.re !== undefined && t.tagName === 'INPUT') { const v = arr(E.racaEscolhas[d.re]).slice(); v[Number(d.j)] = t.value; E.racaEscolhas[d.re] = v; salvar(); }
   else if (d.det !== undefined) { E.detalhes[d.det] = t.value; salvar(); }
