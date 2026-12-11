@@ -1711,6 +1711,20 @@ function modal(titulo, html) {
   $('#modal-titulo').textContent = titulo; $('#modal-corpo').innerHTML = html; $('#modal').hidden = false;
 }
 $('#modal-fechar').addEventListener('click', () => { $('#modal').hidden = true; });
+// Fechar janelas clicando fora delas (no fundo escuro) ou com Esc. O clique só conta se começou e
+// terminou no fundo: arrastar uma seleção de texto de dentro para fora não fecha a janela.
+// As rolagens do LVL UP ficam guardadas em E.lvlRolagens, então fechar sem querer não permite rolar de novo.
+let inicioCliqueFundo = null;
+['modal', 'modal2'].forEach(id => {
+  const m = $('#' + id);
+  m.addEventListener('mousedown', e => { inicioCliqueFundo = e.target === m ? m : null; });
+  m.addEventListener('click', e => { if (e.target === m && inicioCliqueFundo === m) m.hidden = true; inicioCliqueFundo = null; });
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const topo = ['modal2', 'modal'].map(id => $('#' + id)).find(m => !m.hidden); // fecha só a de cima
+  if (topo) { topo.hidden = true; e.preventDefault(); }
+});
 
 // ----- Descrição da magia: só ao apertar e segurar sobre a linha da magia (pedido de Keura).
 // Um clique simples continua marcando a caixinha. Usa a janela secundária (aviso) para funcionar
