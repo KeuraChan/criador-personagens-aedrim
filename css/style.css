@@ -21,8 +21,10 @@ a{color:var(--acc)}
 .marca{display:flex;gap:12px;align-items:center}
 .selo{width:40px;height:40px;color:#d2384f;flex:none}
 .marca h1{font-size:28px;margin:0;letter-spacing:.02em}.marca p{margin:0;color:#b3a8a6;font-size:14px}
-.passos{display:flex;gap:4px;margin-top:12px;padding-bottom:0}
-.passos button{flex:none;background:none;border:0;border-bottom:3px solid transparent;color:#b3a8a6;font:600 15px "Source Sans 3",sans-serif;padding:10px 12px;min-height:44px;cursor:pointer;margin-bottom:-3px}
+/* Barra de etapas: numa tela estreita rola só na horizontal (overflow-y escondido; sem margem negativa,
+   que fazia o conteúdo vazar para baixo e criava o scroll vertical). */
+.passos{display:flex;flex-wrap:nowrap;gap:4px;margin-top:12px;padding-bottom:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.passos button{flex:none;background:none;border:0;border-bottom:3px solid transparent;color:#b3a8a6;font:600 15px "Source Sans 3",sans-serif;padding:10px 12px;min-height:44px;cursor:pointer;white-space:nowrap}
 .passos button[aria-current=step]{color:#fff;border-color:#efe6d8}
 .passos button.feito{color:#e9cfd3}
 .passos button:disabled{opacity:.45;cursor:default}
