@@ -259,7 +259,33 @@ header,.passos{animation:surgir .6s ease both}
 /* Botão de informação da magia (abre a descrição inteira) */
 .info-mag{flex:none;width:18px;height:18px;min-height:18px;padding:0;margin:0 6px 0 0;border-radius:50%;border:1.5px solid var(--acc);background:transparent;color:var(--acc);font:italic 700 12px/1 Georgia,serif;cursor:pointer;display:inline-grid;place-items:center;vertical-align:middle}
 .info-mag:hover,.info-mag:focus-visible{background:var(--acc);color:var(--bg2)}
-.mag-lista label .info-mag{align-self:center;margin:0}
+.mag-lista label .info-mag{align-self:start;margin:0}
 /* Lore da raça/classe no topo do painel */
 .lore{border-left:3px solid var(--acc);background:var(--bg3);border-radius:0 8px 8px 0;padding:8px 12px;margin:0 0 12px;font-size:14.5px}
 .lore p{margin:4px 0}
+/* Linha da magia na escolha: caixinha e ⓘ fixos à esquerda; nome e escola quebram juntos, sem desalinhar a grade */
+.mag-lista label{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:start;column-gap:6px;line-height:1.35;padding:2px 0}
+.mag-lista label input,.mag-lista label .info-mag{margin:2px 0 0;align-self:start}
+.mag-txt{min-width:0;overflow-wrap:anywhere}
+.mag-txt .nota{white-space:nowrap}
+/* Texto das características: cada linha do texto original em sua própria linha; tabelas "a | b" como tabela */
+.tracos .linha-traco{display:block;margin:2px 0}
+.tracos .linha-traco:first-of-type{display:inline}
+.tabela-rolagem{max-height:340px;overflow:auto;margin:6px 0;border:1px solid var(--line);border-radius:8px}
+.tab-traco{border-collapse:collapse;width:100%;font-size:13.5px}
+.tab-traco th{position:sticky;top:0;background:var(--bg3);text-align:left}
+.tab-traco th,.tab-traco td{padding:4px 8px;border-top:1px solid var(--line);vertical-align:top}
+.tab-traco td:first-child{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+/* Janela "Adicionar magia": filtros em linha e lista de resultados com rolagem */
+.bm-filtros{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.bm-filtros>div{flex:1 1 150px}
+.bm-rit{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-weight:400}
+.bm-rit input{width:auto;min-height:0}
+.bm-res{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.bm-it{display:flex;align-items:center;gap:8px;padding:5px 8px;border-top:1px solid var(--line)}
+.bm-it:first-child{border-top:0}
+.bm-n{flex:1;min-width:0}
+/* Espaços de magia lado a lado enquanto couberem (cada círculo é um bloquinho) */
+.esp-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;margin-bottom:8px}
+.esp-grade .it.esp{border:1px solid var(--line);border-radius:8px;padding:4px 8px;border-top:1px solid var(--line);flex-wrap:wrap;gap:6px}
+.esp-grade .ec{width:auto}
