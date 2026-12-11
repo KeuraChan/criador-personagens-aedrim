@@ -112,10 +112,11 @@ window.FichaPDF = (function () {
     y += porCol * 4 + 3;
 
     // Seções de texto. Só aparecem as que têm conteúdo, para a ficha de um guerreiro não ter blocos vazios de magia.
-    if (calc.conjuracao) { titulo('Conjuração'); par(calc.conjuracao + (f.magias ? '\n' + f.magias : '')); }
-    else if (f.magias) { titulo('Magias'); par(f.magias); }
+    // Recursos da classe e anotações ficam separados do bloco de magias (que traz CD e ataque mágico).
+    if (f.magias) { titulo('Recursos da classe e anotações'); par(f.magias); }
+    if (calc.conjuracao) { titulo('Magias'); par(`CD de magia ${calc.cdMagia} · Ataque mágico ${calc.ataqueMagia} · ${calc.conjuracao.split(' · ')[0]}`); }
     if (calc.espacos) { titulo('Espaços de magia'); par(calc.espacos); }
-    if (calc.grimorio) { titulo('Magias  ([P] preparada, [S] sempre preparada)'); par(calc.grimorio); }
+    if (calc.grimorio) { titulo('Lista de magias  ([P] preparada, [S] sempre preparada)'); par(calc.grimorio); }
     if (f.ataques) { titulo('Ataques'); par(f.ataques); }
     titulo('Proficiências e idiomas'); par(f.proficiencias + '\nIdiomas: ' + f.idiomas);
     titulo('Equipamento'); par(f.equipamento);

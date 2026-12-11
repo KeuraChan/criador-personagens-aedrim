@@ -774,6 +774,12 @@ function resumoHTML() {
 // Cada função devolve o HTML de um passo a partir do estado E. Nenhuma delas altera E:
 // as mudanças acontecem só nos listeners de evento, o que deixa o fluxo fácil de seguir.
 /** Tela inicial: criar novo, continuar rascunho ou importar ficha XML (arquivo ou colado). */
+/** Selo da versão do site (js/versao.js) com as novidades de cada versão. */
+function versaoHTML() {
+  const V = window.VERSAO; if (!V) return '';
+  return `<details class="versao"><summary>Versão ${esc(V.atual)}</summary>
+    <ul>${V.historico.map(h => `<li><b>${esc(h.v)}</b>: ${esc(h.itens.join('; '))}</li>`).join('')}</ul></details>`;
+}
 function telaInicio() {
   const temRascunho = E.racaId || E.classeId || E.ficha;
   return `<section class="inicio">
@@ -787,6 +793,7 @@ function telaInicio() {
         <input type="file" id="arquivo" accept=".xml,text/xml,application/xml" hidden>
         <button type="button" class="btn" id="colar">Colar XML em vez de abrir arquivo</button>
       </div>
+      ${versaoHTML()}
     </div>
     <svg class="ilustra" viewBox="0 0 400 400" role="img" aria-label="Brasão de Aedrim: uma espada sobre um tomo aberto">
       <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d2384f"/><stop offset="1" stop-color="#6d1422"/></linearGradient></defs>
@@ -1224,7 +1231,8 @@ function calcFicha(f) {
     percepcaoPassiva: 10 + mm('sab') + Math.floor(perc.nivel * pb),
     grimorio: textoGrimorio(f),
     espacos: espacosDaFicha(f).map((q, i) => q ? `${i + 1}º: ${q}${(f.espacosGastos || {})[i + 1] ? ' (' + f.espacosGastos[i + 1] + ' gastos)' : ''}` : '').filter(Boolean).join('   '),
-    conjuracao: h ? `Habilidade: ${ATR_NOME[h]} · CD ${8 + pb + mm(h)} · Ataque ${sinal(pb + mm(h))}` : ''
+    conjuracao: h ? `Habilidade: ${ATR_NOME[h]} · CD ${8 + pb + mm(h)} · Ataque ${sinal(pb + mm(h))}` : '',
+    cdMagia: h ? String(8 + pb + mm(h)) : '—', ataqueMagia: h ? sinal(pb + mm(h)) : '—'
   };
 }
 
@@ -1287,10 +1295,17 @@ function telaFicha() {
         </div>
         <div class="col3">
           ${ta('ataques', 'Ataques e armas', 90)}
-          <div><label for="f-hab">Habilidade de conjuração</label><select id="f-hab" data-f="habConjuracao"><option value="">Nenhuma</option>${ATR.map(a => `<option value="${a.id}" ${f.habConjuracao === a.id ? 'selected' : ''}>${a.nome}</option>`).join('')}</select><p class="nota" data-k="conj">${esc(k.conjuracao)}</p></div>
-          ${espacosHTML(f)}
-          ${ta('magias', 'Recursos da classe e notas de magia', 80)}
-          ${seletorMagias(f)}
+          ${ta('magias', 'Recursos da classe e anotações', 80)}
+          <section class="bloco-magias" aria-label="Magias">
+            <h4>Magias</h4>
+            <div class="trio">
+              <div class="caixinha"><label for="f-hab">Habilidade</label><select id="f-hab" data-f="habConjuracao"><option value="">Nenhuma</option>${ATR.map(a => `<option value="${a.id}" ${f.habConjuracao === a.id ? 'selected' : ''}>${a.nome}</option>`).join('')}</select></div>
+              <div class="caixinha"><label>CD de magia</label><b data-k="cd" class="grande-num">${k.cdMagia}</b></div>
+              <div class="caixinha"><label>Ataque mágico</label><b data-k="atkm" class="grande-num">${k.ataqueMagia}</b></div>
+            </div>
+            ${espacosHTML(f)}
+            ${seletorMagias(f)}
+          </section>
           ${talentosPermitidos().length ? `<div class="linha" style="margin-bottom:10px"><div style="flex:2 1 220px"><label for="tal-sel">Adicionar talento (ex.: no lugar de um aumento de atributo)</label>${selectHTML('id="tal-sel"', talentosPermitidos().map(t => t.nome), '')}</div><div style="flex:0 0 auto"><button type="button" class="btn" id="tal-add">Adicionar</button></div></div>` : ''}
           ${ta('equipamento', 'Equipamento')}
           <label>Moedas</label><div class="moedas">${['pc', 'pp', 'pe', 'po', 'pl'].map(x => `<div><label for="m-${x}" style="text-align:center">${x.toUpperCase()}</label><input id="m-${x}" type="number" min="0" data-moeda="${x}" value="${esc(f.moedas[x])}"></div>`).join('')}</div>
@@ -1437,7 +1452,7 @@ function atualizarCalculos() {
   k.salvaguardas.forEach(s => { const el = app.querySelector(`[data-st="${s.id}"]`); if (el) el.textContent = s.totalTxt; });
   k.pericias.forEach(p => { const el = app.querySelector(`[data-sk="${CSS.escape(p.nome)}"]`); if (el) el.textContent = p.totalTxt; });
   const set = (sel, v) => { const el = app.querySelector(sel); if (el) el.textContent = v; };
-  set('[data-k="pp"]', k.percepcaoPassiva); set('[data-k="ini"]', k.iniciativa); set('[data-k="pb"]', k.profTxt); set('[data-k="conj"]', k.conjuracao);
+  set('[data-k="pp"]', k.percepcaoPassiva); set('[data-k="ini"]', k.iniciativa); set('[data-k="pb"]', k.profTxt); set('[data-k="cd"]', k.cdMagia); set('[data-k="atkm"]', k.ataqueMagia);
 }
 
 // ===================== exportação =====================
@@ -1912,9 +1927,17 @@ const TELAS = { inicio: telaInicio, raca: telaRaca, classe: telaClasse, atributo
  * Redesenha a tela atual a partir do estado. manterFoco devolve o foco ao elemento que o tinha
  * (pelo id), para que trocar um select não faça o teclado "pular" para o topo.
  */
+let passoAnterior = null;
 function render(manterFoco) {
   const foco = manterFoco && document.activeElement && document.activeElement.id;
   app.innerHTML = TELAS[E.passo]();
+  // Animação só quando a etapa muda (ou ao abrir o site): a tela entra deslizando e a página rola até ela.
+  // Re-desenhos da mesma etapa (a cada escolha) não animam, para não "piscar".
+  if (passoAnterior !== E.passo) {
+    const novo = app.firstElementChild; if (novo) novo.classList.add('entrar');
+    if (passoAnterior !== null) window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    passoAnterior = E.passo;
+  }
   // Ficha travada: desativa todos os campos, menos os marcados com data-livre (caixinhas de espaços
   // de magia gastos), que são usadas durante o jogo mesmo com a ficha travada.
   if (E.passo === 'ficha' && E.travada !== false)
@@ -1927,7 +1950,7 @@ function ir(p) {
   if (!passoLiberado(p) && p !== 'inicio') return;
   if (p === 'ficha' && E.passo === 'detalhes') { E.ficha = construirFicha(); E.travada = true; }
   if (p === 'ficha' && !E.ficha) E.ficha = construirFicha();
-  E.passo = p; salvar(); render(); window.scrollTo(0, 0);
+  E.passo = p; salvar(); render();
 }
 
 /**

@@ -180,7 +180,8 @@ window.FichaFirecast = (function () {
       no('equipamentos', {}, [defesas, ataques]),
       magias,
       no('experiencia', { valor: S(`${Number(f.xp) || 0}/${XP[Math.min(19, nivel)] ?? ''}`) }),
-      no('outros', { anotacoes: S(f.notas) }),
+      // Recursos da classe ficam fora da lista de magias: vão para as anotações, antes das notas do jogador.
+      no('outros', { anotacoes: S([f.magias && 'Recursos da classe:\n' + f.magias, f.notas].filter(Boolean).join('\n\n')) }),
       contadores,
       no('criadorAedrim', { versao: S('1'), dados: S(JSON.stringify(extra.dadosCriador || {})) })
     ]);
