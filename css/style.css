@@ -219,7 +219,7 @@ header,.passos{animation:surgir .6s ease both}
 @media (prefers-reduced-motion:reduce){.entrar,.entrar .cartao,.entrar .painel,header,.passos{animation:none}.cartao:hover{transform:none}}
 /* Espaços de magia: bolinhas pequenas (marcada = espaço gasto) */
 .caixas{display:inline-flex;gap:5px;flex-wrap:wrap;align-items:center}
-.lista .it .caixas input[type=checkbox]{appearance:none;-webkit-appearance:none;width:14px;height:14px;min-height:14px;border:2px solid var(--acc);border-radius:50%;margin:0;background:transparent;cursor:pointer;transition:background .15s}
+.lista .it .caixas input[type=checkbox]{appearance:none;-webkit-appearance:none;width:14px;height:14px;min-height:14px;min-width:14px;max-width:14px;flex:none;padding:0;box-sizing:border-box;border:2px solid var(--acc);border-radius:50%;margin:0;background:transparent;cursor:pointer;transition:background .15s}
 .lista .it .caixas input[type=checkbox]:checked{background:var(--acc)}
 .lista .it .caixas input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* Bloco de magias da ficha, separado de recursos e anotações */
@@ -235,3 +235,22 @@ header,.passos{animation:surgir .6s ease both}
 .mag-lista label{display:flex;align-items:baseline;gap:6px;margin:0;font-weight:400;font-size:14px;cursor:pointer}
 .mag-lista input{width:auto;min-height:0;flex:none}
 .mag-lista input:disabled+*{opacity:.5}
+/* Ficha: anotações à esquerda e bloco de magias à direita, em largura total (a lista não fica comprida e estreita) */
+.anot-magias{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:18px;margin-top:16px;align-items:start}
+.anot-magias .bloco-magias{margin:0}
+@media(max-width:800px){.anot-magias{grid-template-columns:minmax(0,1fr)}}
+/* Grimório: um cartão por círculo, lado a lado */
+.circulos{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.circulo{border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.circulo h5{margin:2px 0 6px}
+/* Características separadas como no Firecast: Raciais, De classe, Talentos, Antecedente e outros */
+.titulo-carac{font-family:Cinzel,serif;font-size:16px;margin:18px 0 6px}
+.carac4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.carac4{grid-template-columns:minmax(0,1fr)}}
+/* linha da magia compacta dentro do cartão: nome, preparada e Ver na mesma linha */
+.circulo .it.mag{flex-wrap:nowrap;gap:6px}
+.circulo .mn{flex:1 1 auto;min-width:0}
+/* círculo com muitas magias ocupa a largura toda e divide a lista em colunas */
+.circulo.larga{grid-column:1/-1}
+.circulo.larga .itens{columns:2 260px;column-gap:16px}
+.circulo .itens .it{break-inside:avoid}

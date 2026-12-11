@@ -121,7 +121,10 @@ window.FichaPDF = (function () {
     titulo('Proficiências e idiomas'); par(f.proficiencias + '\nIdiomas: ' + f.idiomas);
     titulo('Equipamento'); par(f.equipamento);
     par(`Moedas — PC ${f.moedas.pc}  PP ${f.moedas.pp}  PE ${f.moedas.pe}  PO ${f.moedas.po}  PL ${f.moedas.pl}`);
-    titulo('Características e traços'); par(f.caracteristicas, 8.5);
+    // Características separadas como na ficha do Firecast; fichas antigas só têm o campo "caracteristicas".
+    [['Características raciais', f.caracRaca], ['Características de classe', f.caracClasse], ['Talentos', f.caracTalentos],
+      [f.caracRaca || f.caracClasse ? 'Antecedente e outras características' : 'Características e traços', f.caracteristicas]]
+      .forEach(([t, txt]) => { if (txt) { titulo(t); par(txt, 8.5); } });
     titulo('Personalidade');
     par(`Traços: ${f.tracosPersonalidade || '-'}\nIdeais: ${f.ideais || '-'}\nVínculos: ${f.vinculos || '-'}\nDefeitos: ${f.defeitos || '-'}`);
     if (f.aparencia || f.historia) { titulo('Aparência e história'); par([f.aparencia, f.historia].filter(Boolean).join('\n\n')); }

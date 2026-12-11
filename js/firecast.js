@@ -97,6 +97,23 @@ window.FichaFirecast = (function () {
    * @param {object} extra { magias:[{nome,nivel,tempo,alcance,comp,dur,texto,marcada}], dv, dadosCriador }
    * @returns {string} XML pronto para "Importar" na ficha D&D 5e do Firecast
    */
+  // Marcadores que separam proficiências e características dentro de caracteristicasClasse (lidos de volta na importação).
+  const MARCA_PROF = '°PROFICIÊNCIAS°', MARCA_CLASSE = '°CARACTERÍSTICAS DE CLASSE°';
+  const juntaClasse = f => [f.proficiencias && MARCA_PROF + '\n' + f.proficiencias, f.caracClasse && MARCA_CLASSE + '\n' + f.caracClasse].filter(Boolean).join('\n\n');
+  /** Desfaz juntaClasse. Texto sem marcadores (ficha feita à mão no Firecast) fica todo como característica de classe. */
+  function separaClasse(t) {
+    const m = String(t || '').match(/^°PROFICIÊNCIAS°\n([\s\S]*?)(?:\n\n°CARACTERÍSTICAS DE CLASSE°\n([\s\S]*))?$/);
+    if (m) return { proficiencias: m[1], caracClasse: m[2] || '' };
+    const c = String(t || '').match(/^°CARACTERÍSTICAS DE CLASSE°\n([\s\S]*)$/);
+    return { proficiencias: null, caracClasse: c ? c[1] : String(t || '') };
+  }
+
+  /** Desfaz o texto das anotações: "°RECURSOS DA CLASSE°" volta para o campo de recursos e "°NOTAS°" para as notas. */
+  function separaAnotacoes(t) {
+    const m = String(t || '').match(/^°RECURSOS DA CLASSE°\n([\s\S]*?)(?:\n\n°NOTAS°\n([\s\S]*))?$/);
+    return m ? { magias: m[1], notas: m[2] || '' } : { notas: String(t || '') };
+  }
+
   function exportar(f, calc, extra) {
     const pb = calc.pb, nivel = Number(f.nivel) || 1;
     const at = f.atributos;
@@ -149,7 +166,7 @@ window.FichaFirecast = (function () {
     const h = f.habConjuracao;
     const magias = no('magias', {
       classeConjuradora: S(h ? f.classe : ''), habilidadeDeConjuracao: S(h || ''),
-      cdDaMagia: S(h ? String(8 + pb + mod(at[h])) : ''), bonusAtaqueSTR: S(h ? sinal(pb + mod(at[h])) : ''), ...espacos
+      cdDaMagia: S(h ? String(8 + pb + mod(at[h])) : ''), ...(h ? { bonusAtaque: N(pb + mod(at[h])) } : {}), bonusAtaqueSTR: S(h ? sinal(pb + mod(at[h])) : ''), ...espacos
     }, [no('magias', {}, listas)]);
     // ----- contador de dados de vida, como na ficha de exemplo do Firecast
     const contadores = no('contadores', {}, [no('item', {
@@ -170,8 +187,11 @@ window.FichaFirecast = (function () {
       no('atributos', atributos),
       no('pericias', pericias),
       no('resistencias', resist),
+      // Mesma divisão das fichas de exemplo do Firecast: Raça, Classe (com as proficiências no topo,
+      // como as fichas da mesa fazem), Talentos, e "Características e Traços" (antecedente, devoção, CA).
       no('caracteristicas', {
-        caracteristicasClasse: S(f.caracteristicas), caracteristicasETracoes: S(f.proficiencias),
+        caracteristicasRaca: S(f.caracRaca), caracteristicasClasse: S(juntaClasse(f)), caracteristicasTalentos: S(f.caracTalentos),
+        caracteristicasETracoes: S(f.caracteristicas),
         tracosPersonalidade: S(f.tracosPersonalidade), ideais: S(f.ideais), vinculos: S(f.vinculos), fraquezas: S(f.defeitos),
         idade: S(f.idade), altura: S(f.altura), peso: S(f.peso)
       }),
@@ -181,7 +201,8 @@ window.FichaFirecast = (function () {
       magias,
       no('experiencia', { valor: S(`${Number(f.xp) || 0}/${XP[Math.min(19, nivel)] ?? ''}`) }),
       // Recursos da classe ficam fora da lista de magias: vão para as anotações, antes das notas do jogador.
-      no('outros', { anotacoes: S([f.magias && 'Recursos da classe:\n' + f.magias, f.notas].filter(Boolean).join('\n\n')) }),
+      // Com marcadores °...° (o mesmo estilo das fichas da mesa) para a importação separar os dois campos de novo.
+      no('outros', { anotacoes: S([f.magias && '°RECURSOS DA CLASSE°\n' + f.magias, f.notas && (f.magias ? '°NOTAS°\n' : '') + f.notas].filter(Boolean).join('\n\n')) }),
       contadores,
       no('criadorAedrim', { versao: S('1'), dados: S(JSON.stringify(extra.dadosCriador || {})) })
     ]);
@@ -260,6 +281,7 @@ window.FichaFirecast = (function () {
     const espacos = [], gastos = {};
     for (let n = 1; n <= 9; n++) { espacos.push(num(a(mag, 'espacosTotais' + n))); const g = num(a(mag, 'espacosGastos' + n)); if (g) gastos[n] = g; }
 
+    const cl = separaClasse(a(car, 'caracteristicasClasse'));
     const ficha = {
       nome: a(r, 'nome'), jogador: a(r, 'nomeDoJogador'), raca: a(r, 'raca'), antecedente: a(r, 'antecedentes'), alinhamento: a(r, 'tendencia'),
       // Sem número em "classeENivel" (ex.: só "Guerreiro"), o nível vem da quantidade de dados de vida ("3d10" → 3).
@@ -269,11 +291,12 @@ window.FichaFirecast = (function () {
       pvMax: num(a(r, 'PVMax')), pvAtual: num(a(r, 'PV')), pvTemp: num(a(r, 'PVTemporario')), dadosVida: a(r, 'DadosDeVida'),
       inspiracao: a(r, 'inspiracao') === 'True', habConjuracao: a(mag, 'habilidadeDeConjuracao'),
       idiomas: a(r, 'idiomas'), ataques,
-      caracteristicas: [a(car, 'caracteristicasRaca'), a(car, 'caracteristicasClasse'), a(car, 'caracteristicasTalentos')].filter(Boolean).join('\n\n'),
-      proficiencias: a(car, 'caracteristicasETracoes'),
+      caracRaca: a(car, 'caracteristicasRaca'), caracClasse: cl.caracClasse, caracTalentos: a(car, 'caracteristicasTalentos'),
+      caracteristicas: a(car, 'caracteristicasETracoes'),
+      ...(cl.proficiencias !== null ? { proficiencias: cl.proficiencias } : {}),
       tracosPersonalidade: a(car, 'tracosPersonalidade'), ideais: a(car, 'ideais'), vinculos: a(car, 'vinculos'), defeitos: a(car, 'fraquezas'),
       idade: a(car, 'idade'), altura: a(car, 'altura'), peso: a(car, 'peso'),
-      historia: a(filho(r, 'historia'), 'texto'), equipamento: a(eq, 'outros'), notas: a(filho(r, 'outros'), 'anotacoes'),
+      historia: a(filho(r, 'historia'), 'texto'), equipamento: a(eq, 'outros'), ...separaAnotacoes(a(filho(r, 'outros'), 'anotacoes')),
       moedas: { pc: num(a(din, 'pc')), pp: num(a(din, 'pp')), pe: num(a(din, 'pe')), po: num(a(din, 'po')), pl: num(a(din, 'pl')) }
     };
     if (espacos.some(Boolean)) { ficha.espacos = espacos; ficha.espacosGastos = gastos; }
