@@ -1,7 +1,8 @@
 /**
  * Resumos de lore de Aedrim para as raças e classes (mostrados ao selecionar no assistente).
  * Fonte: documento "AEDRIM: Mundo, Deuses e Histórias" (v3). Os textos são resumos curtos do
- * documento; raças e classes que ainda não têm lore escrita mostram o aviso LORE_PENDENTE.
+ * documento; raças que ainda não têm lore escrita mostram o aviso LORE_PENDENTE. As classes têm um
+ * resumo do papel no mundo e no grupo.
  * Para escrever uma nova, basta acrescentar o id aqui com uma lista de parágrafos.
  */
 window.LORE_PENDENTE = 'Não escrevi ainda ;-; Mais informações em breve...';
@@ -52,9 +53,60 @@ window.LORE = {
       'A sede de sangue nunca vai embora. O sol não os queima, mas os enfraquece. Pálidos, de olhos escuros e presas longas, são caçados por sua própria existência, presos entre o mundo dos vivos e a escuridão da morte.'
     ]
   },
+  // Classes: resumo do papel no mundo e no grupo (quem são e o que fazem em geral).
+  // Só o Bruxo tem lore própria no documento de Aedrim; os outros são resumos gerais da classe.
   classes: {
+    barbaro: [
+      'Guerreiros movidos por uma fúria quase primitiva, os bárbaros costumam vir de tribos e povos das terras selvagens, longe das cidades. Para eles a força vem de dentro: da raiva, dos espíritos ancestrais ou da própria natureza.',
+      'No grupo, são a linha de frente: aguentam muito dano, batem forte e protegem os aliados mais frágeis ficando no caminho dos inimigos. Fora do combate, ajudam com força bruta, sobrevivência e instinto.'
+    ],
+    bardo: [
+      'Artistas, contadores de histórias e eruditos itinerantes, os bardos acreditam que o mundo foi feito de palavras e música, e usam esse poder para conjurar magia. Viajam de taverna em corte guardando lendas, segredos e boatos.',
+      'No grupo, são o apoio versátil: inspiram os aliados, curam, controlam inimigos com magias e resolvem conversas difíceis. Aprendem um pouco de tudo, o que os torna bons em quase qualquer perícia.'
+    ],
     bruxo: [
-      'Em Aedrim, os bruxos fizeram pactos e, estudando-os em busca de brechas, status e mais benefícios em seus contratos, aprenderam a conjurar com a Inteligência em vez do Carisma.'
+      'Em Aedrim, os bruxos fizeram pactos e, estudando-os em busca de brechas, status e mais benefícios em seus contratos, aprenderam a conjurar com a Inteligência em vez do Carisma.',
+      'São pessoas que trocaram algo por poder com um patrono sobrenatural (uma fada, um corruptor, uma entidade antiga) e vivem com as consequências desse acordo. No grupo, são conjuradores ofensivos de poucos espaços de magia que voltam num descanso curto, com truques fortes (como a Rajada Mística) e invocações que mudam seu jeito de lutar.'
+    ],
+    clerigo: [
+      'Intermediários entre os deuses e os mortais, os clérigos recebem magia pela fé e pela devoção a uma divindade. Podem ser sacerdotes de templo, missionários ou guerreiros santos, mas carregam sempre a vontade do seu deus.',
+      'No grupo, são o principal curandeiro e protetor: curam, removem maldições, abençoam os aliados e enfrentam mortos-vivos. Conforme o domínio, também podem lutar de armadura pesada na linha de frente ou causar muito dano com magia.'
+    ],
+    druida: [
+      'Guardiões do equilíbrio natural, os druidas tiram magia da própria natureza: das florestas, dos pântanos, das montanhas e dos animais. Costumam viver em círculos isolados e desconfiam de cidades e da exploração da terra.',
+      'No grupo, são conjuradores versáteis: curam, controlam o campo de batalha com plantas e elementos e podem assumir a forma de animais para explorar, espionar ou lutar.'
+    ],
+    feiticeiro: [
+      'Os feiticeiros não estudam magia: nascem com ela no sangue, herança de um ancestral dracônico, de um evento mágico ou de pura sorte do caos. O poder é parte de quem são, e nem sempre é fácil de controlar.',
+      'No grupo, são conjuradores ofensivos de poucas magias conhecidas, mas que podem moldá-las com a Metamagia: mais longe, mais fortes, em dois alvos ou em silêncio. São a artilharia mágica da equipe.'
+    ],
+    guardiao: [
+      'Em Aedrim, o Guardião é o patrulheiro retrabalhado: batedores e caçadores que vivem nas fronteiras do mundo civilizado, estudando os inimigos que ameaçam as estradas, as vilas e as terras selvagens.',
+      'No grupo, são o guia e o rastreador: encontram caminhos, seguem pistas e lutam bem à distância ou com duas armas. Têm um pouco de magia da natureza e, conforme o caminho, podem ter um companheiro animal.'
+    ],
+    guerreiro: [
+      'Soldados, mercenários, cavaleiros e campeões de arena: os guerreiros são mestres das armas e das armaduras, treinados para qualquer tipo de combate. A habilidade deles vem da disciplina e da experiência, não da magia.',
+      'No grupo, são a base da linha de frente: muitos ataques por turno, resistência e flexibilidade para usar qualquer arma ou armadura. Conforme o arquétipo, ganham manobras táticas ou até um pouco de magia arcana.'
+    ],
+    ladino: [
+      'Ladrões, espiões, assassinos e caçadores de tesouros: os ladinos vivem da astúcia, da furtividade e da precisão. Podem estar tanto nas guildas e becos das cidades quanto explorando ruínas cheias de armadilhas.',
+      'No grupo, são o especialista: abrem fechaduras, desarmam armadilhas, se esgueiram e enganam. Em combate, acertam pontos fracos com o Ataque Furtivo e escapam do perigo com agilidade.'
+    ],
+    mago: [
+      'Estudiosos da magia arcana, os magos aprendem a conjurar por anos de estudo, experimentos e leitura de tomos antigos. Guardam as magias num grimório, que é o bem mais precioso que possuem.',
+      'No grupo, são o conjurador com a maior variedade de magias: controlam o campo de batalha, causam dano em área, resolvem problemas com rituais e conhecem muito sobre história e arcanismo. São frágeis e preferem ficar longe da linha de frente.'
+    ],
+    monge: [
+      'Em Aedrim, o monge foi retrabalhado. São lutadores que treinam o corpo e a mente em mosteiros e tradições marciais, canalizando a energia interior (o ki) para golpes rápidos e feitos sobre-humanos.',
+      'No grupo, são combatentes ágeis: muitos golpes desarmados ou com armas de monge, grande mobilidade e defesa sem armadura. Avançam rápido pelo campo de batalha para atingir alvos difíceis e atordoar inimigos.'
+    ],
+    paladino: [
+      'Guerreiros sagrados ligados a um juramento, os paladinos tiram poder da força da própria promessa: proteger, vingar ou preservar a luz do mundo. Quebrar o juramento tem consequências graves.',
+      'No grupo, unem linha de frente e apoio: usam armadura pesada, causam muito dano com a Destruição Divina, curam pela imposição das mãos e protegem os aliados próximos com suas auras.'
+    ],
+    artifice: [
+      'Inventores e engenheiros da magia, os artífices canalizam poder arcano através de objetos: ferramentas, armas, poções e engenhocas. Para eles, a magia é uma técnica que pode ser construída e aperfeiçoada.',
+      'No grupo, são o apoio criativo: infundem itens mágicos nos aliados, criam utensílios e, conforme a especialização, fabricam poções, armaduras arcanas, canhões elementais ou um defensor mecânico.'
     ]
   }
 };
