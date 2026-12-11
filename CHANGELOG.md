@@ -13,6 +13,7 @@ Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação 
 - Ficha: magias ao lado das anotações, acima das características, com um cartão por círculo.
 - Descrição completa da magia ao apertar e segurar sobre ela ou no botão ⓘ (passo 5 e ficha).
 - Resumo da lore de Aedrim ao escolher raça e classe.
+- Tabelas das características (ex.: Surto de Magia Selvagem) mostradas como tabela.
 - Características separadas em Raciais, De classe, Talentos e Antecedente/outros, nos mesmos campos da ficha do Firecast.
 
 ## 1.0.7

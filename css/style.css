@@ -268,3 +268,11 @@ header,.passos{animation:surgir .6s ease both}
 .mag-lista label input,.mag-lista label .info-mag{margin:2px 0 0;align-self:start}
 .mag-txt{min-width:0;overflow-wrap:anywhere}
 .mag-txt .nota{white-space:nowrap}
+/* Texto das características: cada linha do texto original em sua própria linha; tabelas "a | b" como tabela */
+.tracos .linha-traco{display:block;margin:2px 0}
+.tracos .linha-traco:first-of-type{display:inline}
+.tabela-rolagem{max-height:340px;overflow:auto;margin:6px 0;border:1px solid var(--line);border-radius:8px}
+.tab-traco{border-collapse:collapse;width:100%;font-size:13.5px}
+.tab-traco th{position:sticky;top:0;background:var(--bg3);text-align:left}
+.tab-traco th,.tab-traco td{padding:4px 8px;border-top:1px solid var(--line);vertical-align:top}
+.tab-traco td:first-child{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}

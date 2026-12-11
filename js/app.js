@@ -749,7 +749,23 @@ const passoLiberado = id => {
 // ===================== componentes =====================
 // Pequenas funções que devolvem HTML repetido em várias telas.
 /** Lista de traços { nome, texto } em <ul>. */
-const tracosHTML = l => `<ul class="tracos">${l.map(t => `<li><b>${esc(t.nome)}.</b> ${esc(t.texto)}</li>`).join('')}</ul>`;
+/**
+ * Texto de característica com formatação: quebras de linha viram linhas separadas e blocos de linhas
+ * "a | b" (como a tabela d100 do Surto de Magia Selvagem no compêndio) viram uma tabela de verdade.
+ * A primeira linha do bloco é o cabeçalho.
+ */
+function textoRico(t) {
+  const linhas = String(t || '').split('\n'), out = [];
+  for (let i = 0; i < linhas.length; i++) {
+    if (linhas[i].includes(' | ') && (linhas[i + 1] || '').includes(' | ')) {
+      const bloco = []; while (i < linhas.length && linhas[i].includes(' | ')) bloco.push(linhas[i++].split(' | ').map(c => c.trim())); i--;
+      const [cab, ...corpo] = bloco;
+      out.push(`<div class="tabela-rolagem"><table class="tab-traco"><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${corpo.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+    } else if (linhas[i].trim()) out.push(`<span class="linha-traco">${esc(linhas[i])}</span>`);
+  }
+  return out.join('');
+}
+const tracosHTML = l => `<ul class="tracos">${l.map(t => `<li><b>${esc(t.nome)}.</b> ${textoRico(t.texto)}</li>`).join('')}</ul>`;
 /** Cartão clicável de escolha (raça, classe, antecedente...). data-grupo diz ao listener de clique o que foi escolhido. */
 const cartao = (grupo, id, titulo, sub, ativo) => `<button type="button" class="cartao" data-grupo="${grupo}" data-id="${esc(id)}" aria-pressed="${ativo}"><b>${esc(titulo)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
 /** <select> com opção vazia; "desab" desativa opções já usadas em outro select (ex.: não repetir perícia). */
