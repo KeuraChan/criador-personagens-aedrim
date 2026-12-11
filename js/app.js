@@ -1661,7 +1661,7 @@ function espacosDaFicha(f) {
  */
 function espacosHTML(f) {
   const e = espacosDaFicha(f), g = f.espacosGastos || {};
-  if (!e.some(Boolean) && !f.habConjuracao) return '';
+  if (!e.some(Boolean) && !f.habConjuracao && E.travada !== false) return '';
   // Travada: só os círculos que o personagem tem. Destravada (modo edição): os 9, para ajustar o máximo de cada um.
   const linhas = e.map((q, i) => ({ c: i + 1, q })).filter(x => x.q || E.travada === false);
   return `<div class="lista espacos"><h4>Espaços de magia</h4>
@@ -1670,12 +1670,19 @@ function espacosHTML(f) {
       <span class="caixas" data-livre>${Array.from({ length: q }, (_, j) => `<input type="checkbox" data-slot="${c}" ${j < (Number(g[c]) || 0) ? 'checked' : ''} aria-label="Espaço ${j + 1} de ${c}º círculo gasto">`).join('')}</span></div>`).join('')}</div>
     <div data-livre><button type="button" class="btn mini" id="descanso">Recuperar espaços (descanso longo)</button></div></div>`;
 }
-/** HTML do bloco de magias da ficha: contadores, lista por círculo com "Preparada", e seletor para adicionar. */
+/** A classe da ficha conjura magias (tem habilidade ou lista de magias)? */
+const conjuraPelaClasse = f => !!(f.habConjuracao || f.listaMagias);
+/** A ficha tem magias para mostrar/exportar: conjura pela classe ou o jogador adicionou magias à mão (talento, item, mestre). */
+const temMagias = f => conjuraPelaClasse(f) || grim(f).conhecidas.length > 0 || arr(f.grimorio.extras).length > 0;
+/**
+ * HTML do bloco de magias da ficha: contadores, lista por círculo com "Preparada", e seletor para adicionar.
+ * Pedido de Keura: com a ficha destravada, qualquer personagem pode adicionar magias, mesmo sem conjurar pela classe.
+ */
 function seletorMagias(f) {
-  if (!f.habConjuracao && !f.listaMagias) return '';
+  if (!temMagias(f) && E.travada !== false) return '';
   const d = dadosGrimorio(f);
   const prepara = d.modo !== 'conhecidas';
-  const cont = [
+  const cont = !conjuraPelaClasse(f) ? `Sem conjuração pela classe: magias adicionadas à mão (${d.conhecidas.length}).` : [
     `Truques: ${d.nTruques}${d.info.truques ? ' de ' + d.info.truques : ''}`,
     d.modo === 'todas' ? 'Magias conhecidas: toda a lista da classe' : `Magias ${d.modo === 'grimorio' ? 'no grimório' : 'conhecidas'}: ${d.nMagias}${d.info.conhecidas ? ' de ' + d.info.conhecidas : ''}`,
     prepara ? `Preparadas: ${d.nPrep} de ${d.limPrep}${d.sempre.size ? ' (+' + d.sempre.size + ' sempre preparadas)' : ''}` : ''
@@ -1721,17 +1728,19 @@ function listaBuscaHTML(f) {
 }
 function abrirBuscaMagias() {
   const f = E.ficha, d = dadosGrimorio(f), max = d.info?.maxCirculo ?? 9;
-  Object.assign(BM, { q: '', lista: 'pode', circ: 'pode', escola: '', ritual: false });
+  // Sem conjuração pela classe não há "as que posso pegar": a busca já abre em todas as listas e círculos.
+  const livre = !conjuraPelaClasse(f);
+  Object.assign(BM, { q: '', lista: livre ? 'todas' : 'pode', circ: livre ? 'todos' : 'pode', escola: '', ritual: false });
   const listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))];
   const escolas = [...new Set(listaMagias().map(x => x.escola).filter(Boolean))].sort();
   modal('Adicionar magia', `<div class="bm-filtros">
       <div style="flex:2 1 220px"><label for="bm-q">Buscar pelo nome</label><input id="bm-q" type="search" placeholder="Ex.: Bola de Fogo" autocomplete="off"></div>
-      <div><label for="bm-lista">Lista</label><select id="bm-lista"><option value="pode">As que posso pegar</option><option value="todas">Todas as listas</option>${listas.map(k => `<option value="${esc(k)}">${esc(nomeLista(k))}</option>`).join('')}</select></div>
-      <div><label for="bm-circ">Círculo</label><select id="bm-circ"><option value="pode">Até o ${max}º (que você alcança)</option><option value="todos">Qualquer</option><option value="0">Truques</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}">${n}º círculo</option>`).join('')}</select></div>
+      <div><label for="bm-lista">Lista</label><select id="bm-lista"><option value="pode">As que posso pegar</option><option value="todas" ${BM.lista === 'todas' ? 'selected' : ''}>Todas as listas</option>${listas.map(k => `<option value="${esc(k)}">${esc(nomeLista(k))}</option>`).join('')}</select></div>
+      <div><label for="bm-circ">Círculo</label><select id="bm-circ"><option value="pode">Até o ${max}º (que você alcança)</option><option value="todos" ${BM.circ === 'todos' ? 'selected' : ''}>Qualquer</option><option value="0">Truques</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}">${n}º círculo</option>`).join('')}</select></div>
       <div><label for="bm-esc">Escola</label><select id="bm-esc"><option value="">Todas</option>${escolas.map(e => `<option>${esc(e)}</option>`).join('')}</select></div>
       <label class="bm-rit"><input type="checkbox" id="bm-rit"> Só rituais</label>
     </div>
-    <p class="nota">Os filtros começam nas magias que o personagem pode pegar. Mudar a lista ou o círculo permite qualquer magia: confirme com seu mestre.</p>
+    <p class="nota">${livre ? 'O personagem não conjura pela classe: todas as magias estão liberadas (por talento, item ou permissão do mestre).' : 'Os filtros começam nas magias que o personagem pode pegar. Mudar a lista ou o círculo permite qualquer magia: confirme com seu mestre.'}</p>
     <div id="bm-lista-res">${listaBuscaHTML(f)}</div>`);
   $('#bm-q').focus();
 }
@@ -1751,7 +1760,7 @@ $('#modal-corpo').addEventListener('click', e => {
 });
 /** Texto do grimório para o PDF. No modo "todas" lista só truques e preparadas, para não imprimir a lista inteira da classe. */
 function textoGrimorio(f) {
-  if (!f.habConjuracao && !f.listaMagias) return '';
+  if (!temMagias(f)) return '';
   const d = dadosGrimorio(f);
   const lista = d.modo === 'todas' ? d.conhecidas.filter(x => x.nivel === 0 || d.prep.has(x.nome) || d.sempre.has(x.nome)) : d.conhecidas;
   if (!lista.length) return '';
@@ -1921,7 +1930,7 @@ function importarTexto(txt) {
 function xmlFirecast(f) {
   const calc = calcFicha(f);
   let magias = [];
-  if (f.habConjuracao || f.listaMagias) {
+  if (temMagias(f)) {
     const d = dadosGrimorio(f);
     // No modo "todas" (Clérigo, Druida, Paladino) a lista inteira da classe seria enorme no Firecast:
     // vão os truques, as preparadas e as sempre preparadas, como numa ficha de papel.
