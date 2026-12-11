@@ -206,3 +206,60 @@ svg.dado.min text{fill:#b44}
 .dragao-elemento ul{margin:.4rem 0 0}
 /* Exemplo de arquivo XML para a subclasse "Outra" */
 .xml-exemplo{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;overflow-x:auto;white-space:pre;max-height:320px}
+/* Animações: cada etapa entra deslizando; o cabeçalho e a página inicial aparecem suavemente ao abrir */
+@keyframes entrar{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes surgir{from{opacity:0}to{opacity:1}}
+.entrar{animation:entrar .45s cubic-bezier(.2,.7,.2,1) both}
+.entrar .cartao,.entrar .painel{animation:entrar .5s cubic-bezier(.2,.7,.2,1) both}
+.entrar .cartoes .cartao:nth-child(2){animation-delay:.03s}.entrar .cartoes .cartao:nth-child(3){animation-delay:.06s}
+.entrar .cartoes .cartao:nth-child(4){animation-delay:.09s}.entrar .cartoes .cartao:nth-child(n+5){animation-delay:.12s}
+header,.passos{animation:surgir .6s ease both}
+.cartao{transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.cartao:hover{transform:translateY(-2px)}
+@media (prefers-reduced-motion:reduce){.entrar,.entrar .cartao,.entrar .painel,header,.passos{animation:none}.cartao:hover{transform:none}}
+/* Espaços de magia: bolinhas pequenas (marcada = espaço gasto) */
+.caixas{display:inline-flex;gap:5px;flex-wrap:wrap;align-items:center}
+.lista .it .caixas input[type=checkbox]{appearance:none;-webkit-appearance:none;width:14px;height:14px;min-height:14px;min-width:14px;max-width:14px;flex:none;padding:0;box-sizing:border-box;border:2px solid var(--acc);border-radius:50%;margin:0;background:transparent;cursor:pointer;transition:background .15s}
+.lista .it .caixas input[type=checkbox]:checked{background:var(--acc)}
+.lista .it .caixas input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* Bloco de magias da ficha, separado de recursos e anotações */
+.bloco-magias{border:2px solid var(--acc);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.bloco-magias>h4{margin:0 0 8px;font-family:Cinzel,serif;font-size:16px}
+.bloco-magias .grande-num{font-size:22px;display:block;text-align:center}
+.bloco-magias .caixinha select{width:100%}
+/* Versão do site na página inicial */
+.versao{margin-top:14px;font-size:13px;color:var(--mut);display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+/* Passo 5: escolha de magias (classe, talentos e raça) */
+.mag-escolha h4{margin:10px 0 4px}
+.mag-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px;max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.mag-lista label{display:flex;align-items:baseline;gap:6px;margin:0;font-weight:400;font-size:14px;cursor:pointer}
+.mag-lista input{width:auto;min-height:0;flex:none}
+.mag-lista input:disabled+*{opacity:.5}
+/* Ficha: anotações à esquerda e bloco de magias à direita, em largura total (a lista não fica comprida e estreita) */
+.anot-magias{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:18px;margin-top:16px;align-items:start}
+.anot-magias .bloco-magias{margin:0}
+@media(max-width:800px){.anot-magias{grid-template-columns:minmax(0,1fr)}}
+/* Grimório: um cartão por círculo, lado a lado */
+.circulos{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.circulo{border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.circulo h5{margin:2px 0 6px}
+/* Características separadas como no Firecast: Raciais, De classe, Talentos, Antecedente e outros */
+.titulo-carac{font-family:Cinzel,serif;font-size:16px;margin:18px 0 6px}
+.carac4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.carac4{grid-template-columns:minmax(0,1fr)}}
+/* linha da magia compacta dentro do cartão: nome, preparada e Ver na mesma linha */
+.circulo .it.mag{flex-wrap:nowrap;gap:6px}
+.circulo .mn{flex:1 1 auto;min-width:0}
+/* círculo com muitas magias ocupa a largura toda e divide a lista em colunas */
+.circulo.larga{grid-column:1/-1}
+.circulo.larga .itens{columns:2 260px;column-gap:16px}
+.circulo .itens .it{break-inside:avoid}
+/* Nome da magia: apertar e segurar abre a descrição inteira (sem seleção de texto nem menu do celular) */
+.mag-nome{-webkit-touch-callout:none;user-select:none}
+/* Botão de informação da magia (abre a descrição inteira) */
+.info-mag{flex:none;width:18px;height:18px;min-height:18px;padding:0;margin:0 6px 0 0;border-radius:50%;border:1.5px solid var(--acc);background:transparent;color:var(--acc);font:italic 700 12px/1 Georgia,serif;cursor:pointer;display:inline-grid;place-items:center;vertical-align:middle}
+.info-mag:hover,.info-mag:focus-visible{background:var(--acc);color:var(--bg2)}
+.mag-lista label .info-mag{align-self:center;margin:0}
+/* Lore da raça/classe no topo do painel */
+.lore{border-left:3px solid var(--acc);background:var(--bg3);border-radius:0 8px 8px 0;padding:8px 12px;margin:0 0 12px;font-size:14.5px}
+.lore p{margin:4px 0}

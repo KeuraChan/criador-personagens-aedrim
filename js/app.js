@@ -107,7 +107,18 @@ function subsLivro(c) {
 }
 /** Subclasse escolhida, procurando nas base, nas do livro extra e na opção "Outra". */
 const subclasse = () => { const c = classe(); return c && c.subclasses.concat(subsLivro(c), [window.SUBCLASSE_OUTRA]).find(s => s.id === E.subclasseId); };
-const antecedente = () => window.ANTECEDENTES.find(a => a.id === E.antecedenteId);
+/**
+ * Antecedente "Outro" (Livro do Jogador, Personalizando um Antecedente): o jogador escreve nome, recurso,
+ * ferramentas e equipamento, escolhe 2 perícias quaisquer e até 2 idiomas. Precisa do aval do mestre.
+ * Monta um objeto no mesmo formato dos antecedentes da lista, para o resto do site tratar igual.
+ */
+function antecedenteOutro() {
+  const o = E.antOutro || {};
+  return { id: 'outro', nome: o.nome || 'Outro antecedente', fonte: 'Outro', pericias: [], periciasEscolha: { qtd: 2, de: TODAS_PERICIAS },
+    ferramentas: o.ferramentas || '', idiomas: Number(o.idiomas) || 0, equipamento: o.equipamento || '',
+    moedas: { po: Math.max(0, Number(o.po) || 0) }, recurso: { nome: o.recursoNome || 'Recurso', texto: o.recursoTexto || '' } };
+}
+const antecedente = () => E.antecedenteId === 'outro' ? antecedenteOutro() : window.ANTECEDENTES.find(a => a.id === E.antecedenteId);
 /** Garante uma lista: escolhas antigas podiam ser um valor solto e as novas são listas. */
 const arr = v => Array.isArray(v) ? v : (v ? [v] : []);
 
@@ -360,6 +371,8 @@ function featuresSub(sc, ate) {
  * Fica aqui porque o SRD só traz a tabela das classes conjuradoras completas.
  */
 const TERCO = { 3: [2], 4: [3], 5: [3], 6: [3], 7: [4, 2], 8: [4, 2], 9: [4, 2], 10: [4, 3], 11: [4, 3], 12: [4, 3], 13: [4, 3, 2], 14: [4, 3, 2], 15: [4, 3, 2], 16: [4, 3, 3], 17: [4, 3, 3], 18: [4, 3, 3], 19: [4, 3, 3, 1], 20: [4, 3, 3, 1] };
+/** Magias conhecidas do terço de conjurador por nível da classe (Cavaleiro Arcano e Ladino Trapaceiro). */
+const TERCO_CONHECIDAS = { 3: 3, 4: 4, 5: 4, 6: 4, 7: 5, 8: 6, 9: 6, 10: 7, 11: 8, 12: 8, 13: 9, 14: 10, 15: 10, 16: 11, 17: 11, 18: 11, 19: 12, 20: 13 };
 /** Valores da API medidos em pés: viram metros (5 pés = 1,5 m). */
 const PES_KEYS = new Set(['unarmored_movement', 'aura_range']);
 /** Tradução dos valores específicos de cada classe que a API devolve em inglês (ex.: rage_count). */
@@ -374,11 +387,13 @@ function infoNivel(c, sc, n) {
   let espacos = [];
   if (c.id !== 'monge' && l?.magia) espacos = Array.from({ length: 9 }, (_, i) => l.magia['spell_slots_level_' + (i + 1)] || 0);
   if (sc?.conjuracao && n >= 3) espacos = TERCO[n] || [];
+  // Cavaleiro Arcano / Ladino Trapaceiro (Livro do Jogador): truques e magias conhecidas da própria tabela.
+  const terco = sc?.conjuracao && n >= 3 ? { truques: (sc.id === 'ladrao-arcano' ? 3 : 2) + (n >= 10 ? 1 : 0), conhecidas: TERCO_CONHECIDAS[n] } : null;
   // Classe fora do SRD (Artífice): tabela do compêndio, cada nível = [truques, espaços do 1º círculo em diante].
   const tab = !l && c.comp ? COMP?.classes?.[c.comp]?.tabela?.[n] : null;
   if (tab) return { espacos: tab.slice(1), truques: tab[0], conhecidas: undefined, esp: [], maxCirculo: tab.length - 1 };
   const esp = (l?.esp && c.id !== 'guardiao') ? Object.entries(l.esp).filter(([k]) => !/creating_spell_slots|favored/.test(k)).map(([k, v]) => (ROTULO_ESP[k] || k.replace(/_/g, ' ')) + ': ' + (PES_KEYS.has(k) ? String(Math.round(v * 3) / 10).replace('.', ',') + ' m' : v && typeof v === 'object' ? (v.dice_count ? v.dice_count + 'd' + v.dice_value : Object.values(v).join('/')) : v)) : [];
-  return { espacos, truques: l?.magia?.cantrips_known, conhecidas: l?.magia?.spells_known, esp, maxCirculo: espacos.reduce((m, q, i) => q ? i + 1 : m, 0) };
+  return { espacos, truques: terco ? terco.truques : l?.magia?.cantrips_known, conhecidas: terco ? terco.conhecidas : l?.magia?.spells_known, esp, maxCirculo: espacos.reduce((m, q, i) => q ? i + 1 : m, 0) };
 }
 /** "1º círculo: 4 · 2º círculo: 2" a partir da lista de espaços. */
 const textoEspacos = e => e.map((q, i) => q ? `${i + 1}º círculo: ${q}` : '').filter(Boolean).join(' · ');
@@ -706,6 +721,7 @@ function pendencias(passo) {
   if (passo === 'antecedente') {
     const a = antecedente(); if (!a) return ['Escolha um antecedente.'];
     if (a.periciasEscolha && E.antecedenteEscolhas.filter(Boolean).length < a.periciasEscolha.qtd) p.push('Escolha as perícias do antecedente.');
+    if (a.id === 'outro' && (!(E.antOutro?.nome || '').trim() || !(E.antOutro?.recursoNome || '').trim())) p.push('Escreva o nome e o recurso do antecedente.');
   }
   if (passo === 'pericias') {
     const c = classe();
@@ -714,6 +730,7 @@ function pendencias(passo) {
     const ps = profSubCriacao(), qEx = c ? qtdEspecializacao(c.id, E.nivel) : 0;
     if (ps && periciasSubAtivas().length < ps.qtd) p.push(`Escolha as perícias de ${ps.nome}.`);
     if (qEx && E.especializacao.slice(0, qEx).filter(Boolean).length < qEx) p.push('Escolha as perícias de Especialização.');
+    p.push(...pendenciasMagia());
     if (E.idiomas.filter(Boolean).length < idiomasInfo().livres) p.push('Escolha todos os idiomas.');
     else if (alfabetizacao().modo === 'uma' && !alfabetizacao().le.length) p.push('Escolha a língua que o personagem sabe ler e escrever.');
   }
@@ -762,6 +779,8 @@ function resumoHTML() {
 // Cada função devolve o HTML de um passo a partir do estado E. Nenhuma delas altera E:
 // as mudanças acontecem só nos listeners de evento, o que deixa o fluxo fácil de seguir.
 /** Tela inicial: criar novo, continuar rascunho ou importar ficha XML (arquivo ou colado). */
+/** Selo da versão do site (js/versao.js). O que mudou em cada versão fica no CHANGELOG.md do repositório. */
+const versaoHTML = () => window.VERSAO ? `<p class="versao">Versão ${esc(String(window.VERSAO))}</p>` : '';
 function telaInicio() {
   const temRascunho = E.racaId || E.classeId || E.ficha;
   return `<section class="inicio">
@@ -775,6 +794,7 @@ function telaInicio() {
         <input type="file" id="arquivo" accept=".xml,text/xml,application/xml" hidden>
         <button type="button" class="btn" id="colar">Colar XML em vez de abrir arquivo</button>
       </div>
+      ${versaoHTML()}
     </div>
     <svg class="ilustra" viewBox="0 0 400 400" role="img" aria-label="Brasão de Aedrim: uma espada sobre um tomo aberto">
       <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d2384f"/><stop offset="1" stop-color="#6d1422"/></linearGradient></defs>
@@ -809,6 +829,11 @@ function dragaoHTML(r) {
       <li><b>Herança Ancestral (${esc(tipo)}, 5º nível):</b> ${esc(d.heranca)}</li></ul></div>` : ''}</div>`;
 }
 /** Passo 1: livro extra, raça, sub-raça, aumentos de atributo e escolhas raciais. O livro é escolhido aqui porque afeta subclasses, talentos e magias. */
+/** Resumo de lore de Aedrim da raça ou classe (js/data/lore.js); sem texto, mostra o aviso de "em breve". */
+function loreHTML(tipo, id) {
+  const l = (window.LORE?.[tipo] || {})[id];
+  return `<div class="lore">${l ? l.map(p => `<p>${esc(p)}</p>`).join('') : `<p class="nota">${esc(window.LORE_PENDENTE || '')}</p>`}</div>`;
+}
 function telaRaca() {
   const r = raca(), s = subraca();
   let det = '';
@@ -836,6 +861,7 @@ function telaRaca() {
     const supos = [r.deslocamentoSuposto && 'O documento não informa o deslocamento desta raça; usei 9 m.', r.idiomasSupostos && 'O documento não informa os idiomas desta raça; usei 1 idioma à escolha.'].filter(Boolean);
     det = `<div class="painel">
       <h3 style="margin-top:0">${esc(r.nome)}</h3>
+      ${loreHTML('racas', r.id)}
       <p class="nota">Tamanho ${esc(s?.tamanho || r.tamanho)} · Deslocamento ${m(deslocamento())}${r.natacao ? ' · Natação ' + m(r.natacao) : ''}${(s?.visaoEscuro || r.visaoEscuro) ? ' · Visão no escuro ' + m(s?.visaoEscuro || r.visaoEscuro) : ''}</p>
       ${supos.map(t => `<p class="aviso">Suposição: ${esc(t)}</p>`).join('')}
       ${asiOps}<div class="linha">${escAtr(op.escolha || [], 'r')}</div>
@@ -873,6 +899,7 @@ function telaClasse() {
     const subFeats = featuresSub(sc, 20);
     det = `<div class="painel">
       <h3 style="margin-top:0">${esc(c.nome)} ${c.aedrim ? '<span class="tag">Retrabalhada em Aedrim</span>' : ''}</h3>
+      ${loreHTML('classes', c.id)}
       ${c.aedrimNota ? `<p class="aviso">${esc(c.aedrimNota)}</p>` : ''}
       <p class="nota">Dado de vida d${c.dv} · Salvaguardas: ${c.salvaguardas.map(s => ATR_NOME[s]).join(', ')} · Riqueza inicial: ${c.riqueza.dados}d4${c.riqueza.mult > 1 ? ' × ' + c.riqueza.mult : ''} po${c.conjuracao ? ' · Conjuração: ' + ATR_NOME[c.conjuracao] : ''}</p>
       <p><b>Armaduras:</b> ${esc(c.armaduras)}<br><b>Armas:</b> ${esc(c.armas)}${c.ferramentas ? `<br><b>Ferramentas:</b> ${esc(c.ferramentas)}` : ''}<br><b>Perícias:</b> escolha ${c.pericias.qtd} ${c.pericias.de === 'qualquer' ? 'quaisquer' : 'entre ' + esc(c.pericias.de.join(', '))}</p>
@@ -934,15 +961,28 @@ function telaAntecedente() {
     <h2>Escolha seu antecedente</h2>
     <p>Você começa com o equipamento do antecedente.</p>
     ${grupos.map(g => `<h3>${g}</h3><div class="cartoes">${window.ANTECEDENTES.filter(x => x.fonte === g).map(x => cartao('antecedente', x.id, x.nome, (x.pericias.join(', ') || 'Perícias à escolha'), x.id === E.antecedenteId)).join('')}</div>`).join('')}
+    <h3>Outro</h3><div class="cartoes">${cartao('antecedente', 'outro', 'Outro antecedente', 'Confirme com seu mestre', E.antecedenteId === 'outro')}</div>
     ${a ? `<div class="painel"><h3 style="margin-top:0">${esc(a.nome)}</h3>
-      <p><b>Perícias:</b> ${esc(a.pericias.join(', ') || '—')}${a.ferramentas ? `<br><b>Ferramentas:</b> ${esc(a.ferramentas)}` : ''}${a.idiomas ? `<br><b>Idiomas:</b> ${a.idiomas} à escolha` : ''}<br><b>Equipamento:</b> ${esc(a.equipamento)}; ${esc(Object.entries(a.moedas).map(([k, v]) => v + ' ' + k).join(', '))}</p>
+      ${a.id === 'outro' ? antOutroHTML() : `<p><b>Perícias:</b> ${esc(a.pericias.join(', ') || '—')}${a.ferramentas ? `<br><b>Ferramentas:</b> ${esc(a.ferramentas)}` : ''}${a.idiomas ? `<br><b>Idiomas:</b> ${a.idiomas} à escolha` : ''}<br><b>Equipamento:</b> ${esc(a.equipamento)}; ${esc(Object.entries(a.moedas).map(([k, v]) => v + ' ' + k).join(', '))}</p>`}
       ${a.periciasEscolha ? `<div class="linha">${Array.from({ length: a.periciasEscolha.qtd }, (_, j) => `<div><label>Perícia ${j + 1}</label>${selectHTML(`data-ae="${j}"`, a.periciasEscolha.de, E.antecedenteEscolhas[j], 'Escolha…', E.antecedenteEscolhas.filter((_, k) => k !== j))}</div>`).join('')}</div>` : ''}
-      ${tracosHTML([a.recurso])}
-      <label for="custom-ant">Outro antecedente? Use as notas da ficha para registrar um antecedente do seu livro extra.</label></div>` : ''}
+      ${a.id === 'outro' ? '' : tracosHTML([a.recurso])}</div>` : ''}
     ${navegacao('atributos', 'pericias')}
   </section>${resumoHTML()}</div>`;
 }
 
+/**
+ * Campos do antecedente "Outro". Regra do Livro do Jogador: 2 perícias, um total de 2 entre idiomas e
+ * ferramentas, um recurso e um pacote de equipamento. O ouro fica a critério do mestre.
+ */
+function antOutroHTML() {
+  const o = E.antOutro || {}, campo = (k, rot, extra = '') => `<div><label for="ao-${k}">${rot}</label><input id="ao-${k}" data-ao="${k}" value="${esc(o[k] || '')}" ${extra}></div>`;
+  return `<p class="aviso">Antecedente fora da lista: confirme com seu mestre. Pela regra do Livro do Jogador, ele dá 2 perícias, um total de 2 idiomas e/ou ferramentas, um recurso e um pacote de equipamento.</p>
+    <div class="linha">${campo('nome', 'Nome do antecedente')}${campo('ferramentas', 'Ferramentas (se houver)')}
+      <div><label for="ao-idiomas">Idiomas à escolha</label><select id="ao-idiomas" data-ao="idiomas">${[0, 1, 2].map(n => `<option ${Number(o.idiomas || 0) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+    <div class="linha">${campo('recursoNome', 'Nome do recurso')}${campo('po', 'Peças de ouro', 'type="number" min="0"')}</div>
+    <label for="ao-recursoTexto">O que o recurso faz</label><textarea id="ao-recursoTexto" data-ao="recursoTexto">${esc(o.recursoTexto || '')}</textarea>
+    <label for="ao-equipamento">Equipamento</label><textarea id="ao-equipamento" data-ao="equipamento">${esc(o.equipamento || '')}</textarea>`;
+}
 /** Aviso da regra Inteligência e Leitura no painel de idiomas (com a escolha da língua quando INT é 9 ou 10). */
 function alfaHTML() {
   const a = alfabetizacao();
@@ -1001,6 +1041,85 @@ function especializacaoHTML(c, proficientes) {
     <p class="nota">${pronto ? `Escolha ${q} proficiência(s) para dobrar o bônus de proficiência.` : 'Escolha primeiro todas as perícias acima; depois você escolhe quais delas terão o bônus de proficiência dobrado.'}</p>
     <div class="linha">${Array.from({ length: q }, (_, j) => `<div><label>Especialização ${j + 1}</label>${selectHTML(`data-ex="${j}" ${pronto ? '' : 'disabled'}`, ops, pronto ? sel[j] : '', 'Escolha…', sel.filter((_, k) => k !== j))}</div>`).join('')}</div></div>`;
 }
+// ===================== magias no passo 5 =====================
+/** Classe (em português) → lista de magias usada nos dados. */
+const LISTA_CLASSE = { Bardo: 'bard', Bruxo: 'warlock', Clérigo: 'cleric', Druida: 'druid', Feiticeiro: 'sorcerer', Mago: 'wizard', Artífice: 'artificer' };
+const SEIS_LISTAS = ['Bardo', 'Bruxo', 'Clérigo', 'Druida', 'Feiticeiro', 'Mago'];
+/**
+ * Talentos e traços de raça que deixam escolher magias. Cada "slot" diz o círculo (0 = truque),
+ * quantas escolher e o filtro. "classes" = listas que o jogador escolhe (uma só); "lista" = lista fixa.
+ */
+const FONTES_MAGIA = {
+  'Iniciado em Magia': { classes: SEIS_LISTAS, slots: [{ nivel: 0, qtd: 2 }, { nivel: 1, qtd: 1 }] },
+  'Conjurador de Rituais': { classes: SEIS_LISTAS, slots: [{ nivel: 1, qtd: 2, filtro: x => x.ritual, rotulo: 'magias de 1º círculo com ritual' }] },
+  'Atirador Arcano': { classes: SEIS_LISTAS, slots: [{ nivel: 0, qtd: 1, filtro: x => /ataque (à distância|corpo a corpo) com magia|ataque mágico (à distância|corpo a corpo)/i.test(x.texto || ''), rotulo: 'truque que exige jogada de ataque' }] },
+  'Iniciado Artífice': { lista: 'Artífice', slots: [{ nivel: 0, qtd: 1 }, { nivel: 1, qtd: 1 }] },
+  'Tocado pelas Fadas': { qualquer: true, fixas: 'Passo Nebuloso', slots: [{ nivel: 1, qtd: 1, filtro: x => /Adivinhação|Encantamento/.test(x.escola || ''), rotulo: 'magia de 1º círculo de adivinhação ou encantamento' }] },
+  'Tocado pelas Sombras': { qualquer: true, fixas: 'Invisibilidade', slots: [{ nivel: 1, qtd: 1, filtro: x => /Ilusão|Necromancia/.test(x.escola || ''), rotulo: 'magia de 1º círculo de ilusão ou necromancia' }] },
+  'Magia do Elfo da Floresta': { lista: 'Druida', slots: [{ nivel: 0, qtd: 1 }] },
+  'Magia Natural': { lista: 'Mago', slots: [{ nivel: 0, qtd: 1 }, { nivel: 1, qtd: 1 }] }
+};
+/** Fontes de magia extra deste personagem: talento racial (Humano Variante...) e Magia Natural do Elfo do Sol. */
+function fontesMagiaCriacao() {
+  const l = valoresEscolha('talento').filter(n => FONTES_MAGIA[n]).map(n => ({ id: 'tal:' + n, nome: n, tipo: 'Talento' }));
+  const s = subraca();
+  if ((raca()?.id === 'elfo' && s?.id === 'sol') || valoresEscolha('pais').some(v => v.includes('Magia Natural'))) l.push({ id: 'raca:Magia Natural', nome: 'Magia Natural', tipo: 'Raça' });
+  return l.map(x => Object.assign(x, { regra: FONTES_MAGIA[x.nome] }));
+}
+/**
+ * Quantas magias a classe escolhe na criação, no nível atual:
+ * truques da tabela; magias conhecidas (Bardo, Bruxo, Feiticeiro, Guardião, terço de conjurador);
+ * Mago: 6 no grimório + 2 por nível; Clérigo, Druida, Paladino e Artífice só escolhem truques
+ * (conhecem toda a lista e preparam na ficha).
+ */
+function limitesMagiaClasse() {
+  const c = classe(), sc = subclasse(); if (!c) return null;
+  const lista = c.conjuracao ? c.srd : (sc?.conjuracao && E.nivel >= 3 ? 'wizard' : ''); if (!lista) return null;
+  const info = infoNivel(c, sc, E.nivel);
+  if (!info.maxCirculo && !info.truques) return null;
+  const todas = ['clerigo', 'druida', 'paladino', 'artifice'].includes(c.id);
+  const magias = todas ? 0 : c.id === 'mago' ? 6 + 2 * (E.nivel - 1) : Number(info.conhecidas) || 0;
+  return { lista, truques: Number(info.truques) || 0, magias, maxCirculo: info.maxCirculo, todas, rotulo: c.id === 'mago' ? 'Magias no grimório' : 'Magias conhecidas' };
+}
+/** Magias de uma lista até o círculo max (só as permitidas para o personagem). */
+const magiasDaLista = (lista, max, min = 0) => listaMagias().filter(x => x.nivel >= min && x.nivel <= max && (!lista || x.classes.includes(lista)));
+/** Escolhas guardadas: E.magiasEscolha = { classe: { truques:[], magias:[] }, '<fonte>': { lista, truques:[], magias:[] } } */
+const escMag = id => { E.magiasEscolha = E.magiasEscolha || {}; return E.magiasEscolha[id] = Object.assign({ truques: [], magias: [], lista: '' }, E.magiasEscolha[id]); };
+/** O que ainda falta escolher de magias (vazio = completo). */
+function pendenciasMagia() {
+  const p = [], lc = limitesMagiaClasse();
+  if (lc) { const e = escMag('classe');
+    if (e.truques.length < lc.truques) p.push(`Escolha ${lc.truques} truque(s) da classe.`);
+    if (e.magias.length < lc.magias) p.push(`Escolha ${lc.magias} magia(s) da classe.`); }
+  fontesMagiaCriacao().forEach(f => { const e = escMag(f.id);
+    if (f.regra.classes && !e.lista) p.push(`${f.nome}: escolha a lista de magias.`);
+    f.regra.slots.forEach(sl => { if ((sl.nivel ? e.magias : e.truques).length < sl.qtd) p.push(`${f.nome}: escolha ${sl.rotulo || (sl.nivel ? 'a magia de 1º círculo' : 'o(s) truque(s)')}.`); }); });
+  return p;
+}
+/** Lista de caixas de magia com contador; as não marcadas travam quando o limite é atingido. */
+function caixasMagia(fonte, tipo, opcoes, sel, max, titulo) {
+  const cheio = sel.length >= max;
+  return `<div class="mag-escolha"><h4>${esc(titulo)} <span class="nota">(${sel.length} de ${max})</span></h4>
+    <div class="mag-lista">${opcoes.map(x => { const on = sel.includes(x.nome);
+      return `<label title="${esc((x.texto || '').slice(0, 300))}"><input type="checkbox" data-magc="${esc(fonte)}" data-magt="${tipo}" value="${esc(x.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}> <button type="button" class="info-mag" data-mag-info="${esc(x.nome)}" aria-label="Descrição de ${esc(x.nome)}" title="Descrição">i</button><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span> <span class="nota">${x.nivel ? x.nivel + 'º · ' : ''}${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></label>`; }).join('') || '<p class="nota">Nenhuma magia disponível.</p>'}</div></div>`;
+}
+/** Painel "Magias" do passo 5: as da classe e as de talentos/traços de raça. */
+function magiasPassoHTML() {
+  const lc = limitesMagiaClasse(), fontes = fontesMagiaCriacao(); if (!lc && !fontes.length) return '';
+  let h = '<div class="painel"><h3 style="margin-top:0">Magias</h3><p class="nota">Toque no ⓘ ou aperte e segure sobre uma magia para ler a descrição inteira; passando o mouse aparece o começo. Você pode trocar as magias depois, na ficha.</p>';
+  if (lc) { const e = escMag('classe'), c = classe();
+    if (lc.truques) h += caixasMagia('classe', 't', magiasDaLista(lc.lista, 0), e.truques, lc.truques, `Truques de ${c.nome}`);
+    if (lc.magias) h += caixasMagia('classe', 'm', magiasDaLista(lc.lista, lc.maxCirculo, 1), e.magias, lc.magias, `${lc.rotulo} (até o ${lc.maxCirculo}º círculo)`);
+    if (lc.todas && lc.maxCirculo) h += `<p class="nota">${esc(c.nome)} conhece toda a lista da classe: as magias preparadas são marcadas na ficha.</p>`; }
+  fontes.forEach(f => { const r = f.regra, e = escMag(f.id);
+    h += `<h4 style="margin-bottom:4px">${esc(f.nome)} <span class="nota">(${f.tipo})</span></h4>`;
+    if (r.fixas) h += `<p class="nota">Também aprende ${esc(r.fixas)}.</p>`;
+    if (r.classes) h += `<div class="linha"><div><label>Lista de magias</label>${selectHTML(`data-magl="${esc(f.id)}"`, r.classes, e.lista)}</div></div>`;
+    const lista = r.qualquer ? '' : LISTA_CLASSE[r.lista || e.lista];
+    if (r.classes && !e.lista) return;
+    r.slots.forEach(sl => h += caixasMagia(f.id, sl.nivel ? 'm' : 't', magiasDaLista(lista, sl.nivel, sl.nivel).filter(x => !sl.filtro || sl.filtro(x)), sl.nivel ? e.magias : e.truques, sl.qtd, sl.rotulo ? sl.rotulo[0].toUpperCase() + sl.rotulo.slice(1) : (sl.nivel ? 'Magia de 1º círculo' : 'Truques'))); });
+  return h + '</div>';
+}
 /** Passo 5: perícias da classe, perícias livres por repetição, especialização e idiomas. */
 function telaPericias() {
   const c = classe(), fixas = periciasFixas(), fixSet = new Set(fixas.map(x => x.p)), rep = periciasRepetidas();
@@ -1021,6 +1140,7 @@ function telaPericias() {
       }).join('')}</div>
     </div>
     ${profSubHTML(c, fixSet, escolhidas)}${especializacaoHTML(c, proficientes)}
+    ${magiasPassoHTML()}
     <div class="painel"><h3 style="margin-top:0">Idiomas</h3>
       <p>${id.fixos.length ? 'Já conhecidos: ' + esc(id.fixos.join(', ')) + '. ' : ''}Escolha ${id.livres} idioma(s) de Aedrim.</p>
       <p class="aviso">Suposição: Badüris é o idioma comum de Aedrim e vem sugerido na primeira escolha; troque se o mestre definir outra regra.</p>
@@ -1120,6 +1240,19 @@ function deusHTML(sel) {
 
 // ===================== construção da ficha =====================
 /**
+ * Grimório inicial da ficha: as magias escolhidas no passo 5 (classe) e as de talentos/raça em "extras",
+ * que aparecem na lista mas não contam no limite da classe.
+ */
+function grimorioCriacao() {
+  const lc = limitesMagiaClasse(), e = escMag('classe');
+  const conhecidas = lc ? [...e.truques.slice(0, lc.truques), ...e.magias.slice(0, lc.magias)] : [];
+  const extras = [];
+  fontesMagiaCriacao().forEach(f => { const x = escMag(f.id);
+    const nomes = [...x.truques, ...x.magias].concat(f.regra.fixas ? [listaMagias().find(m => m.nome === f.regra.fixas)?.nome || f.regra.fixas] : []);
+    nomes.forEach(n => extras.push({ nome: n, fonte: `${f.nome}${x.lista ? ' — ' + x.lista : ''}` })); });
+  return { conhecidas, preparadas: [], extras };
+}
+/**
  * Converte as escolhas do assistente (E) numa ficha "plana" (E.ficha) com valores prontos e editáveis.
  * Depois disso a ficha é independente do assistente: o jogador pode editar tudo à mão e exportar.
  * O campo "criacao" guarda os ids originais para recursos que precisam saber a classe/subclasse (ex.: grimório).
@@ -1136,14 +1269,19 @@ function construirFicha() {
   const salv = Object.fromEntries(ATR.map(x => [x.id, c.salvaguardas.includes(x.id)]));
   const id = idiomasInfo();
   const ca = calcularCA(at);
-  const feats = [];
-  const add = (fonte, l) => l.forEach(t => feats.push(`${t.nome} (${fonte}): ${t.texto}`));
+  // Características separadas como na ficha do Firecast: raciais, de classe, talentos e o resto
+  // (antecedente, devoção, nota da CA). Cada grupo vira um campo próprio na ficha e no XML.
+  const G = { raca: [], classe: [], talentos: [], outros: [] };
+  let feats = G.raca;
+  const add = (fonte, l, g = feats) => l.forEach(t => g.push(`${t.nome} (${fonte}): ${t.texto}`));
   add(r.nome, r.tracos); if (s) add(s.nome, s.tracos);
   escolhasRaca().forEach(e => { const v = valoresEscolha(e.id); if (v.length) feats.push(`${e.label}: ${v.join(', ')}${r.detalhesEscolhas ? v.map(x => r.detalhesEscolhas[x] ? ' — ' + r.detalhesEscolhas[x] : '').join('') : ''}`); });
+  feats = G.classe;
   add(c.nome, featuresClasse(c, E.nivel).map(f => ({ nome: f.nome + ' [nível ' + f.nivel + ']', texto: f.texto })));
   Object.entries(E.classeEscolhas).forEach(([k, v]) => v && feats.push(`${(c.escolhas || []).find(e => e.id === k)?.label || k}: ${v}`));
   if (E.nivel >= c.nivelSub) add(sc?.nome || c.rotuloSub, featuresSub(sc, E.nivel).map(f => ({ nome: f.nome + ' [nível ' + f.nivel + ']', texto: f.texto })));
-  valoresEscolha('talento').forEach(n => { const t = talentosPermitidos().find(x => x.nome === n); if (t) add('Talento', [{ nome: t.nome, texto: (t.prereq ? 'Pré-requisito: ' + t.prereq + '. ' : '') + t.texto }]); });
+  valoresEscolha('talento').forEach(n => { const t = talentosPermitidos().find(x => x.nome === n); if (t) add('Talento', [{ nome: t.nome, texto: (t.prereq ? 'Pré-requisito: ' + t.prereq + '. ' : '') + t.texto }], G.talentos); });
+  feats = G.outros;
   add('Antecedente', [a.recurso]);
   // Devoção: obrigações e bênção do deus escolhido entram como características (para consulta na mesa).
   devocaoDe(d.divindade).forEach(x => feats.push(`${ROTULO_DEVOCAO[x.tipo]}: ${x.nome} (${d.divindade}): ${x.texto.join(' ')}`));
@@ -1170,10 +1308,11 @@ function construirFicha() {
     espacos: Array.from({ length: 9 }, (_, i) => info.espacos[i] || 0), espacosGastos: {},
     listaMagias: hab ? (sc?.conjuracao && !c.conjuracao ? 'wizard' : c.srd) : '', maxCirculo: info.maxCirculo,
     equipamento: a.equipamento + (E.compras.length ? '\n' + E.compras.map(x => x.qtd + '× ' + x.nome).join(', ') : ''),
-    moedas, grimorio: { conhecidas: [], preparadas: [] },
+    moedas, grimorio: grimorioCriacao(),
     proficiencias: profs.join('\n'),
     idiomas: [...id.fixos, ...E.idiomas.filter(Boolean)].join(', ') + '. ' + textoAlfabetizacao(),
-    caracteristicas: feats.join('\n\n') + (ca.nota ? '\n\nCA: ' + ca.nota : ''),
+    caracRaca: G.raca.join('\n\n'), caracClasse: G.classe.join('\n\n'), caracTalentos: G.talentos.join('\n\n'),
+    caracteristicas: G.outros.join('\n\n') + (ca.nota ? '\n\nCA: ' + ca.nota : ''),
     tracosPersonalidade: d.tracos, ideais: d.ideais, vinculos: d.vinculos, defeitos: d.defeitos,
     idade: d.idade, altura: d.altura, peso: d.peso, aparencia: d.aparencia, historia: d.historia, notas: '',
     criacao: { racaId: E.racaId, subracaId: E.subracaId, classeId: E.classeId, subclasseId: (E.nivel >= c.nivelSub && E.subclasseId) || '', subclasseOutra: E.subclasseOutra || '', antecedenteId: E.antecedenteId, pontos: E.pontos, opcionais: arr(E.opcionais) }
@@ -1199,7 +1338,8 @@ function calcFicha(f) {
     percepcaoPassiva: 10 + mm('sab') + Math.floor(perc.nivel * pb),
     grimorio: textoGrimorio(f),
     espacos: espacosDaFicha(f).map((q, i) => q ? `${i + 1}º: ${q}${(f.espacosGastos || {})[i + 1] ? ' (' + f.espacosGastos[i + 1] + ' gastos)' : ''}` : '').filter(Boolean).join('   '),
-    conjuracao: h ? `Habilidade: ${ATR_NOME[h]} · CD ${8 + pb + mm(h)} · Ataque ${sinal(pb + mm(h))}` : ''
+    conjuracao: h ? `Habilidade: ${ATR_NOME[h]} · CD ${8 + pb + mm(h)} · Ataque ${sinal(pb + mm(h))}` : '',
+    cdMagia: h ? String(8 + pb + mm(h)) : '—', ataqueMagia: h ? sinal(pb + mm(h)) : '—'
   };
 }
 
@@ -1262,10 +1402,6 @@ function telaFicha() {
         </div>
         <div class="col3">
           ${ta('ataques', 'Ataques e armas', 90)}
-          <div><label for="f-hab">Habilidade de conjuração</label><select id="f-hab" data-f="habConjuracao"><option value="">Nenhuma</option>${ATR.map(a => `<option value="${a.id}" ${f.habConjuracao === a.id ? 'selected' : ''}>${a.nome}</option>`).join('')}</select><p class="nota" data-k="conj">${esc(k.conjuracao)}</p></div>
-          ${espacosHTML(f)}
-          ${ta('magias', 'Recursos da classe e notas de magia', 80)}
-          ${seletorMagias(f)}
           ${talentosPermitidos().length ? `<div class="linha" style="margin-bottom:10px"><div style="flex:2 1 220px"><label for="tal-sel">Adicionar talento (ex.: no lugar de um aumento de atributo)</label>${selectHTML('id="tal-sel"', talentosPermitidos().map(t => t.nome), '')}</div><div style="flex:0 0 auto"><button type="button" class="btn" id="tal-add">Adicionar</button></div></div>` : ''}
           ${ta('equipamento', 'Equipamento')}
           <label>Moedas</label><div class="moedas">${['pc', 'pp', 'pe', 'po', 'pl'].map(x => `<div><label for="m-${x}" style="text-align:center">${x.toUpperCase()}</label><input id="m-${x}" type="number" min="0" data-moeda="${x}" value="${esc(f.moedas[x])}"></div>`).join('')}</div>
@@ -1273,11 +1409,35 @@ function telaFicha() {
           ${inp('idiomas', 'Idiomas')}
         </div>
       </div>
-      ${ta('caracteristicas', 'Características e traços', 260)}
+      <!-- Magias ao lado das anotações, em largura total: a lista se espalha em colunas por círculo
+           em vez de virar uma tira estreita e comprida na terceira coluna. -->
+      <div class="anot-magias">
+        <div class="anot">
+          ${ta('magias', 'Recursos da classe e anotações', 140)}
+          ${ta('notas', 'Notas', 100)}
+        </div>
+        <section class="bloco-magias" aria-label="Magias">
+          <h4>Magias</h4>
+          <div class="trio">
+            <div class="caixinha"><label for="f-hab">Habilidade</label><select id="f-hab" data-f="habConjuracao"><option value="">Nenhuma</option>${ATR.map(a => `<option value="${a.id}" ${f.habConjuracao === a.id ? 'selected' : ''}>${a.nome}</option>`).join('')}</select></div>
+            <div class="caixinha"><label>CD de magia</label><b data-k="cd" class="grande-num">${k.cdMagia}</b></div>
+            <div class="caixinha"><label>Ataque mágico</label><b data-k="atkm" class="grande-num">${k.ataqueMagia}</b></div>
+          </div>
+          ${espacosHTML(f)}
+          ${seletorMagias(f)}
+        </section>
+      </div>
+      <!-- Características separadas como na ficha do Firecast (Raça, Classe, Talentos e Características e Traços). -->
+      <h4 class="titulo-carac">Características e traços</h4>
+      <div class="carac4">
+        ${ta('caracRaca', 'Raciais', 180)}
+        ${ta('caracClasse', 'De classe', 180)}
+        ${ta('caracTalentos', 'Talentos', 120)}
+        ${ta('caracteristicas', 'Antecedente e outros (devoção, CA…)', 120)}
+      </div>
       <div class="linha">${ta('tracosPersonalidade', 'Traços de personalidade', 80)}${ta('ideais', 'Ideais', 80)}${ta('vinculos', 'Vínculos', 80)}${ta('defeitos', 'Defeitos', 80)}</div>
       <div class="linha">${inp('idade', 'Idade')}${inp('altura', 'Altura')}${inp('peso', 'Peso')}</div>
       <div class="linha">${ta('aparencia', 'Aparência', 80)}${ta('historia', 'História', 80)}</div>
-      ${ta('notas', 'Notas', 80)}
       <details style="margin-top:12px"><summary>Regras de Aedrim para consulta</summary>${tracosHTML(window.REGRAS_AEDRIM)}</details>
     </article>`;
 }
@@ -1330,13 +1490,15 @@ function dadosGrimorio(f) {
   const sempre = new Set(modo === 'conhecidas' ? [] : disponiveis.filter(x => x.nivel > 0 && daSub(x)).map(x => x.nome));
   const porNome = Object.fromEntries(todas.map(x => [x.nome, x]));
   let conhecidas = g.conhecidas.map(n => porNome[n] || { nome: n, nivel: 0, escola: '', texto: '', avulsa: true });
+  // Magias de talentos e traços de raça: aparecem na lista, mas não contam no limite da classe.
+  arr(g.extras).forEach(x => { if (!conhecidas.some(y => y.nome === x.nome)) conhecidas.push(Object.assign({}, porNome[x.nome] || { nome: x.nome, nivel: 0, escola: '', texto: '', avulsa: true }, { extra: x.fonte })); });
   if (modo === 'todas') { const ja = new Set(g.conhecidas); conhecidas = conhecidas.concat(disponiveis.filter(x => x.nivel > 0 && !ja.has(x.nome)).map(x => Object.assign({ auto: true }, x))); }
   conhecidas.sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome));
   const mh = f.habConjuracao ? mod(Number(f.atributos[f.habConjuracao]) || 10) : 0, nv = nivelPrincipal(f);
   const limPrep = modo === 'conhecidas' ? null : Math.max(1, mh + (['paladino', 'artifice'].includes(c?.id) ? Math.floor(nv / 2) : nv));
   const prep = new Set(g.preparadas);
   return { g, modo, disponiveis, conhecidas, sempre, prep, info, limPrep,
-    nTruques: conhecidas.filter(x => x.nivel === 0).length, nMagias: conhecidas.filter(x => x.nivel > 0 && !x.auto).length,
+    nTruques: conhecidas.filter(x => x.nivel === 0 && !x.extra).length, nMagias: conhecidas.filter(x => x.nivel > 0 && !x.auto && !x.extra).length,
     nPrep: conhecidas.filter(x => x.nivel > 0 && prep.has(x.nome) && !sempre.has(x.nome)).length };
 }
 /**
@@ -1378,14 +1540,14 @@ function seletorMagias(f) {
   const circ = [...new Set(d.conhecidas.map(x => x.nivel))];
   const linha = x => {
     const sem = d.sempre.has(x.nome), p = sem || d.prep.has(x.nome);
-    return `<div class="it mag"><span class="mn">${esc(x.nome)}${x.ritual ? ' <span class="a">(ritual)</span>' : ''}${sem ? ' <span class="a">(sempre preparada)</span>' : ''}</span>
-      ${prepara && x.nivel > 0 ? `<label class="mp"><input type="checkbox" data-mag-prep="${esc(x.nome)}" ${p ? 'checked' : ''} ${sem ? 'disabled' : ''}> Preparada</label>` : ''}
+    return `<div class="it mag"><span class="mn"><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span>${x.ritual ? ' <span class="a">(ritual)</span>' : ''}${sem ? ' <span class="a">(sempre preparada)</span>' : ''}${x.extra ? ` <span class="a">(${esc(x.extra)})</span>` : ''}</span>
+      ${prepara && x.nivel > 0 && !x.extra ? `<label class="mp"><input type="checkbox" data-mag-prep="${esc(x.nome)}" ${p ? 'checked' : ''} ${sem ? 'disabled' : ''}> Preparada</label>` : ''}
       ${x.avulsa ? '' : `<span data-livre><button type="button" class="btn mini ver" data-mag-ver="${esc(x.nome)}" aria-label="Ver ${esc(x.nome)}">Ver</button></span>`}
       ${x.auto ? '' : `<button type="button" class="btn mini" data-mag-rem="${esc(x.nome)}" aria-label="Remover ${esc(x.nome)}">Remover</button>`}</div>`;
   };
   return `<div class="lista grim"><h4>Magias ${d.modo === 'grimorio' ? 'do grimório' : 'conhecidas'}</h4><p class="nota">${esc(cont)}</p>
     ${d.modo === 'todas' ? '<p class="nota">Sua classe conhece todas as magias da lista dela até o círculo que você alcança. Escolha os truques e marque as magias preparadas do dia.</p>' : ''}
-    ${circ.length ? circ.map(n => `<h5>${n ? n + 'º círculo' : 'Truques'}</h5>` + d.conhecidas.filter(x => x.nivel === n).map(linha).join('')).join('') : '<p class="nota">Nenhuma magia escolhida ainda.</p>'}
+    ${circ.length ? `<div class="circulos">${circ.sort((a, b) => a - b).map(n => { const l = d.conhecidas.filter(x => x.nivel === n); return `<div class="circulo${l.length > 6 ? ' larga' : ''}"><h5>${n ? n + 'º círculo' : 'Truques'}</h5><div class="itens">${l.map(linha).join('')}</div></div>`; }).join('')}</div>` : '<p class="nota">Nenhuma magia escolhida ainda.</p>'}
     ${l.length ? `<div class="linha" style="margin-top:8px"><div style="flex:2 1 220px"><label for="mag-sel">${d.modo === 'todas' ? 'Adicionar truque' : 'Adicionar magia da lista da classe'}</label><select id="mag-sel">${grupos.filter(g => d.modo !== 'todas' || g === 0).map(g => `<optgroup label="${g ? g + 'º círculo' : 'Truques'}">${l.filter(x => x.nivel === g).map(x => `<option value="${esc(x.nome)}">${esc(x.nome)}</option>`).join('')}</optgroup>`).join('')}</select></div>
     <div style="flex:0 0 auto;display:flex;gap:6px"><button type="button" class="btn" id="mag-add">Adicionar</button><button type="button" class="btn" id="mag-ver">Ver</button></div></div>` : ''}</div>`;
 }
@@ -1412,7 +1574,7 @@ function atualizarCalculos() {
   k.salvaguardas.forEach(s => { const el = app.querySelector(`[data-st="${s.id}"]`); if (el) el.textContent = s.totalTxt; });
   k.pericias.forEach(p => { const el = app.querySelector(`[data-sk="${CSS.escape(p.nome)}"]`); if (el) el.textContent = p.totalTxt; });
   const set = (sel, v) => { const el = app.querySelector(sel); if (el) el.textContent = v; };
-  set('[data-k="pp"]', k.percepcaoPassiva); set('[data-k="ini"]', k.iniciativa); set('[data-k="pb"]', k.profTxt); set('[data-k="conj"]', k.conjuracao);
+  set('[data-k="pp"]', k.percepcaoPassiva); set('[data-k="ini"]', k.iniciativa); set('[data-k="pb"]', k.profTxt); set('[data-k="cd"]', k.cdMagia); set('[data-k="atkm"]', k.ataqueMagia);
 }
 
 // ===================== exportação =====================
@@ -1479,6 +1641,33 @@ function modal(titulo, html) {
   $('#modal-titulo').textContent = titulo; $('#modal-corpo').innerHTML = html; $('#modal').hidden = false;
 }
 $('#modal-fechar').addEventListener('click', () => { $('#modal').hidden = true; });
+
+// ----- Descrição da magia: só ao apertar e segurar sobre a linha da magia (pedido de Keura).
+// Um clique simples continua marcando a caixinha. Usa a janela secundária (aviso) para funcionar
+// também por cima de outra janela aberta.
+function mostrarDescricaoMagia(nome) {
+  const x = listaMagias().find(y => y.nome === nome) || arr(E.ficha?.magiasExtras).find(y => y.nome === nome); if (!x) return false;
+  aviso(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'}${x.escola ? ' · ' + esc(x.escola) : ''}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(x.texto || 'Sem descrição.')}</p>`);
+  return true;
+}
+let seguraTimer = 0, seguraAbriu = false;
+document.addEventListener('click', e => {
+  // Botão "i" ao lado do nome: abre a descrição sem marcar a caixinha.
+  const i = e.target.closest?.('[data-mag-info]');
+  if (i) { e.preventDefault(); e.stopPropagation(); seguraAbriu = false; mostrarDescricaoMagia(i.dataset.magInfo); return; }
+  // O clique que termina um "segurar" não marca a caixinha.
+  if (seguraAbriu) { seguraAbriu = false; if (e.target.closest?.('.mag-lista label, .grim .mag')) { e.preventDefault(); e.stopPropagation(); } }
+}, true);
+// Segurar (toque longo ou botão do mouse pressionado) por meio segundo abre a descrição.
+document.addEventListener('pointerdown', e => {
+  const linha = e.target.closest?.('.mag-lista label, .grim .mag'); if (!linha) return;
+  const n = linha.querySelector('[data-mag-desc]'); if (!n) return;
+  clearTimeout(seguraTimer); seguraAbriu = false;
+  seguraTimer = setTimeout(() => { seguraAbriu = mostrarDescricaoMagia(n.dataset.magDesc); }, 500);
+});
+['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach(ev => document.addEventListener(ev, () => clearTimeout(seguraTimer), true));
+// Sem o menu de contexto do navegador ao segurar o dedo sobre o nome.
+document.addEventListener('contextmenu', e => { if (e.target.closest?.('.mag-lista label, .grim .mag')) e.preventDefault(); });
 // Prévia do talento ao passar o mouse (ou focar pelo teclado) na lista de talentos.
 ['mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => {
   const b = e.target.closest?.('[data-tal]'), prev = b?.closest('.tal-picker')?.querySelector('.tal-prev'); if (!b || !prev) return;
@@ -1540,7 +1729,7 @@ function xmlFirecast(f) {
 function fichaDeFirecast(doc) {
   const { ficha, magias, criador } = window.FichaFirecast.importar(doc);
   const JOGO = ['espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
-    'moedas', 'equipamento', 'idiomas', 'ataques', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
+    'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
   // Magias que o criador não conhece (escritas à mão no Firecast) ficam guardadas com a descrição do arquivo.
@@ -1796,7 +1985,7 @@ function aplicarLevelUp(f) {
   const n = (Number(f.nivel) || 1) + 1; if (n > 20) return 'O nível máximo é 20.';
   const { c, k, m, nova, principal } = alvoLvl(f); if (!c || !rolLvl()) return 'Nada mudou.';
   const conAntes = mod(Number(f.atributos.con) || 10), magiasAntes = new Set(linhasMagiasGeradas(f));
-  const extras = [];
+  const extras = [], talentosLvl = []; // talentosLvl: talento ou aumento de atributo, vão para o campo Talentos
   // 1. classe nova / subclasse
   let entrada = m;
   if (nova) { entrada = { classeId: c.id, nome: c.nome, nivel: 0, subclasseId: '', subclasse: '' }; f.multiclasses = mcs(f).concat([entrada]);
@@ -1814,11 +2003,11 @@ function aplicarLevelUp(f) {
   if ((NIVEIS_ASI[c.id] || NIVEIS_ASI.padrao).includes(k)) {
     if (LVL.asiTipo === 'tal') {
       const t = talentosPermitidos().find(x => x.nome === LVL.tal);
-      if (t) extras.push(`Talento: ${t.nome}${t.prereq ? ' (pré-requisito: ' + t.prereq + ')' : ''}: ${t.texto}`);
+      if (t) talentosLvl.push(`Talento: ${t.nome}${t.prereq ? ' (pré-requisito: ' + t.prereq + ')' : ''}: ${t.texto}`);
     } else if (LVL.a) {
       const soma = (a, v) => { f.atributos[a] = Math.min(20, (Number(f.atributos[a]) || 10) + v); };
       if (LVL.modo === '2') soma(LVL.a, 2); else { soma(LVL.a, 1); soma(LVL.b, 1); }
-      extras.push(`Aumento no Valor de Habilidade (${c.nome} ${k}): ${LVL.modo === '2' ? '+2 ' + ATR_NOME[LVL.a] : '+1 ' + ATR_NOME[LVL.a] + ', +1 ' + ATR_NOME[LVL.b]}`);
+      talentosLvl.push(`Aumento no Valor de Habilidade (${c.nome} ${k}): ${LVL.modo === '2' ? '+2 ' + ATR_NOME[LVL.a] : '+1 ' + ATR_NOME[LVL.a] + ', +1 ' + ATR_NOME[LVL.b]}`);
     }
   }
   // 2b. características opcionais marcadas
@@ -1850,7 +2039,8 @@ function aplicarLevelUp(f) {
   // 4. características novas
   const ganhos = ganhosClasse(f, c, k, sc, novaSub);
   const linhas = ganhos.map(g => `${g.nome} [${c.nome} ${g.nivel}] (${g.fonte}): ${g.texto}`).concat(extras);
-  if (linhas.length) f.caracteristicas = (f.caracteristicas || '').replace(/\s+$/, '') + `\n\n— Nível ${n} (${c.nome} ${k}) —\n` + linhas.join('\n\n');
+  const junta = (campo, l) => { if (l.length) f[campo] = ((f[campo] || '').replace(/\s+$/, '') + `\n\n— Nível ${n} (${c.nome} ${k}) —\n` + l.join('\n\n')).replace(/^\s+/, ''); };
+  junta('caracClasse', linhas); junta('caracTalentos', talentosLvl);
   // 5. Bardo no 2º nível: Versatilidade = meia proficiência nas perícias sem proficiência
   if (c.id === 'bardo' && k === 2) Object.keys(f.pericias).forEach(p => { if (!Number(f.pericias[p])) f.pericias[p] = 0.5; });
   // 6. magias: troca as linhas geradas e mantém as anotações do jogador; espaços pela regra de multiclasse
@@ -1869,7 +2059,7 @@ function construirVazia() {
   return { nome: '', jogador: '', classe: '', subclasse: '', nivel: 1, raca: '', antecedente: '', alinhamento: '', xp: 0,
     atributos: { for: 10, des: 10, con: 10, int: 10, sab: 10, car: 10 }, salvaguardas: Object.fromEntries(ATR.map(a => [a.id, false])), pericias,
     ca: 10, deslocamento: '9 m', pvMax: 0, pvAtual: 0, pvTemp: 0, dadosVida: '', inspiracao: false, habConjuracao: '', ataques: '', magias: '',
-    grimorio: { conhecidas: [], preparadas: [] }, equipamento: '', moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 }, proficiencias: '', idiomas: '', caracteristicas: '',
+    grimorio: { conhecidas: [], preparadas: [] }, equipamento: '', moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 }, proficiencias: '', idiomas: '', caracRaca: '', caracClasse: '', caracTalentos: '', caracteristicas: '',
     livroExtra: '', tracosPersonalidade: '', ideais: '', vinculos: '', defeitos: '', idade: '', altura: '', peso: '', aparencia: '', historia: '', notas: '' };
 }
 
@@ -1887,9 +2077,17 @@ const TELAS = { inicio: telaInicio, raca: telaRaca, classe: telaClasse, atributo
  * Redesenha a tela atual a partir do estado. manterFoco devolve o foco ao elemento que o tinha
  * (pelo id), para que trocar um select não faça o teclado "pular" para o topo.
  */
+let passoAnterior = null;
 function render(manterFoco) {
   const foco = manterFoco && document.activeElement && document.activeElement.id;
   app.innerHTML = TELAS[E.passo]();
+  // Animação só quando a etapa muda (ou ao abrir o site): a tela entra deslizando e a página rola até ela.
+  // Re-desenhos da mesma etapa (a cada escolha) não animam, para não "piscar".
+  if (passoAnterior !== E.passo) {
+    const novo = app.firstElementChild; if (novo) novo.classList.add('entrar');
+    if (passoAnterior !== null) window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    passoAnterior = E.passo;
+  }
   // Ficha travada: desativa todos os campos, menos os marcados com data-livre (caixinhas de espaços
   // de magia gastos), que são usadas durante o jogo mesmo com a ficha travada.
   if (E.passo === 'ficha' && E.travada !== false)
@@ -1902,7 +2100,7 @@ function ir(p) {
   if (!passoLiberado(p) && p !== 'inicio') return;
   if (p === 'ficha' && E.passo === 'detalhes') { E.ficha = construirFicha(); E.travada = true; }
   if (p === 'ficha' && !E.ficha) E.ficha = construirFicha();
-  E.passo = p; salvar(); render(); window.scrollTo(0, 0);
+  E.passo = p; salvar(); render();
 }
 
 /**
@@ -1927,7 +2125,7 @@ document.addEventListener('click', ev => {
   else if (g === 'dragao') E.racaEscolhas.ancestral = [t.dataset.id];
   else if (g === 'subraca') { E.subracaId = t.dataset.id; Object.keys(E.asiEscolhas).filter(k => k.startsWith('s')).forEach(k => delete E.asiEscolhas[k]); }
   else if (g === 'asi') { E.asiOpcao = Number(t.dataset.id); E.asiEscolhas = {}; }
-  else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.pvRolagens = []; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.periciasSub = []; E.especializacao = []; E.riqueza = { modo: 'rolar', rolagem: null }; } }
+  else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.pvRolagens = []; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.periciasSub = []; E.especializacao = []; E.magiasEscolha = {}; E.riqueza = { modo: 'rolar', rolagem: null }; } }
   else if (t.dataset.tal !== undefined) {
     // Re-renderiza (as pendências mudam), mas devolve a rolagem da lista para onde estava.
     const topo = t.closest('.tal-lista')?.scrollTop || 0;
@@ -1943,7 +2141,11 @@ document.addEventListener('click', ev => {
     // "Outra" foge das subclasses listadas: avisa que precisa do aval do mestre.
     if (E.subclasseId === 'outra') { salvar(); render(); return modal('Confirme com seu mestre', `<p>Você escolheu uma subclasse que não está na lista do site. Confirme com seu mestre antes de usá-la.</p><p>Escreva o nome da subclasse e registre as características na ficha a partir do livro.</p><button type="button" class="btn pri" id="modal-ok">Entendi</button>`); }
   }
-  else if (g === 'antecedente') { if (E.antecedenteId !== t.dataset.id) { E.antecedenteId = t.dataset.id; E.antecedenteEscolhas = []; E.periciasLivres = []; E.idiomas = []; } }
+  else if (g === 'antecedente') {
+    if (E.antecedenteId !== t.dataset.id) { E.antecedenteId = t.dataset.id; E.antecedenteEscolhas = []; E.periciasLivres = []; E.idiomas = []; }
+    // "Outro" foge da lista: avisa que precisa do aval do mestre (igual à subclasse "Outra").
+    if (E.antecedenteId === 'outro') { salvar(); render(); return modal('Confirme com seu mestre', `<p>Você escolheu um antecedente que não está na lista do site. Confirme com seu mestre antes de usá-lo.</p><p>Preencha o nome, o recurso, as perícias, os idiomas ou ferramentas e o equipamento.</p><button type="button" class="btn pri" id="modal-ok">Entendi</button>`); }
+  }
   else if (g === 'riq') { E.riqueza.modo = t.dataset.id; if (t.dataset.id === 'rolar' && !E.riqueza.rolagem) rolar(); }
   else if (t.id === 'rolar') { if (!E.riqueza.rolagem) rolar(); }
   else if (t.id === 'pv-rolar') { const c = classe(); E.pvRolagens = arr(E.pvRolagens).slice(0, E.nivel - 1); while (E.pvRolagens.length < E.nivel - 1) E.pvRolagens.push(rolarDado(c.dv)); }
@@ -1966,7 +2168,7 @@ document.addEventListener('click', ev => {
   else if (t.dataset.remover !== undefined) { E.compras.splice(Number(t.dataset.remover), 1); E.lojaMsg = ''; }
   else if (t.id === 'tal-add') {
     const x = talentosPermitidos().find(y => y.nome === $('#tal-sel').value); if (!x) return;
-    E.ficha.caracteristicas = (E.ficha.caracteristicas || '').replace(/\s+$/, '') + `\n\nTalento: ${x.nome}${x.prereq ? ' (pré-requisito: ' + x.prereq + ')' : ''}: ${x.texto}`;
+    E.ficha.caracTalentos = ((E.ficha.caracTalentos || '').replace(/\s+$/, '') + `\n\nTalento: ${x.nome}${x.prereq ? ' (pré-requisito: ' + x.prereq + ')' : ''}: ${x.texto}`).replace(/^\s+/, '');
     salvar(); render(true); return;
   }
   else if (t.id === 'mag-add' || t.id === 'mag-ver' || t.dataset.magVer !== undefined) {
@@ -1978,7 +2180,7 @@ document.addEventListener('click', ev => {
   }
   else if (t.dataset.magRem !== undefined) {
     const g = grim(E.ficha), n = t.dataset.magRem;
-    g.conhecidas = g.conhecidas.filter(y => y !== n); g.preparadas = g.preparadas.filter(y => y !== n);
+    g.conhecidas = g.conhecidas.filter(y => y !== n); g.preparadas = g.preparadas.filter(y => y !== n); g.extras = arr(g.extras).filter(y => y.nome !== n);
     salvar(); render(true); return;
   }
   else if (t.dataset.pt) {
@@ -2075,10 +2277,15 @@ document.addEventListener('change', ev => {
   else if (t.id === 'loja-qtd' || t.id === 'mag-sel' || t.id === 'tal-sel') return;
   else if (t.id === 'livro') { E.livroExtra = t.value; if (E.subclasseId && E.subclasseId !== 'outra' && !subclasse()) { E.subclasseId = null; E.subclasseOutra = ''; } }
   else if (d.ce !== undefined) E.classeEscolhas[d.ce] = t.value;
+  else if (d.ao !== undefined) { if (t.tagName !== 'SELECT') return; E.antOutro = Object.assign({}, E.antOutro, { [d.ao]: t.value }); E.idiomas = []; }
   else if (d.ae !== undefined) { E.antecedenteEscolhas[Number(d.ae)] = t.value; E.periciasLivres = []; }
   else if (d.pc !== undefined) { E.periciasClasse = t.checked ? [...E.periciasClasse.filter(Boolean), d.pc] : E.periciasClasse.filter(p => p !== d.pc); E.especializacao = []; }
   else if (d.pl !== undefined) { E.periciasLivres[Number(d.pl)] = t.value; E.especializacao = []; }
   else if (d.ex !== undefined) E.especializacao[Number(d.ex)] = t.value;
+  else if (d.magc !== undefined) { const e = escMag(d.magc), k = d.magt === 't' ? 'truques' : 'magias'; e[k] = t.checked ? [...new Set(e[k].concat(t.value))] : e[k].filter(n => n !== t.value);
+    const lista = app.querySelector(`[data-magc="${CSS.escape(d.magc)}"][data-magt="${d.magt}"]`)?.closest('.mag-lista'), topo = lista?.scrollTop || 0;
+    salvar(); render(); const nova = app.querySelector(`[data-magc="${CSS.escape(d.magc)}"][data-magt="${d.magt}"]`)?.closest('.mag-lista'); if (nova) nova.scrollTop = topo; return; }
+  else if (d.magl !== undefined) { const e = escMag(d.magl); e.lista = t.value; e.truques = []; e.magias = []; }
   else if (d.ps !== undefined) { E.periciasSub = arr(E.periciasSub); E.periciasSub[Number(d.ps)] = t.value; E.especializacao = []; }
   else if (t.id === 'idioma-leitura') E.idiomaLeitura = t.value;
   else if (d.id !== undefined) E.idiomas[Number(d.id)] = t.value;
@@ -2098,6 +2305,7 @@ document.addEventListener('change', ev => {
 /** Listener de digitação: salva o texto sem redesenhar a tela (só atualiza a barra de passos e o botão Continuar). */
 document.addEventListener('input', ev => {
   const t = ev.target, d = t.dataset;
+  if (d.ao !== undefined && t.tagName !== 'SELECT') { E.antOutro = Object.assign({}, E.antOutro, { [d.ao]: t.value }); salvar(); renderPassos(); const b = app.querySelector('.navegar .pri'); if (b) b.disabled = !!pendencias(E.passo).length; return; }
   if (t.id === 'sub-outra') { E.subclasseOutra = t.value; salvar(); renderPassos(); const b = app.querySelector('.navegar .pri'); if (b) b.disabled = !!pendencias(E.passo).length; return; }
   if (d.re !== undefined && t.tagName === 'INPUT') { const v = arr(E.racaEscolhas[d.re]).slice(); v[Number(d.j)] = t.value; E.racaEscolhas[d.re] = v; salvar(); }
   else if (d.det !== undefined) { E.detalhes[d.det] = t.value; salvar(); }

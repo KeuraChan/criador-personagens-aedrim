@@ -1,0 +1,44 @@
+# Changelog
+
+Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
+
+## 1.0.8
+- Especialização do Ladino e do Bardo só depois de escolher todas as perícias; no LVL UP, novas perícias e Especialização na própria janela.
+- Antecedente "Outro antecedente" (personalizado, com aviso para confirmar com o mestre).
+- Ficha: bloco de magias separado, com CD de magia e ataque mágico; recursos da classe e anotações à parte (também no PDF e no XML do Firecast).
+- Espaços de magia em bolinhas.
+- Animações ao abrir o site e ao trocar de etapa.
+- Versão do site na página inicial.
+- Passo 5: escolha de todas as magias que a classe e os talentos/traços permitem (truques, grimório, conhecidas).
+- Ficha: magias ao lado das anotações, acima das características, com um cartão por círculo.
+- Descrição completa da magia ao apertar e segurar sobre ela ou no botão ⓘ (passo 5 e ficha).
+- Resumo da lore de Aedrim ao escolher raça e classe.
+- Características separadas em Raciais, De classe, Talentos e Antecedente/outros, nos mesmos campos da ficha do Firecast.
+
+## 1.0.7
+- Meio-Dragão: escolha em quadros (Cromático, Metálico, Gema), cor ou material e elemento com os benefícios da raça.
+- "Livro do Jogador" no lugar de "SRD" em todo o site.
+- Última subclasse de todas as classes: "Outro/Outra" com o título completo.
+- Painel de magias mostra só quantas magias a classe tem disponíveis.
+- Exemplo de formatação do XML para a subclasse "Outra".
+
+## 1.0.6
+- Raças conferidas com o documento de Aedrim atualizado (deslocamento de Bugurso, Elfo e Hobgoblin; idioma do Croaxar).
+
+## 1.0.5
+- Especialização do Ladino e do Bardo por nível da classe; perícias extras do Colégio e do Domínio do Conhecimento.
+
+## 1.0.4
+- Detalhes: pergunta se o personagem segue um dos deuses de Aedrim, com resumo, obrigações e bênção.
+
+## 1.0.3
+- LVL UP: multiclasse com pré-requisitos, aumento de atributo ou talento, e dados de vida sempre rolados.
+
+## 1.0.2
+- Ícone do site e barra de etapas só com rolagem horizontal no celular.
+
+## 1.0.1
+- Prévia da descrição dos talentos ao passar o mouse.
+
+## 1.0.0
+- Publicação inicial.
