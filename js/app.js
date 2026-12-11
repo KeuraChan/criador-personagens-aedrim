@@ -116,7 +116,7 @@ function antecedenteOutro() {
   const o = E.antOutro || {};
   return { id: 'outro', nome: o.nome || 'Outro antecedente', fonte: 'Outro', pericias: [], periciasEscolha: { qtd: 2, de: TODAS_PERICIAS },
     ferramentas: o.ferramentas || '', idiomas: Number(o.idiomas) || 0, equipamento: o.equipamento || '',
-    moedas: { po: Math.max(0, Math.min(15, Number(o.po) || 0)) }, recurso: { nome: o.recursoNome || 'Recurso', texto: o.recursoTexto || '' } };
+    moedas: { po: Math.max(0, Number(o.po) || 0) }, recurso: { nome: o.recursoNome || 'Recurso', texto: o.recursoTexto || '' } };
 }
 const antecedente = () => E.antecedenteId === 'outro' ? antecedenteOutro() : window.ANTECEDENTES.find(a => a.id === E.antecedenteId);
 /** Garante uma lista: escolhas antigas podiam ser um valor solto e as novas são listas. */
@@ -957,14 +957,14 @@ function telaAntecedente() {
 
 /**
  * Campos do antecedente "Outro". Regra do Livro do Jogador: 2 perícias, um total de 2 entre idiomas e
- * ferramentas, um recurso e um pacote de equipamento (em Aedrim, com até 15 po, como os antecedentes do livro).
+ * ferramentas, um recurso e um pacote de equipamento. O ouro fica a critério do mestre.
  */
 function antOutroHTML() {
   const o = E.antOutro || {}, campo = (k, rot, extra = '') => `<div><label for="ao-${k}">${rot}</label><input id="ao-${k}" data-ao="${k}" value="${esc(o[k] || '')}" ${extra}></div>`;
   return `<p class="aviso">Antecedente fora da lista: confirme com seu mestre. Pela regra do Livro do Jogador, ele dá 2 perícias, um total de 2 idiomas e/ou ferramentas, um recurso e um pacote de equipamento.</p>
     <div class="linha">${campo('nome', 'Nome do antecedente')}${campo('ferramentas', 'Ferramentas (se houver)')}
       <div><label for="ao-idiomas">Idiomas à escolha</label><select id="ao-idiomas" data-ao="idiomas">${[0, 1, 2].map(n => `<option ${Number(o.idiomas || 0) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
-    <div class="linha">${campo('recursoNome', 'Nome do recurso')}${campo('po', 'Peças de ouro (até 15)', 'type="number" min="0" max="15"')}</div>
+    <div class="linha">${campo('recursoNome', 'Nome do recurso')}${campo('po', 'Peças de ouro', 'type="number" min="0"')}</div>
     <label for="ao-recursoTexto">O que o recurso faz</label><textarea id="ao-recursoTexto" data-ao="recursoTexto">${esc(o.recursoTexto || '')}</textarea>
     <label for="ao-equipamento">Equipamento</label><textarea id="ao-equipamento" data-ao="equipamento">${esc(o.equipamento || '')}</textarea>`;
 }
