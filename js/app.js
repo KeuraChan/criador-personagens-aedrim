@@ -352,6 +352,7 @@ function featuresSub(sc, ate) {
   if (!sc) return [];
   if (sc.aedrim) return featuresAedrim(sc.aedrim, ate);
   if (sc.srd && SRD.subclasses[sc.srd]) return featsSRD(SRD.subclasses[sc.srd].niveis, ate, false);
+  if (sc.id === 'outra') return (subsExtras(classe()).find(x => x.en === E.subclasseOutra)?.feats || []).filter(f => f.nivel <= ate);
   return featsCompSub(classe(), sc, ate);
 }
 /**
@@ -503,14 +504,17 @@ function lerCompendio(txt, atual, nomeArq) {
     const opc = feats.filter(f => f.opcional && f.nome.includes(':')).map(f => ({ f, P: f.nome.split(':')[0].trim(), S: f.nome.split(':').slice(1).join(':').trim() }));
     const cand = opc.filter(x => opc.some(y => y.P !== x.P && nucleo(x.S) && y.P.includes(nucleo(x.S))));
     const conta = {}; cand.forEach(x => conta[x.P] = (conta[x.P] || 0) + 1);
-    const subs = cand.filter(x => conta[x.P] >= 2).map(x => ({ en: x.S.replace(/\s*\(UA\)\s*$/i, x.S.match(/\(UA\)/i) ? ' (UA)' : ''), cab: x.f, cat: x.P }));
+    // Um arquivo com uma subclasse só (caso da "Outra") também vale: basta o cabeçalho + uma característica dela.
+    const subs = cand.filter(x => conta[x.P] >= 1).map(x => ({ en: x.S.replace(/\s*\(UA\)\s*$/i, x.S.match(/\(UA\)/i) ? ' (UA)' : ''), cab: x.f, cat: x.P }));
     subs.forEach(sb => {
       const n = nucleo(sb.en);
       sb.feats = [{ nome: sb.cab.nome, nivel: sb.cab.nivel, texto: sb.cab.texto }].concat(opc.filter(y => y.P !== sb.cat && y.P.includes(n) &&
         !subs.some(o => o !== sb && nucleo(o.en).length > n.length && y.P.includes(nucleo(o.en)))).map(y => ({ nome: y.f.nome, nivel: y.f.nivel, texto: y.f.texto })));
-      sb.origem = origemSub(sb.en); delete sb.cab;
+      sb.origem = origemSub(sb.en); sb.extra = true; delete sb.cab;
     });
-    comp.classes[nome] = { subs };
+    // Soma às subclasses que já existiam (as do compêndio base continuam valendo).
+    const antes = (comp.classes[nome]?.subs || []).filter(x => !subs.some(n => n.en === x.en));
+    comp.classes[nome] = { subs: antes.concat(subs) };
   });
   doc.querySelectorAll('compendium > feat').forEach(f => {
     const nome = f.querySelector(':scope > name')?.textContent.trim(); if (!nome) return;
@@ -522,6 +526,40 @@ function lerCompendio(txt, atual, nomeArq) {
   });
   if (!Object.keys(comp.classes).length && !comp.feats.length && !comp.magias.length) throw new Error('Nada encontrado. Use compêndios no formato do Fight Club 5 (<compendium> com <class>, <feat> ou <spell>).');
   return comp;
+}
+/** Subclasses que o jogador acrescentou por arquivo XML (opção "Outra"), da classe c. */
+const subsExtras = c => (compClasse(c)?.subs || []).filter(x => x.extra);
+/** Categoria da subclasse em inglês no Fight Club 5, usada no exemplo de arquivo. */
+const CAT_EN = { artifice: 'Artificer Specialist', barbaro: 'Primal Path', bardo: 'Bard College', bruxo: 'Otherworldly Patron', clerigo: 'Divine Domain', druida: 'Druid Circle', feiticeiro: 'Sorcerous Origin', guardiao: 'Ranger Archetype', guerreiro: 'Martial Archetype', ladino: 'Roguish Archetype', mago: 'Arcane Tradition', monge: 'Monastic Tradition', paladino: 'Sacred Oath' };
+/**
+ * Exemplo de arquivo XML (formato Fight Club 5) com UMA subclasse para a classe c: o cabeçalho
+ * "Categoria: Nome" no nível da subclasse e cada característica como "Nome: Característica".
+ */
+function exemploXML(c) {
+  const n = c.nivelSub, en = NOME_EN[c.id] || 'Wizard', cat = CAT_EN[c.id] || 'Subclass', sub = 'Nome da Subclasse';
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<compendium version="5">
+  <class>
+    <name>${en}</name>
+    <autolevel level="${n}">
+      <feature optional="YES">
+        <name>${cat}: ${sub}</name>
+        <text>Descrição geral da subclasse.</text>
+      </feature>
+      <feature optional="YES">
+        <name>${sub}: Primeira Característica</name>
+        <text>O que a característica faz no ${n}º nível.</text>
+        <text>Cada parágrafo fica num text separado.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="${Math.min(20, n + 4)}">
+      <feature optional="YES">
+        <name>${sub}: Segunda Característica</name>
+        <text>O que a característica faz neste nível.</text>
+      </feature>
+    </autolevel>
+  </class>
+</compendium>`;
 }
 /** Dados do compêndio da classe c, se houver. */
 const compClasse = c => COMP && c && COMP.classes && COMP.classes[NOME_EN[c.id]];
@@ -563,9 +601,13 @@ function compHTML(c) {
     ${resumo ? `<p class="nota">${esc(resumo)}</p>` : ''}
     ${E.subclasseId === 'outra' ? `<details><summary>Acrescentar arquivos de outros livros (apenas com aprovação do mestre)</summary>
     <p class="nota">Só para a subclasse "Outra": carregue um compêndio XML (formato Fight Club 5) com o conteúdo aprovado pelo mestre.</p>
+    <p class="nota"><b>Como o arquivo deve estar:</b> dentro de &lt;class&gt;, o &lt;name&gt; é o nome da classe em inglês (${esc(NOME_EN[c.id] || '')}). Cada &lt;autolevel level="N"&gt; guarda o que se ganha no nível N. A primeira característica, no nível da subclasse (${c.nivelSub}º), é o cabeçalho "${esc(CAT_EN[c.id] || '')}: Nome da Subclasse"; as demais começam com "Nome da Subclasse: ". Todas levam optional="YES".</p>
+    <pre class="xml-exemplo">${esc(exemploXML(c))}</pre>
     <button type="button" class="btn" id="comp-aviso">Adicionar arquivo XML</button><input type="file" id="comp-arq" accept=".xml" multiple hidden>
     ${localStorage.getItem(CHAVE_COMP) ? ` <button type="button" class="btn" id="comp-limpar">Voltar ao conteúdo padrão</button>` : ''}
     </details>` : ''}
+    ${E.subclasseId === 'outra' && subsExtras(c).length ? `<label for="sub-outra-arq">Subclasse do arquivo</label>${selectHTML('id="sub-outra-arq"', subsExtras(c).map(x => x.en), E.subclasseOutra, 'Escolha…')}
+      <p class="nota">As características da subclasse escolhida entram na ficha (no idioma do arquivo).</p>` : ''}
     ${E.compMsg ? `<p class="aviso">${esc(E.compMsg)}</p>` : ''}
   </div>`;
 }
@@ -850,7 +892,7 @@ function telaClasse() {
       <div class="cartoes${c.nivelSub > E.nivel ? ' bloq' : ''}">${subs.map(x => cartao('subclasse', x.id, x.nome, x.aedrim ? 'Retrabalhada em Aedrim' : x.livro ? x.livro : x.id === 'outra' ? 'Confirme com seu mestre' : 'Livro do Jogador', x.id === E.subclasseId)).join('')}</div>
       ${E.subclasseId === 'outra' ? `<label for="sub-outra">Nome da subclasse${temLivro ? ' (' + esc(E.livroExtra) + ')' : ' e o livro'}</label><input id="sub-outra" value="${esc(E.subclasseOutra)}" placeholder="${temLivro ? 'Nome da subclasse neste livro' : 'Nome da subclasse — livro'}">` : ''}
       ${sc && !sc.aedrim && !sc.srd && sc.id !== 'outra' ? (subComp(c, sc) ? `<p class="nota">Características de ${esc(sc.nome)} (${esc(subComp(c, sc).origem)}), do compêndio embutido.</p>` : `<p class="nota">${esc(sc.livro || 'Livro do Jogador')}: este conteúdo não é aberto, então nenhuma API traz o texto. Carregue seu compêndio abaixo ou registre as características na ficha a partir do livro.</p>`) : ''}
-      ${subFeats.length ? `<details ${E.nivel >= c.nivelSub ? 'open' : ''}><summary>Características de ${esc(sc.nome)}${sc.srd ? ' (Livro do Jogador)' : ''}</summary>${tracosHTML(subFeats.map(f => ({ nome: f.nome + ' (nível ' + f.nivel + ')', texto: f.texto })))}</details>` : ''}
+      ${subFeats.length ? `<details ${E.nivel >= c.nivelSub ? 'open' : ''}><summary>Características de ${esc(sc.id === 'outra' ? E.subclasseOutra || sc.nome : sc.nome)}${sc.srd ? ' (Livro do Jogador)' : ''}</summary>${tracosHTML(subFeats.map(f => ({ nome: f.nome + ' (nível ' + f.nivel + ')', texto: f.texto })))}</details>` : ''}
     </div>${compHTML(c)}`;
   }
   return `<div class="grade"><section>
@@ -1134,7 +1176,7 @@ function construirFicha() {
     caracteristicas: feats.join('\n\n') + (ca.nota ? '\n\nCA: ' + ca.nota : ''),
     tracosPersonalidade: d.tracos, ideais: d.ideais, vinculos: d.vinculos, defeitos: d.defeitos,
     idade: d.idade, altura: d.altura, peso: d.peso, aparencia: d.aparencia, historia: d.historia, notas: '',
-    criacao: { racaId: E.racaId, subracaId: E.subracaId, classeId: E.classeId, subclasseId: (E.nivel >= c.nivelSub && E.subclasseId) || '', antecedenteId: E.antecedenteId, pontos: E.pontos, opcionais: arr(E.opcionais) }
+    criacao: { racaId: E.racaId, subracaId: E.subracaId, classeId: E.classeId, subclasseId: (E.nivel >= c.nivelSub && E.subclasseId) || '', subclasseOutra: E.subclasseOutra || '', antecedenteId: E.antecedenteId, pontos: E.pontos, opcionais: arr(E.opcionais) }
   };
 }
 
@@ -1256,7 +1298,7 @@ function classeDaFicha(f) {
 function subDaFicha(f, c) {
   const id = f.criacao?.subclasseId; if (!c || !id) return null;
   const livro = E.livroExtra; E.livroExtra = f.livroExtra || livro;
-  const sc = c.subclasses.concat(subsLivro(c)).find(s => s.id === id); E.livroExtra = livro; return sc || null;
+  const sc = c.subclasses.concat(subsLivro(c), [window.SUBCLASSE_OUTRA]).find(s => s.id === id); E.livroExtra = livro; return sc || null;
 }
 /** Qual dos três modos de magia se aplica à ficha. */
 function modoMagias(f) {
@@ -1527,12 +1569,13 @@ const dadoVidaFicha = f => classeDaFicha(f)?.dv || Number(String(f.dadosVida || 
  * trocamos esses campos por um instante e restauramos em seguida.
  */
 function comContextoDaFicha(f, fn) {
-  const antes = { classeId: E.classeId, livroExtra: E.livroExtra, opcionais: E.opcionais };
+  const antes = { classeId: E.classeId, livroExtra: E.livroExtra, opcionais: E.opcionais, subclasseOutra: E.subclasseOutra };
   const c = classeDaFicha(f);
   if (c) E.classeId = c.id;
+  E.subclasseOutra = f.criacao?.subclasseOutra || '';
   if (f.livroExtra) E.livroExtra = f.livroExtra;
   E.opcionais = arr(f.criacao?.opcionais);
-  try { return fn(); } finally { E.classeId = antes.classeId; E.livroExtra = antes.livroExtra; E.opcionais = antes.opcionais; }
+  try { return fn(); } finally { E.classeId = antes.classeId; E.livroExtra = antes.livroExtra; E.opcionais = antes.opcionais; E.subclasseOutra = antes.subclasseOutra; }
 }
 // ===================== multiclasse =====================
 // A ficha guarda a classe principal em criacao.classeId e as outras em f.multiclasses:
@@ -2010,6 +2053,7 @@ document.addEventListener('change', ev => {
     else if (t.name === 'asi-tipo') LVL.asiTipo = t.value;
     return abrirLvl();
   }
+  if (t.id === 'sub-outra-arq') { E.subclasseOutra = t.value; salvar(); return render(); }
   if (t.id === 'arquivo' && t.files[0]) { t.files[0].text().then(importarTexto); t.value = ''; return; }
   if (t.id === 'comp-arq' && t.files.length) {
     const nomes = [...t.files].map(f => f.name);

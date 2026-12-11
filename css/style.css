@@ -204,3 +204,5 @@ svg.dado.min text{fill:#b44}
 .linha>.dragao-escolha{flex:1 1 100%}
 .dragao-tipos .cartao,.dragao-escolha .mini-cartoes .cartao{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:4px}
 .dragao-elemento ul{margin:.4rem 0 0}
+/* Exemplo de arquivo XML para a subclasse "Outra" */
+.xml-exemplo{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;overflow-x:auto;white-space:pre;max-height:320px}
