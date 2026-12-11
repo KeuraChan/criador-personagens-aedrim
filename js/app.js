@@ -1525,7 +1525,7 @@ function espacosDaFicha(f) {
   if (Array.isArray(f.espacos)) return Array.from({ length: 9 }, (_, i) => Number(f.espacos[i]) || 0);
   const e = Array(9).fill(0);
   String(f.magias || '').replace(/(\d)º círculo: (\d+)/g, (_, c, q) => { e[c - 1] = Number(q); return ''; });
-  return e;
+  return e.some(Boolean) ? e : espacosCalculados(f); // sem nada guardado: a tabela da classe
 }
 /**
  * Quadro de espaços de magia: cada círculo mostra o total e uma caixinha por espaço para marcar os gastos.
@@ -1538,7 +1538,7 @@ function espacosHTML(f) {
   const linhas = e.map((q, i) => ({ c: i + 1, q })).filter(x => x.q || E.travada === false);
   return `<div class="lista espacos"><h4>Espaços de magia</h4>
     ${linhas.map(({ c, q }) => `<div class="it esp"><span class="ec">${c}º</span>
-      <input type="number" min="0" max="9" data-esp="${c}" value="${q}" aria-label="Total de espaços de ${c}º círculo">
+      <input type="number" min="0" max="9" id="esp-${c}" data-esp="${c}" value="${q}" aria-label="Total de espaços de ${c}º círculo">
       <span class="caixas" data-livre>${Array.from({ length: q }, (_, j) => `<input type="checkbox" data-slot="${c}" ${j < (Number(g[c]) || 0) ? 'checked' : ''} aria-label="Espaço ${j + 1} de ${c}º círculo gasto">`).join('')}</span></div>`).join('')}
     <div data-livre><button type="button" class="btn mini" id="descanso">Recuperar espaços (descanso longo)</button></div></div>`;
 }
@@ -1902,7 +1902,9 @@ function classesDaFicha(f) {
  * regra de multiclasse, soma do nível de conjurador (completo + metade + terço) na tabela do conjurador completo.
  * A Magia de Pacto do Bruxo fica à parte e vira uma linha no campo de magias.
  */
-function espacosDaFicha(f) {
+// Antes esta função tinha o mesmo nome de espacosDaFicha (a que lê os espaços guardados na ficha) e a
+// substituía: o total editado à mão era ignorado e voltava sempre ao valor da tabela da classe.
+function espacosCalculados(f) {
   const l = classesDaFicha(f).map(x => ({ ...x, tipo: conjuradorTipo(x.c, x.sc) })).filter(x => x.tipo && x.tipo !== 'pacto' && (x.tipo !== 1 / 3 || x.nivel >= 3));
   if (l.length === 1) return infoNivel(l[0].c, l[0].sc, l[0].nivel).espacos;
   if (!l.length) return Array(9).fill(0);
@@ -2130,7 +2132,7 @@ function aplicarLevelUp(f) {
   // 6. magias: troca as linhas geradas e mantém as anotações do jogador; espaços pela regra de multiclasse
   const notas = String(f.magias || '').split('\n').filter(l => l.trim() && !magiasAntes.has(l) && !l.startsWith('Espaços de magia'));
   f.magias = linhasMagiasGeradas(f).concat(notas).join('\n');
-  f.espacos = espacosDaFicha(f);
+  f.espacos = espacosCalculados(f); // subir de nível volta à tabela da classe (multiclasse incluída)
   const cp = classeDaFicha(f); f.maxCirculo = cp ? infoNivel(cp, subDaFicha(f, cp), nivelPrincipal(f)).maxCirculo : f.maxCirculo;
   const hab = c.conjuracao || (sc?.conjuracao && k >= c.nivelSub ? sc.conjuracao : '');
   if (hab && !f.habConjuracao) { f.habConjuracao = hab; f.listaMagias = sc?.conjuracao && !c.conjuracao ? 'wizard' : c.srd; }
