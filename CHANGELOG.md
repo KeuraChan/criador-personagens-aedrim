@@ -2,6 +2,12 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.0.11
+- Loja: filtro "Só com proficiência" (ligado por padrão). Nada é bloqueado e não há aviso: é só desmarcar para ver tudo.
+- Constructo pode comprar armadura na loja (aparece só o lembrete da regra da raça).
+- Classes: resumo do papel de cada uma no mundo e no grupo, no lugar do "Não escrevi ainda".
+- Ficha destravada: qualquer personagem pode adicionar magias, mesmo sem conjurar pela classe (a busca abre com todas as magias).
+
 ## 1.0.10
 - Loja em tabela com busca, categorias do Livro do Jogador e filtro "só o que posso pagar".
 - Itens da loja num arquivo próprio (js/data/equipamentos.js), separados por categoria, com peso em kg.

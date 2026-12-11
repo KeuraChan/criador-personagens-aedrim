@@ -658,10 +658,55 @@ const fmtPreco = e => `${String(e.custo).replace('.', ',')} ${e.moeda}`;
 // ===================== loja (tabela com filtros) =====================
 // A mesma tabela serve ao passo Riqueza (compra com o orçamento inicial) e à ficha pronta
 // (botão "Abrir loja", que desconta das moedas da ficha). Os filtros ficam guardados por contexto.
-const LOJA_F = { criacao: { q: '', cat: '', pagavel: false }, ficha: { q: '', cat: '', pagavel: true } };
+const LOJA_F = { criacao: { q: '', cat: '', pagavel: false, prof: true }, ficha: { q: '', cat: '', pagavel: true, prof: true } };
+
+// ----- proficiência nos itens da loja -----
+// Pelas regras, qualquer um pode comprar qualquer item; a proficiência só muda o uso (bônus no ataque,
+// desvantagens com armadura, somar a proficiência no teste da ferramenta). Por isso a loja não bloqueia
+// nem avisa (pedido de Keura): só o filtro "Só com proficiência", que vem ligado e pode ser desmarcado.
+/** Kits de aventura que são ferramentas (pedem proficiência). Os outros kits (escalada, primeiros-socorros, refeição) não pedem. */
+const KITS_COM_PROF = ['Disguise Kit', "Poisoner's Kit", 'Forgery Kit', 'Herbalism Kit'];
+/** O item pede proficiência? Armas, armaduras, ferramentas e os kits acima. */
+const precisaProf = e => e.cat === 'weapon' || e.cat === 'armor' || e.cat === 'tools' || KITS_COM_PROF.includes(e.nomeEn);
+/** Texto sem acentos, em minúsculas e com cada palavra no singular simples ("espadas longas" → "espada longa"), para comparar nomes. */
+const normProf = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(\w{3,})s\b/g, '$1');
+/** Nomes que o singular simples não resolve (bordões → bordão). */
+const NOME_PROF_EXTRA = { Quarterstaff: 'bordoe' };
+/**
+ * O texto de proficiências dá proficiência neste item?
+ * Armas: "simples"/"marciais" ou o nome da arma. Armaduras: leves/médias/pesadas/todas e escudos.
+ * Ferramentas: o nome, ou a escolha genérica ainda sem item ("um instrumento musical", "ferramenta de artesão",
+ * "kit de jogo"): nesse caso qualquer item do grupo conta, porque é ele que o jogador vai escolher.
+ */
+function temProfItem(e, texto) {
+  if (!precisaProf(e)) return true;
+  const t = normProf(texto), tem = n => n && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(t);
+  if (e.cat === 'weapon') return (e.subEn === 'Martial' ? /marcia/.test(t) : /simple/.test(t)) || tem(normProf(e.nome)) || tem(NOME_PROF_EXTRA[e.nomeEn]);
+  if (e.cat === 'armor') {
+    // Só o trecho de armaduras de cada linha (do "armadura" até "arma"), para "besta leve" não contar como armadura leve.
+    const ta = (t.match(/armadura[^\n]*/g) || []).map(l => l.split(/\barma\b/)[0]).join('\n');
+    if (e.subEn === 'Shield') return /escudo/.test(ta);
+    return /\btoda/.test(ta) || ({ Light: /\bleve/, Medium: /\bmedia/, Heavy: /\bpesada/ }[e.subEn] || /$^/).test(ta);
+  }
+  if (tem(normProf(e.nome))) return true;
+  return ({ "Artisan's Tools": /artesao/, 'Musical Instrument': /instrumento/, 'Gaming Sets': /(kit|conjunto) de jogo/ }[e.subEn] || /$^/).test(t);
+}
+/** Texto de proficiências do personagem em criação (as mesmas linhas que vão para a ficha). */
+function profsCriacao() {
+  const c = classe(), a = antecedente(), r = raca(), s = subraca(); if (!c) return '';
+  const rp = r?.proficiencias || {}, sp = s?.proficiencias || {};
+  return [
+    'Armaduras: ' + [c.armaduras, ...(rp.armaduras || []), ...(sp.armaduras || [])].filter(Boolean).join(', '),
+    'Armas: ' + [c.armas, ...(rp.armas || []), ...(sp.armas || []), ...valoresEscolha('armas')].filter(Boolean).join(', '),
+    'Ferramentas: ' + [c.ferramentas, a?.ferramentas, ...(rp.ferramentas || []), ...(sp.ferramentas || []), ...valoresEscolha('ferramenta')].filter(Boolean).join(', ')
+  ].join('\n');
+}
+/** Proficiências usadas pela loja em cada contexto. */
+const profsLoja = ctx => ctx === 'ficha' ? String(E.ficha?.proficiencias || '') : profsCriacao();
 function itensLoja(ctx, saldo) {
-  const f = LOJA_F[ctx], q = f.q.trim().toLowerCase();
+  const f = LOJA_F[ctx], q = f.q.trim().toLowerCase(), profs = profsLoja(ctx);
   return SRD.equipamento.filter(e => (!f.cat || e.categoria === f.cat) && (!f.pagavel || custoPc(e) <= saldo)
+    && (!f.prof || temProfItem(e, profs))
     && (!q || e.nome.toLowerCase().includes(q) || (e.nomeEn || '').toLowerCase().includes(q)));
 }
 function tabelaLojaHTML(ctx, saldo) {
@@ -678,6 +723,7 @@ function filtrosLojaHTML(ctx) {
     <div style="flex:2 1 200px"><label for="lf-q-${ctx}">Buscar</label><input id="lf-q-${ctx}" type="search" data-lf="q" data-ctx="${ctx}" value="${esc(f.q)}" placeholder="Ex.: corda, espada longa" autocomplete="off"></div>
     <div style="flex:1 1 200px"><label for="lf-cat-${ctx}">Categoria</label><select id="lf-cat-${ctx}" data-lf="cat" data-ctx="${ctx}"><option value="">Todas</option>${Object.keys(window.EQUIPAMENTOS || {}).map(k => `<option ${k === f.cat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
     <label class="lf-pag"><input type="checkbox" data-lf="pagavel" data-ctx="${ctx}" ${f.pagavel ? 'checked' : ''}> Só o que posso pagar</label>
+    <label class="lf-pag"><input type="checkbox" data-lf="prof" data-ctx="${ctx}" ${f.prof ? 'checked' : ''}> Só com proficiência</label>
   </div>`;
 }
 /** Saldo da ficha em cobre (todas as moedas). */
@@ -713,9 +759,12 @@ document.addEventListener('click', e => {
   const it = itemSRD(b.dataset.lojaComprar), q = Math.max(1, Number(b.closest('tr').querySelector('.loja-q').value) || 1); if (!it) return;
   if (b.dataset.ctx === 'criacao') {
     E.lojaMsg = '';
-    if (raca()?.semArmadura && it.cat === 'armor' && it.subEn !== 'Shield') E.lojaMsg = 'Constructos Menores não podem usar armaduras leves, médias ou pesadas (apenas escudo).';
-    else if (custoPc(it) * q > orcamentoPc() - gastoPc()) E.lojaMsg = 'Dinheiro insuficiente para ' + q + '× ' + it.nome + '.';
-    else { const x = E.compras.find(c => c.nome === it.nome); if (x) x.qtd += q; else E.compras.push({ nome: it.nome, qtd: q, custoPc: custoPc(it) }); }
+    // Nada é bloqueado por regra de uso (pedido de Keura): só falta de dinheiro impede a compra; o resto vira aviso.
+    if (custoPc(it) * q > orcamentoPc() - gastoPc()) E.lojaMsg = 'Dinheiro insuficiente para ' + q + '× ' + it.nome + '.';
+    else {
+      const x = E.compras.find(c => c.nome === it.nome); if (x) x.qtd += q; else E.compras.push({ nome: it.nome, qtd: q, custoPc: custoPc(it) });
+      if (raca()?.semArmadura && it.cat === 'armor' && it.subEn !== 'Shield') E.lojaMsg = 'Comprado, mas atenção: Constructos Menores não podem usar armaduras leves, médias ou pesadas (apenas escudo).';
+    }
     salvar(); render(true); return;
   }
   const f = E.ficha;
@@ -747,9 +796,7 @@ function linhaAtaque(e, at, pb, profTexto) {
   {
     const fin = (e.propsEn || []).includes('Finesse'), dist = e.alcance === 'Ranged';
     const attr = dist ? 'des' : fin ? (mod(at.des) >= mod(at.for) ? 'des' : 'for') : 'for';
-    const lista = String(profTexto || '').toLowerCase();
-    const pt = { 'Rapier': 'rapieira', 'Longsword': 'espada longa|espadas longas', 'Shortsword': 'espada curta|espadas curtas', 'Crossbow, hand': 'bestas de mão|besta de mão', 'Crossbow, light': 'besta leve|bestas leves', 'Dagger': 'adaga', 'Dart': 'dardo', 'Sling': 'funda', 'Quarterstaff': 'bordõ|bordão', 'Club': 'clava', 'Javelin': 'azagaia', 'Mace': 'maça', 'Scimitar': 'cimitarra', 'Sickle': 'foice', 'Spear': 'lança', 'Shortbow': 'arco curto', 'Longbow': 'arco longo', 'Handaxe': 'machadinha', 'Battleaxe': 'machado de batalha', 'Light hammer': 'martelo leve', 'Warhammer': 'martelo de guerra' }[e.nomeEn];
-    const temProf = (e.subEn === 'Martial' ? /marciais/.test(lista) : /simples/.test(lista)) || (pt ? new RegExp(pt).test(lista) : false);
+    const temProf = temProfItem(e, profTexto);
     return `${e.nome}: ${sinal(mod(at[attr]) + (temProf ? pb : 0))} para acertar, ${e.dano} ${sinal(mod(at[attr]))}${temProf ? '' : ' (verifique a proficiência)'}${e.props?.length ? ' — ' + e.props.join(', ') : ''}`;
   }
 }
@@ -1614,7 +1661,7 @@ function espacosDaFicha(f) {
  */
 function espacosHTML(f) {
   const e = espacosDaFicha(f), g = f.espacosGastos || {};
-  if (!e.some(Boolean) && !f.habConjuracao) return '';
+  if (!e.some(Boolean) && !f.habConjuracao && E.travada !== false) return '';
   // Travada: só os círculos que o personagem tem. Destravada (modo edição): os 9, para ajustar o máximo de cada um.
   const linhas = e.map((q, i) => ({ c: i + 1, q })).filter(x => x.q || E.travada === false);
   return `<div class="lista espacos"><h4>Espaços de magia</h4>
@@ -1623,12 +1670,19 @@ function espacosHTML(f) {
       <span class="caixas" data-livre>${Array.from({ length: q }, (_, j) => `<input type="checkbox" data-slot="${c}" ${j < (Number(g[c]) || 0) ? 'checked' : ''} aria-label="Espaço ${j + 1} de ${c}º círculo gasto">`).join('')}</span></div>`).join('')}</div>
     <div data-livre><button type="button" class="btn mini" id="descanso">Recuperar espaços (descanso longo)</button></div></div>`;
 }
-/** HTML do bloco de magias da ficha: contadores, lista por círculo com "Preparada", e seletor para adicionar. */
+/** A classe da ficha conjura magias (tem habilidade ou lista de magias)? */
+const conjuraPelaClasse = f => !!(f.habConjuracao || f.listaMagias);
+/** A ficha tem magias para mostrar/exportar: conjura pela classe ou o jogador adicionou magias à mão (talento, item, mestre). */
+const temMagias = f => conjuraPelaClasse(f) || grim(f).conhecidas.length > 0 || arr(f.grimorio.extras).length > 0;
+/**
+ * HTML do bloco de magias da ficha: contadores, lista por círculo com "Preparada", e seletor para adicionar.
+ * Pedido de Keura: com a ficha destravada, qualquer personagem pode adicionar magias, mesmo sem conjurar pela classe.
+ */
 function seletorMagias(f) {
-  if (!f.habConjuracao && !f.listaMagias) return '';
+  if (!temMagias(f) && E.travada !== false) return '';
   const d = dadosGrimorio(f);
   const prepara = d.modo !== 'conhecidas';
-  const cont = [
+  const cont = !conjuraPelaClasse(f) ? `Sem conjuração pela classe: magias adicionadas à mão (${d.conhecidas.length}).` : [
     `Truques: ${d.nTruques}${d.info.truques ? ' de ' + d.info.truques : ''}`,
     d.modo === 'todas' ? 'Magias conhecidas: toda a lista da classe' : `Magias ${d.modo === 'grimorio' ? 'no grimório' : 'conhecidas'}: ${d.nMagias}${d.info.conhecidas ? ' de ' + d.info.conhecidas : ''}`,
     prepara ? `Preparadas: ${d.nPrep} de ${d.limPrep}${d.sempre.size ? ' (+' + d.sempre.size + ' sempre preparadas)' : ''}` : ''
@@ -1674,17 +1728,19 @@ function listaBuscaHTML(f) {
 }
 function abrirBuscaMagias() {
   const f = E.ficha, d = dadosGrimorio(f), max = d.info?.maxCirculo ?? 9;
-  Object.assign(BM, { q: '', lista: 'pode', circ: 'pode', escola: '', ritual: false });
+  // Sem conjuração pela classe não há "as que posso pegar": a busca já abre em todas as listas e círculos.
+  const livre = !conjuraPelaClasse(f);
+  Object.assign(BM, { q: '', lista: livre ? 'todas' : 'pode', circ: livre ? 'todos' : 'pode', escola: '', ritual: false });
   const listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))];
   const escolas = [...new Set(listaMagias().map(x => x.escola).filter(Boolean))].sort();
   modal('Adicionar magia', `<div class="bm-filtros">
       <div style="flex:2 1 220px"><label for="bm-q">Buscar pelo nome</label><input id="bm-q" type="search" placeholder="Ex.: Bola de Fogo" autocomplete="off"></div>
-      <div><label for="bm-lista">Lista</label><select id="bm-lista"><option value="pode">As que posso pegar</option><option value="todas">Todas as listas</option>${listas.map(k => `<option value="${esc(k)}">${esc(nomeLista(k))}</option>`).join('')}</select></div>
-      <div><label for="bm-circ">Círculo</label><select id="bm-circ"><option value="pode">Até o ${max}º (que você alcança)</option><option value="todos">Qualquer</option><option value="0">Truques</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}">${n}º círculo</option>`).join('')}</select></div>
+      <div><label for="bm-lista">Lista</label><select id="bm-lista"><option value="pode">As que posso pegar</option><option value="todas" ${BM.lista === 'todas' ? 'selected' : ''}>Todas as listas</option>${listas.map(k => `<option value="${esc(k)}">${esc(nomeLista(k))}</option>`).join('')}</select></div>
+      <div><label for="bm-circ">Círculo</label><select id="bm-circ"><option value="pode">Até o ${max}º (que você alcança)</option><option value="todos" ${BM.circ === 'todos' ? 'selected' : ''}>Qualquer</option><option value="0">Truques</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}">${n}º círculo</option>`).join('')}</select></div>
       <div><label for="bm-esc">Escola</label><select id="bm-esc"><option value="">Todas</option>${escolas.map(e => `<option>${esc(e)}</option>`).join('')}</select></div>
       <label class="bm-rit"><input type="checkbox" id="bm-rit"> Só rituais</label>
     </div>
-    <p class="nota">Os filtros começam nas magias que o personagem pode pegar. Mudar a lista ou o círculo permite qualquer magia: confirme com seu mestre.</p>
+    <p class="nota">${livre ? 'O personagem não conjura pela classe: todas as magias estão liberadas (por talento, item ou permissão do mestre).' : 'Os filtros começam nas magias que o personagem pode pegar. Mudar a lista ou o círculo permite qualquer magia: confirme com seu mestre.'}</p>
     <div id="bm-lista-res">${listaBuscaHTML(f)}</div>`);
   $('#bm-q').focus();
 }
@@ -1704,7 +1760,7 @@ $('#modal-corpo').addEventListener('click', e => {
 });
 /** Texto do grimório para o PDF. No modo "todas" lista só truques e preparadas, para não imprimir a lista inteira da classe. */
 function textoGrimorio(f) {
-  if (!f.habConjuracao && !f.listaMagias) return '';
+  if (!temMagias(f)) return '';
   const d = dadosGrimorio(f);
   const lista = d.modo === 'todas' ? d.conhecidas.filter(x => x.nivel === 0 || d.prep.has(x.nome) || d.sempre.has(x.nome)) : d.conhecidas;
   if (!lista.length) return '';
@@ -1874,7 +1930,7 @@ function importarTexto(txt) {
 function xmlFirecast(f) {
   const calc = calcFicha(f);
   let magias = [];
-  if (f.habConjuracao || f.listaMagias) {
+  if (temMagias(f)) {
     const d = dadosGrimorio(f);
     // No modo "todas" (Clérigo, Druida, Paladino) a lista inteira da classe seria enorme no Firecast:
     // vão os truques, as preparadas e as sempre preparadas, como numa ficha de papel.
