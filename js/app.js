@@ -1101,7 +1101,7 @@ function caixasMagia(fonte, tipo, opcoes, sel, max, titulo) {
   const cheio = sel.length >= max;
   return `<div class="mag-escolha"><h4>${esc(titulo)} <span class="nota">(${sel.length} de ${max})</span></h4>
     <div class="mag-lista">${opcoes.map(x => { const on = sel.includes(x.nome);
-      return `<label title="${esc((x.texto || '').slice(0, 300))}"><input type="checkbox" data-magc="${esc(fonte)}" data-magt="${tipo}" value="${esc(x.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}> <button type="button" class="info-mag" data-mag-info="${esc(x.nome)}" aria-label="Descrição de ${esc(x.nome)}" title="Descrição">i</button><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span> <span class="nota">${x.nivel ? x.nivel + 'º · ' : ''}${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></label>`; }).join('') || '<p class="nota">Nenhuma magia disponível.</p>'}</div></div>`;
+      return `<label title="${esc((x.texto || '').slice(0, 300))}"><input type="checkbox" data-magc="${esc(fonte)}" data-magt="${tipo}" value="${esc(x.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}> <button type="button" class="info-mag" data-mag-info="${esc(x.nome)}" aria-label="Descrição de ${esc(x.nome)}" title="Descrição">i</button><span class="mag-txt"><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span> <span class="nota">${x.nivel ? x.nivel + 'º · ' : ''}${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></span></label>`; }).join('') || '<p class="nota">Nenhuma magia disponível.</p>'}</div></div>`;
 }
 /** Painel "Magias" do passo 5: as da classe e as de talentos/traços de raça. */
 function magiasPassoHTML() {
