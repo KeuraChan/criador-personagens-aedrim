@@ -285,3 +285,7 @@ header,.passos{animation:surgir .6s ease both}
 .bm-it{display:flex;align-items:center;gap:8px;padding:5px 8px;border-top:1px solid var(--line)}
 .bm-it:first-child{border-top:0}
 .bm-n{flex:1;min-width:0}
+/* Espaços de magia lado a lado enquanto couberem (cada círculo é um bloquinho) */
+.esp-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;margin-bottom:8px}
+.esp-grade .it.esp{border:1px solid var(--line);border-radius:8px;padding:4px 8px;border-top:1px solid var(--line);flex-wrap:wrap;gap:6px}
+.esp-grade .ec{width:auto}

@@ -1537,9 +1537,9 @@ function espacosHTML(f) {
   // Travada: só os círculos que o personagem tem. Destravada (modo edição): os 9, para ajustar o máximo de cada um.
   const linhas = e.map((q, i) => ({ c: i + 1, q })).filter(x => x.q || E.travada === false);
   return `<div class="lista espacos"><h4>Espaços de magia</h4>
-    ${linhas.map(({ c, q }) => `<div class="it esp"><span class="ec">${c}º</span>
+    <div class="esp-grade">${linhas.map(({ c, q }) => `<div class="it esp"><span class="ec">${c}º</span>
       <input type="number" min="0" max="9" id="esp-${c}" data-esp="${c}" value="${q}" aria-label="Total de espaços de ${c}º círculo">
-      <span class="caixas" data-livre>${Array.from({ length: q }, (_, j) => `<input type="checkbox" data-slot="${c}" ${j < (Number(g[c]) || 0) ? 'checked' : ''} aria-label="Espaço ${j + 1} de ${c}º círculo gasto">`).join('')}</span></div>`).join('')}
+      <span class="caixas" data-livre>${Array.from({ length: q }, (_, j) => `<input type="checkbox" data-slot="${c}" ${j < (Number(g[c]) || 0) ? 'checked' : ''} aria-label="Espaço ${j + 1} de ${c}º círculo gasto">`).join('')}</span></div>`).join('')}</div>
     <div data-livre><button type="button" class="btn mini" id="descanso">Recuperar espaços (descanso longo)</button></div></div>`;
 }
 /** HTML do bloco de magias da ficha: contadores, lista por círculo com "Preparada", e seletor para adicionar. */

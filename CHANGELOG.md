@@ -17,6 +17,7 @@ Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação 
 - Ficha: no modo edição aparecem os espaços do 1º ao 9º círculo; "Adicionar magia" abre uma busca com filtros (começa nas magias que o personagem pode pegar).
 - Janelas fecham clicando fora delas ou com Esc.
 - Correção: o total de espaços de magia editado na ficha voltava sempre ao valor da classe.
+- Espaços de magia lado a lado enquanto couberem.
 - Características separadas em Raciais, De classe, Talentos e Antecedente/outros, nos mesmos campos da ficha do Firecast.
 
 ## 1.0.7
