@@ -312,6 +312,16 @@ window.RACAS = [
     id: 'meio-dragao', nome: 'Meio-Dragão', tamanho: 'Médio', deslocamento: 9, visaoEscuro: 0,
     asi: [{ label: '+2 For, +1 Car', fixo: { for: 2, car: 1 } }],
     idiomas: 1, idiomasFixos: ['Dracônico'],
+    // Ancestral Dracônico: o app mostra 3 quadros (Cromático, Metálico, Gema), depois a cor/material e o elemento.
+    // As opções continuam no formato "Cor — Dano (Tipo)" para a ficha e o resumo.
+    dragoes: {
+      'Cromático': { cores: [['Azul', 'Elétrico'], ['Branco', 'Frio'], ['Preto', 'Ácido'], ['Verde', 'Veneno'], ['Vermelho', 'Ígneo']],
+        heranca: 'A partir do 5º nível, como uma ação, você pode canalizar sua energia dracônica para se proteger. Por 1 minuto, você se torna imune ao tipo de dano associado à sua Ancestralidade Dracônica. Uma vez que use esse traço, só pode usá-lo de novo após um descanso longo.' },
+      'Metálico': { cores: [['Prata', 'Frio'], ['Ouro', 'Ígneo'], ['Latão', 'Ígneo'], ['Cobre', 'Ácido'], ['Bronze', 'Elétrico']],
+        heranca: 'No 5º nível, você ganha uma segunda arma de sopro. Sempre que usar a Arma de Sopro, em vez de causar dano, pode escolher: Sopro Debilitante (cada criatura no cone faz salvaguarda de Constituição ou fica incapacitada até o início do seu próximo turno) ou Sopro de Repulsão (cada criatura no cone faz salvaguarda de Força ou é empurrada 6 m para longe de você e fica caída).' },
+      'Gema': { cores: [['Ametista', 'Energia'], ['Cristal', 'Radiante'], ['Esmeralda', 'Psíquico'], ['Safira', 'Trovejante'], ['Topázio', 'Necrótico']],
+        heranca: 'A partir do 5º nível, você pode usar uma ação bônus para manifestar asas espectrais por 1 minuto. Enquanto ativas, você tem deslocamento de voo igual ao de caminhada e pode pairar. Uma vez que use esse traço, só pode usá-lo de novo após um descanso longo.' }
+    },
     escolhas: [{ id: 'ancestral', label: 'Ancestral Dracônico', qtd: 1, opcoes: [
       'Azul — Elétrico (Cromático)', 'Branco — Frio (Cromático)', 'Preto — Ácido (Cromático)', 'Verde — Veneno (Cromático)', 'Vermelho — Ígneo (Cromático)',
       'Prata — Frio (Metálico)', 'Ouro — Ígneo (Metálico)', 'Latão — Ígneo (Metálico)', 'Cobre — Ácido (Metálico)', 'Bronze — Elétrico (Metálico)',
@@ -419,3 +429,12 @@ window.RACAS = [
     ]
   }
 ];
+
+// Meio-Dragão: texto do ancestral escolhido (elemento da Arma de Sopro, resistência e Herança Ancestral do tipo),
+// usado na ficha. Gerado a partir de "dragoes" para não repetir o texto 15 vezes.
+(() => {
+  const md = window.RACAS.find(r => r.id === 'meio-dragao'); md.detalhesEscolhas = {};
+  Object.entries(md.dragoes).forEach(([tipo, d]) => d.cores.forEach(([cor, dano]) => {
+    md.detalhesEscolhas[`${cor} — ${dano} (${tipo})`] = `Arma de Sopro causa dano ${dano.toLowerCase()}; resistência a dano ${dano.toLowerCase()}. Herança Ancestral (${tipo}): ${d.heranca}`;
+  }));
+})();

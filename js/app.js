@@ -352,6 +352,7 @@ function featuresSub(sc, ate) {
   if (!sc) return [];
   if (sc.aedrim) return featuresAedrim(sc.aedrim, ate);
   if (sc.srd && SRD.subclasses[sc.srd]) return featsSRD(SRD.subclasses[sc.srd].niveis, ate, false);
+  if (sc.id === 'outra') return (subsExtras(classe()).find(x => x.en === E.subclasseOutra)?.feats || []).filter(f => f.nivel <= ate);
   return featsCompSub(classe(), sc, ate);
 }
 /**
@@ -503,14 +504,17 @@ function lerCompendio(txt, atual, nomeArq) {
     const opc = feats.filter(f => f.opcional && f.nome.includes(':')).map(f => ({ f, P: f.nome.split(':')[0].trim(), S: f.nome.split(':').slice(1).join(':').trim() }));
     const cand = opc.filter(x => opc.some(y => y.P !== x.P && nucleo(x.S) && y.P.includes(nucleo(x.S))));
     const conta = {}; cand.forEach(x => conta[x.P] = (conta[x.P] || 0) + 1);
-    const subs = cand.filter(x => conta[x.P] >= 2).map(x => ({ en: x.S.replace(/\s*\(UA\)\s*$/i, x.S.match(/\(UA\)/i) ? ' (UA)' : ''), cab: x.f, cat: x.P }));
+    // Um arquivo com uma subclasse só (caso da "Outra") também vale: basta o cabeçalho + uma característica dela.
+    const subs = cand.filter(x => conta[x.P] >= 1).map(x => ({ en: x.S.replace(/\s*\(UA\)\s*$/i, x.S.match(/\(UA\)/i) ? ' (UA)' : ''), cab: x.f, cat: x.P }));
     subs.forEach(sb => {
       const n = nucleo(sb.en);
       sb.feats = [{ nome: sb.cab.nome, nivel: sb.cab.nivel, texto: sb.cab.texto }].concat(opc.filter(y => y.P !== sb.cat && y.P.includes(n) &&
         !subs.some(o => o !== sb && nucleo(o.en).length > n.length && y.P.includes(nucleo(o.en)))).map(y => ({ nome: y.f.nome, nivel: y.f.nivel, texto: y.f.texto })));
-      sb.origem = origemSub(sb.en); delete sb.cab;
+      sb.origem = origemSub(sb.en); sb.extra = true; delete sb.cab;
     });
-    comp.classes[nome] = { subs };
+    // Soma às subclasses que já existiam (as do compêndio base continuam valendo).
+    const antes = (comp.classes[nome]?.subs || []).filter(x => !subs.some(n => n.en === x.en));
+    comp.classes[nome] = { subs: antes.concat(subs) };
   });
   doc.querySelectorAll('compendium > feat').forEach(f => {
     const nome = f.querySelector(':scope > name')?.textContent.trim(); if (!nome) return;
@@ -522,6 +526,40 @@ function lerCompendio(txt, atual, nomeArq) {
   });
   if (!Object.keys(comp.classes).length && !comp.feats.length && !comp.magias.length) throw new Error('Nada encontrado. Use compêndios no formato do Fight Club 5 (<compendium> com <class>, <feat> ou <spell>).');
   return comp;
+}
+/** Subclasses que o jogador acrescentou por arquivo XML (opção "Outra"), da classe c. */
+const subsExtras = c => (compClasse(c)?.subs || []).filter(x => x.extra);
+/** Categoria da subclasse em inglês no Fight Club 5, usada no exemplo de arquivo. */
+const CAT_EN = { artifice: 'Artificer Specialist', barbaro: 'Primal Path', bardo: 'Bard College', bruxo: 'Otherworldly Patron', clerigo: 'Divine Domain', druida: 'Druid Circle', feiticeiro: 'Sorcerous Origin', guardiao: 'Ranger Archetype', guerreiro: 'Martial Archetype', ladino: 'Roguish Archetype', mago: 'Arcane Tradition', monge: 'Monastic Tradition', paladino: 'Sacred Oath' };
+/**
+ * Exemplo de arquivo XML (formato Fight Club 5) com UMA subclasse para a classe c: o cabeçalho
+ * "Categoria: Nome" no nível da subclasse e cada característica como "Nome: Característica".
+ */
+function exemploXML(c) {
+  const n = c.nivelSub, en = NOME_EN[c.id] || 'Wizard', cat = CAT_EN[c.id] || 'Subclass', sub = 'Nome da Subclasse';
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<compendium version="5">
+  <class>
+    <name>${en}</name>
+    <autolevel level="${n}">
+      <feature optional="YES">
+        <name>${cat}: ${sub}</name>
+        <text>Descrição geral da subclasse.</text>
+      </feature>
+      <feature optional="YES">
+        <name>${sub}: Primeira Característica</name>
+        <text>O que a característica faz no ${n}º nível.</text>
+        <text>Cada parágrafo fica num text separado.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="${Math.min(20, n + 4)}">
+      <feature optional="YES">
+        <name>${sub}: Segunda Característica</name>
+        <text>O que a característica faz neste nível.</text>
+      </feature>
+    </autolevel>
+  </class>
+</compendium>`;
 }
 /** Dados do compêndio da classe c, se houver. */
 const compClasse = c => COMP && c && COMP.classes && COMP.classes[NOME_EN[c.id]];
@@ -552,20 +590,24 @@ function opcionaisHTML(c) {
     <div class="opcionais">${ops.map(caixa).join('')}</div>`;
 }
 function compHTML(c) {
-  const resumo = COMP ? (() => {
-    const subs = Object.values(COMP.classes || {}).flatMap(x => x.subs);
-    const okS = subs.filter(x => permitido(x.origem)).length, okF = talentosPermitidos().length;
-    const mags = COMP.magias || [], okM = mags.filter(x => magiaPermitida(x.origem, E.livroExtra)).length;
-    return `Disponível para este personagem: ${okS} subclasses, ${okF} talentos e ${okM} magias permitidos para este personagem (Livro do Jogador + o livro extra escolhido). Versões de teste (Unearthed Arcana) e conteúdo de livros de cenário ficam de fora.`;
-  })() : '';
+  // Só a contagem de magias, e só das que a classe pode usar (lista da classe, ou do Mago para
+  // subclasses conjuradoras como Cavaleiro Arcano e Trapaceiro Arcano).
+  const sc = subclasse(), lista = c?.conjuracao ? c.srd : sc?.conjuracao ? 'wizard' : '';
+  const resumo = !c ? '' : lista
+    ? `${listaMagias().filter(x => x.classes.includes(lista)).length} magias disponíveis para ${c.nome}${!c.conjuracao ? ' (' + sc.nome + ', lista do Mago)' : ''} — Livro do Jogador, Aedrim${E.livroExtra && E.livroExtra !== 'Nenhum' ? ' e ' + E.livroExtra : ''}.`
+    : `${c.nome}${sc && sc.id !== 'outra' ? ' (' + sc.nome + ')' : ''} não conjura magias.`;
   // O site já vem com o compêndio base; o painel só serve para acrescentar arquivos de outros livros.
-  return `<div class="painel"><h3 style="margin-top:0">Subclasses, talentos e magias dos livros</h3>
-    ${COMP ? `<p class="nota">${esc(resumo)}</p>` : ''}
+  return `<div class="painel"><h3 style="margin-top:0">Magias disponíveis</h3>
+    ${resumo ? `<p class="nota">${esc(resumo)}</p>` : ''}
     ${E.subclasseId === 'outra' ? `<details><summary>Acrescentar arquivos de outros livros (apenas com aprovação do mestre)</summary>
     <p class="nota">Só para a subclasse "Outra": carregue um compêndio XML (formato Fight Club 5) com o conteúdo aprovado pelo mestre.</p>
+    <p class="nota"><b>Como o arquivo deve estar:</b> dentro de &lt;class&gt;, o &lt;name&gt; é o nome da classe em inglês (${esc(NOME_EN[c.id] || '')}). Cada &lt;autolevel level="N"&gt; guarda o que se ganha no nível N. A primeira característica, no nível da subclasse (${c.nivelSub}º), é o cabeçalho "${esc(CAT_EN[c.id] || '')}: Nome da Subclasse"; as demais começam com "Nome da Subclasse: ". Todas levam optional="YES".</p>
+    <pre class="xml-exemplo">${esc(exemploXML(c))}</pre>
     <button type="button" class="btn" id="comp-aviso">Adicionar arquivo XML</button><input type="file" id="comp-arq" accept=".xml" multiple hidden>
     ${localStorage.getItem(CHAVE_COMP) ? ` <button type="button" class="btn" id="comp-limpar">Voltar ao conteúdo padrão</button>` : ''}
     </details>` : ''}
+    ${E.subclasseId === 'outra' && subsExtras(c).length ? `<label for="sub-outra-arq">Subclasse do arquivo</label>${selectHTML('id="sub-outra-arq"', subsExtras(c).map(x => x.en), E.subclasseOutra, 'Escolha…')}
+      <p class="nota">As características da subclasse escolhida entram na ficha (no idioma do arquivo).</p>` : ''}
     ${E.compMsg ? `<p class="aviso">${esc(E.compMsg)}</p>` : ''}
   </div>`;
 }
@@ -749,6 +791,23 @@ function telaInicio() {
   </section>`;
 }
 
+/**
+ * Ancestral Dracônico do Meio-Dragão em três etapas: tipo (Cromático, Metálico ou Gema, cada quadro com a
+ * sua Herança Ancestral), depois a cor/material, e por fim o elemento e o que ele muda nos traços da raça.
+ */
+function dragaoHTML(r) {
+  const val = arr(E.racaEscolhas.ancestral)[0] || '';
+  const tipo = E.racaEscolhas.dragaoTipo || (val.match(/\(([^)]+)\)$/) || [])[1] || '';
+  const d = r.dragoes[tipo];
+  const [cor, dano] = val ? val.split(' (')[0].split(' — ') : [];
+  return `<div class="dragao-escolha"><label>Ancestral Dracônico: tipo de dragão</label>
+    <div class="cartoes dragao-tipos">${Object.entries(r.dragoes).map(([t, x]) => `<button type="button" class="cartao" data-grupo="dragaoTipo" data-id="${esc(t)}" aria-pressed="${t === tipo}"><b>${esc(t)}</b><small>${esc(x.cores.map(c => c[0]).join(', '))}</small></button>`).join('')}</div>
+    ${d ? `<label>${tipo === 'Gema' ? 'Material' : 'Cor'} do dragão</label><div class="cartoes mini-cartoes">${d.cores.map(([c, dn]) => cartao('dragao', `${c} — ${dn} (${tipo})`, c, dn, val === `${c} — ${dn} (${tipo})`)).join('')}</div>` : ''}
+    ${d ? `<div class="painel-dados dragao-elemento">${val ? `<b>Elemento: ${esc(dano)}</b> (dragão ${esc(cor.toLowerCase())}, ${esc(tipo)})` : `<b>${esc(tipo)}</b>: escolha ${tipo === 'Gema' ? 'o material' : 'a cor'} para ver o elemento.`}
+      <ul class="tracos">${val ? `<li><b>Arma de Sopro:</b> cone de 4,5 m, salvaguarda de Destreza, dano ${esc(dano.toLowerCase())} (1d10; 2d10 no 5º, 3d10 no 11º, 4d10 no 17º nível).</li>
+      <li><b>Resistência a Dano:</b> ${esc(dano.toLowerCase())}.</li>` : ''}
+      <li><b>Herança Ancestral (${esc(tipo)}, 5º nível):</b> ${esc(d.heranca)}</li></ul></div>` : ''}</div>`;
+}
 /** Passo 1: livro extra, raça, sub-raça, aumentos de atributo e escolhas raciais. O livro é escolhido aqui porque afeta subclasses, talentos e magias. */
 function telaRaca() {
   const r = raca(), s = subraca();
@@ -765,12 +824,13 @@ function telaRaca() {
     }).join('')).join('');
     const escolhaHTML = e => {
       const vals = arr(E.racaEscolhas[e.id]);
+      if (e.id === 'ancestral' && r.dragoes) return dragaoHTML(r);
       if (e.id === 'talento' && talentosPermitidos().length) return `<div class="tal-escolha"><label>${esc(e.label)}</label>${selectHTML(`data-re="talento" data-j="0"`, talentosPermitidos().map(t => t.nome), vals[0])}${talentosHTML(vals[0])}</div>`;
       if (e.opcoes === 'texto') return Array.from({ length: e.qtd }, (_, j) => `<div><label for="re-${e.id}-${j}">${esc(e.label)}${e.qtd > 1 ? ' ' + (j + 1) : ''}</label><input id="re-${e.id}-${j}" data-re="${e.id}" data-j="${j}" value="${esc(vals[j] || '')}"></div>`).join('');
       const ops = e.opcoes === 'pericias' ? TODAS_PERICIAS : e.opcoes;
       return Array.from({ length: e.qtd }, (_, j) => `<div><label>${esc(e.label)}${e.qtd > 1 ? ' ' + (j + 1) : ''}</label>${selectHTML(`data-re="${e.id}" data-j="${j}"`, ops, vals[j], 'Escolha…', vals.filter((_, k) => k !== j))}</div>`).join('');
     };
-    const detalhesEsc = Object.entries(r.detalhesEscolhas || {}).filter(([k]) => escolhasRaca().some(e => valoresEscolha(e.id).includes(k))).map(([k, v]) => ({ nome: k, texto: v }));
+    const detalhesEsc = Object.entries(r.detalhesEscolhas || {}).filter(([k]) => !r.dragoes && escolhasRaca().some(e => valoresEscolha(e.id).includes(k))).map(([k, v]) => ({ nome: k, texto: v }));
     const felinas = valoresEscolha('caracteristicas');
     const sentidos = felinas.includes('Sentidos Felinos') ? [0, 1].map(j => `<div><label>Sentidos Felinos: perícia ${j + 1}</label>${selectHTML(`data-re="sentidosFelinos" data-j="${j}"`, ['Atletismo', 'Acrobacia', 'Furtividade', 'Percepção', 'Sobrevivência'], arr(E.racaEscolhas.sentidosFelinos)[j], 'Escolha…', arr(E.racaEscolhas.sentidosFelinos).filter((_, k) => k !== j))}</div>`).join('') : '';
     const supos = [r.deslocamentoSuposto && 'O documento não informa o deslocamento desta raça; usei 9 m.', r.idiomasSupostos && 'O documento não informa os idiomas desta raça; usei 1 idioma à escolha.'].filter(Boolean);
@@ -799,6 +859,8 @@ function telaRaca() {
 }
 
 /** Passo 2: classe, nível, subclasse (base, de Aedrim ou do livro extra), escolhas de classe e características por nível. */
+/** Título da opção "Outra" no gênero do rótulo da subclasse: "Outra Tradição Arcana", "Outro Colégio de Bardo". */
+const nomeOutra = c => (/^(Tradição|Origem)/.test(c.rotuloSub) ? 'Outra ' : 'Outro ') + c.rotuloSub;
 function telaClasse() {
   const c = classe(), sc = subclasse();
   let det = '';
@@ -806,7 +868,8 @@ function telaClasse() {
     const feats = featuresClasse(c, E.nivel);
     const resumo = resumoNivel(c, sc, E.nivel);
     const temLivro = E.livroExtra && E.livroExtra !== 'Nenhum';
-    const subs = c.subclasses.concat(subsLivro(c), temLivro ? [{ id: 'outra', nome: 'Outra de ' + E.livroExtra }] : []);
+    // "Outra" é sempre a última opção, no gênero do rótulo da subclasse (Outra Tradição, Outro Colégio...).
+    const subs = c.subclasses.concat(subsLivro(c), [{ id: 'outra', nome: nomeOutra(c) }]);
     const subFeats = featuresSub(sc, 20);
     det = `<div class="painel">
       <h3 style="margin-top:0">${esc(c.nome)} ${c.aedrim ? '<span class="tag">Retrabalhada em Aedrim</span>' : ''}</h3>
@@ -821,15 +884,15 @@ function telaClasse() {
       ${pvRolagensHTML(c)}
       ${!c.aedrim && c.nivel1 ? `<details><summary>Resumo do 1º nível em português</summary>${tracosHTML(c.nivel1)}</details>` : ''}
       <h3>Características até o nível ${E.nivel}</h3>
-      ${!c.aedrim ? '<p class="nota">Texto do SRD 5.1 (já incluído no site, traduzido).</p>' : ''}
+      ${!c.aedrim ? '<p class="nota">Texto do Livro do Jogador (já incluído no site, traduzido).</p>' : ''}
       <details open><summary>${feats.length} características</summary>${tracosHTML(feats.map(f => ({ nome: f.nome + ' (nível ' + f.nivel + ')', texto: f.texto })))}</details>
       ${opcionaisHTML(c)}
       <h3>${esc(c.rotuloSub)} <span class="nota">(a partir do ${c.nivelSub}º nível${c.nivelSub > E.nivel ? '; liberada no LVL UP!' : ''})</span></h3>
       ${c.nivelSub > E.nivel ? `<p class="nota">A subclasse só pode ser escolhida a partir do ${c.nivelSub}º nível. As opções ficam aqui para consulta; a escolha é feita no ⬆ LVL UP! quando o personagem chegar a esse nível.</p>` : ''}
-      <div class="cartoes${c.nivelSub > E.nivel ? ' bloq' : ''}">${subs.map(x => cartao('subclasse', x.id, x.nome, x.aedrim ? 'Retrabalhada em Aedrim' : x.livro ? x.livro : x.srd ? 'SRD' : x.id === 'outra' ? 'Escreva o nome' : 'Livro do Jogador', x.id === E.subclasseId)).join('')}</div>
-      ${E.subclasseId === 'outra' && temLivro ? `<label for="sub-outra">Nome da subclasse (${esc(E.livroExtra)})</label><input id="sub-outra" value="${esc(E.subclasseOutra)}" placeholder="Nome da subclasse neste livro">` : ''}
+      <div class="cartoes${c.nivelSub > E.nivel ? ' bloq' : ''}">${subs.map(x => cartao('subclasse', x.id, x.nome, x.aedrim ? 'Retrabalhada em Aedrim' : x.livro ? x.livro : x.id === 'outra' ? 'Confirme com seu mestre' : 'Livro do Jogador', x.id === E.subclasseId)).join('')}</div>
+      ${E.subclasseId === 'outra' ? `<label for="sub-outra">Nome da subclasse${temLivro ? ' (' + esc(E.livroExtra) + ')' : ' e o livro'}</label><input id="sub-outra" value="${esc(E.subclasseOutra)}" placeholder="${temLivro ? 'Nome da subclasse neste livro' : 'Nome da subclasse — livro'}">` : ''}
       ${sc && !sc.aedrim && !sc.srd && sc.id !== 'outra' ? (subComp(c, sc) ? `<p class="nota">Características de ${esc(sc.nome)} (${esc(subComp(c, sc).origem)}), do compêndio embutido.</p>` : `<p class="nota">${esc(sc.livro || 'Livro do Jogador')}: este conteúdo não é aberto, então nenhuma API traz o texto. Carregue seu compêndio abaixo ou registre as características na ficha a partir do livro.</p>`) : ''}
-      ${subFeats.length ? `<details ${E.nivel >= c.nivelSub ? 'open' : ''}><summary>Características de ${esc(sc.nome)}${sc.srd ? ' (SRD)' : ''}</summary>${tracosHTML(subFeats.map(f => ({ nome: f.nome + ' (nível ' + f.nivel + ')', texto: f.texto })))}</details>` : ''}
+      ${subFeats.length ? `<details ${E.nivel >= c.nivelSub ? 'open' : ''}><summary>Características de ${esc(sc.id === 'outra' ? E.subclasseOutra || sc.nome : sc.nome)}${sc.srd ? ' (Livro do Jogador)' : ''}</summary>${tracosHTML(subFeats.map(f => ({ nome: f.nome + ' (nível ' + f.nivel + ')', texto: f.texto })))}</details>` : ''}
     </div>${compHTML(c)}`;
   }
   return `<div class="grade"><section>
@@ -991,7 +1054,7 @@ function lojaHTML() {
   const orc = orcamentoPc(), resta = orc - gastoPc();
   const itens = SRD.equipamento.filter(e => e.cat === E.lojaCat).sort((a, b) => a.sub.localeCompare(b.sub) || a.nome.localeCompare(b.nome));
   return `<div class="painel"><h3 style="margin-top:0">Loja</h3>
-    <p class="nota">Itens e preços do SRD 5.1 (já incluídos no site). Use a riqueza da classe e as moedas do antecedente.</p>
+    <p class="nota">Itens e preços do Livro do Jogador (já incluídos no site). Use a riqueza da classe e as moedas do antecedente.</p>
     <p class="pontos"><b>${fmtPc(resta)}</b> disponíveis de ${fmtPc(orc)}</p>
     <div class="linha">
       <div><label for="loja-cat">Categoria</label><select id="loja-cat">${Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${k === E.lojaCat ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -1113,7 +1176,7 @@ function construirFicha() {
     caracteristicas: feats.join('\n\n') + (ca.nota ? '\n\nCA: ' + ca.nota : ''),
     tracosPersonalidade: d.tracos, ideais: d.ideais, vinculos: d.vinculos, defeitos: d.defeitos,
     idade: d.idade, altura: d.altura, peso: d.peso, aparencia: d.aparencia, historia: d.historia, notas: '',
-    criacao: { racaId: E.racaId, subracaId: E.subracaId, classeId: E.classeId, subclasseId: (E.nivel >= c.nivelSub && E.subclasseId) || '', antecedenteId: E.antecedenteId, pontos: E.pontos, opcionais: arr(E.opcionais) }
+    criacao: { racaId: E.racaId, subracaId: E.subracaId, classeId: E.classeId, subclasseId: (E.nivel >= c.nivelSub && E.subclasseId) || '', subclasseOutra: E.subclasseOutra || '', antecedenteId: E.antecedenteId, pontos: E.pontos, opcionais: arr(E.opcionais) }
   };
 }
 
@@ -1235,7 +1298,7 @@ function classeDaFicha(f) {
 function subDaFicha(f, c) {
   const id = f.criacao?.subclasseId; if (!c || !id) return null;
   const livro = E.livroExtra; E.livroExtra = f.livroExtra || livro;
-  const sc = c.subclasses.concat(subsLivro(c)).find(s => s.id === id); E.livroExtra = livro; return sc || null;
+  const sc = c.subclasses.concat(subsLivro(c), [window.SUBCLASSE_OUTRA]).find(s => s.id === id); E.livroExtra = livro; return sc || null;
 }
 /** Qual dos três modos de magia se aplica à ficha. */
 function modoMagias(f) {
@@ -1506,12 +1569,13 @@ const dadoVidaFicha = f => classeDaFicha(f)?.dv || Number(String(f.dadosVida || 
  * trocamos esses campos por um instante e restauramos em seguida.
  */
 function comContextoDaFicha(f, fn) {
-  const antes = { classeId: E.classeId, livroExtra: E.livroExtra, opcionais: E.opcionais };
+  const antes = { classeId: E.classeId, livroExtra: E.livroExtra, opcionais: E.opcionais, subclasseOutra: E.subclasseOutra };
   const c = classeDaFicha(f);
   if (c) E.classeId = c.id;
+  E.subclasseOutra = f.criacao?.subclasseOutra || '';
   if (f.livroExtra) E.livroExtra = f.livroExtra;
   E.opcionais = arr(f.criacao?.opcionais);
-  try { return fn(); } finally { E.classeId = antes.classeId; E.livroExtra = antes.livroExtra; E.opcionais = antes.opcionais; }
+  try { return fn(); } finally { E.classeId = antes.classeId; E.livroExtra = antes.livroExtra; E.opcionais = antes.opcionais; E.subclasseOutra = antes.subclasseOutra; }
 }
 // ===================== multiclasse =====================
 // A ficha guarda a classe principal em criacao.classeId e as outras em f.multiclasses:
@@ -1859,6 +1923,8 @@ document.addEventListener('click', ev => {
   if (t.id === 'importar-colado') { const v = $('#xml-colado').value; $('#modal').hidden = true; return importarTexto(v); }
   const g = t.dataset.grupo;
   if (g === 'raca') { if (E.racaId !== t.dataset.id) { E.racaId = t.dataset.id; E.subracaId = null; E.asiOpcao = 0; E.asiEscolhas = {}; E.racaEscolhas = {}; E.idiomas = []; E.periciasLivres = []; } }
+  else if (g === 'dragaoTipo') { if (E.racaEscolhas.dragaoTipo !== t.dataset.id) { E.racaEscolhas.dragaoTipo = t.dataset.id; E.racaEscolhas.ancestral = []; } }
+  else if (g === 'dragao') E.racaEscolhas.ancestral = [t.dataset.id];
   else if (g === 'subraca') { E.subracaId = t.dataset.id; Object.keys(E.asiEscolhas).filter(k => k.startsWith('s')).forEach(k => delete E.asiEscolhas[k]); }
   else if (g === 'asi') { E.asiOpcao = Number(t.dataset.id); E.asiEscolhas = {}; }
   else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.pvRolagens = []; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.periciasSub = []; E.especializacao = []; E.riqueza = { modo: 'rolar', rolagem: null }; } }
@@ -1987,6 +2053,7 @@ document.addEventListener('change', ev => {
     else if (t.name === 'asi-tipo') LVL.asiTipo = t.value;
     return abrirLvl();
   }
+  if (t.id === 'sub-outra-arq') { E.subclasseOutra = t.value; salvar(); return render(); }
   if (t.id === 'arquivo' && t.files[0]) { t.files[0].text().then(importarTexto); t.value = ''; return; }
   if (t.id === 'comp-arq' && t.files.length) {
     const nomes = [...t.files].map(f => f.name);
@@ -2006,7 +2073,7 @@ document.addEventListener('change', ev => {
   else if (t.id === 'loja-cat') { E.lojaCat = t.value; E.lojaMsg = ''; }
   else if (t.id === 'loja-item') { const e = itemSRD(t.value); $('#loja-desc').textContent = e ? descItem(e) : ''; return; }
   else if (t.id === 'loja-qtd' || t.id === 'mag-sel' || t.id === 'tal-sel') return;
-  else if (t.id === 'livro') { E.livroExtra = t.value; if (E.subclasseId === 'outra' || (E.subclasseId && !subclasse())) { E.subclasseId = null; E.subclasseOutra = ''; } }
+  else if (t.id === 'livro') { E.livroExtra = t.value; if (E.subclasseId && E.subclasseId !== 'outra' && !subclasse()) { E.subclasseId = null; E.subclasseOutra = ''; } }
   else if (d.ce !== undefined) E.classeEscolhas[d.ce] = t.value;
   else if (d.ae !== undefined) { E.antecedenteEscolhas[Number(d.ae)] = t.value; E.periciasLivres = []; }
   else if (d.pc !== undefined) { E.periciasClasse = t.checked ? [...E.periciasClasse.filter(Boolean), d.pc] : E.periciasClasse.filter(p => p !== d.pc); E.especializacao = []; }
