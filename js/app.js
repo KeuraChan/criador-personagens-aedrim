@@ -829,6 +829,11 @@ function dragaoHTML(r) {
       <li><b>Herança Ancestral (${esc(tipo)}, 5º nível):</b> ${esc(d.heranca)}</li></ul></div>` : ''}</div>`;
 }
 /** Passo 1: livro extra, raça, sub-raça, aumentos de atributo e escolhas raciais. O livro é escolhido aqui porque afeta subclasses, talentos e magias. */
+/** Resumo de lore de Aedrim da raça ou classe (js/data/lore.js); sem texto, mostra o aviso de "em breve". */
+function loreHTML(tipo, id) {
+  const l = (window.LORE?.[tipo] || {})[id];
+  return `<div class="lore">${l ? l.map(p => `<p>${esc(p)}</p>`).join('') : `<p class="nota">${esc(window.LORE_PENDENTE || '')}</p>`}</div>`;
+}
 function telaRaca() {
   const r = raca(), s = subraca();
   let det = '';
@@ -856,6 +861,7 @@ function telaRaca() {
     const supos = [r.deslocamentoSuposto && 'O documento não informa o deslocamento desta raça; usei 9 m.', r.idiomasSupostos && 'O documento não informa os idiomas desta raça; usei 1 idioma à escolha.'].filter(Boolean);
     det = `<div class="painel">
       <h3 style="margin-top:0">${esc(r.nome)}</h3>
+      ${loreHTML('racas', r.id)}
       <p class="nota">Tamanho ${esc(s?.tamanho || r.tamanho)} · Deslocamento ${m(deslocamento())}${r.natacao ? ' · Natação ' + m(r.natacao) : ''}${(s?.visaoEscuro || r.visaoEscuro) ? ' · Visão no escuro ' + m(s?.visaoEscuro || r.visaoEscuro) : ''}</p>
       ${supos.map(t => `<p class="aviso">Suposição: ${esc(t)}</p>`).join('')}
       ${asiOps}<div class="linha">${escAtr(op.escolha || [], 'r')}</div>
@@ -893,6 +899,7 @@ function telaClasse() {
     const subFeats = featuresSub(sc, 20);
     det = `<div class="painel">
       <h3 style="margin-top:0">${esc(c.nome)} ${c.aedrim ? '<span class="tag">Retrabalhada em Aedrim</span>' : ''}</h3>
+      ${loreHTML('classes', c.id)}
       ${c.aedrimNota ? `<p class="aviso">${esc(c.aedrimNota)}</p>` : ''}
       <p class="nota">Dado de vida d${c.dv} · Salvaguardas: ${c.salvaguardas.map(s => ATR_NOME[s]).join(', ')} · Riqueza inicial: ${c.riqueza.dados}d4${c.riqueza.mult > 1 ? ' × ' + c.riqueza.mult : ''} po${c.conjuracao ? ' · Conjuração: ' + ATR_NOME[c.conjuracao] : ''}</p>
       <p><b>Armaduras:</b> ${esc(c.armaduras)}<br><b>Armas:</b> ${esc(c.armas)}${c.ferramentas ? `<br><b>Ferramentas:</b> ${esc(c.ferramentas)}` : ''}<br><b>Perícias:</b> escolha ${c.pericias.qtd} ${c.pericias.de === 'qualquer' ? 'quaisquer' : 'entre ' + esc(c.pericias.de.join(', '))}</p>
@@ -1094,12 +1101,12 @@ function caixasMagia(fonte, tipo, opcoes, sel, max, titulo) {
   const cheio = sel.length >= max;
   return `<div class="mag-escolha"><h4>${esc(titulo)} <span class="nota">(${sel.length} de ${max})</span></h4>
     <div class="mag-lista">${opcoes.map(x => { const on = sel.includes(x.nome);
-      return `<label title="${esc((x.texto || '').slice(0, 300))}"><input type="checkbox" data-magc="${esc(fonte)}" data-magt="${tipo}" value="${esc(x.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}> <span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span> <span class="nota">${x.nivel ? x.nivel + 'º · ' : ''}${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></label>`; }).join('') || '<p class="nota">Nenhuma magia disponível.</p>'}</div></div>`;
+      return `<label title="${esc((x.texto || '').slice(0, 300))}"><input type="checkbox" data-magc="${esc(fonte)}" data-magt="${tipo}" value="${esc(x.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}> <button type="button" class="info-mag" data-mag-info="${esc(x.nome)}" aria-label="Descrição de ${esc(x.nome)}" title="Descrição">i</button><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span> <span class="nota">${x.nivel ? x.nivel + 'º · ' : ''}${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></label>`; }).join('') || '<p class="nota">Nenhuma magia disponível.</p>'}</div></div>`;
 }
 /** Painel "Magias" do passo 5: as da classe e as de talentos/traços de raça. */
 function magiasPassoHTML() {
   const lc = limitesMagiaClasse(), fontes = fontesMagiaCriacao(); if (!lc && !fontes.length) return '';
-  let h = '<div class="painel"><h3 style="margin-top:0">Magias</h3><p class="nota">Aperte e segure sobre uma magia para ler a descrição inteira; passando o mouse aparece o começo. Você pode trocar as magias depois, na ficha.</p>';
+  let h = '<div class="painel"><h3 style="margin-top:0">Magias</h3><p class="nota">Toque no ⓘ ou aperte e segure sobre uma magia para ler a descrição inteira; passando o mouse aparece o começo. Você pode trocar as magias depois, na ficha.</p>';
   if (lc) { const e = escMag('classe'), c = classe();
     if (lc.truques) h += caixasMagia('classe', 't', magiasDaLista(lc.lista, 0), e.truques, lc.truques, `Truques de ${c.nome}`);
     if (lc.magias) h += caixasMagia('classe', 'm', magiasDaLista(lc.lista, lc.maxCirculo, 1), e.magias, lc.magias, `${lc.rotulo} (até o ${lc.maxCirculo}º círculo)`);
@@ -1645,6 +1652,9 @@ function mostrarDescricaoMagia(nome) {
 }
 let seguraTimer = 0, seguraAbriu = false;
 document.addEventListener('click', e => {
+  // Botão "i" ao lado do nome: abre a descrição sem marcar a caixinha.
+  const i = e.target.closest?.('[data-mag-info]');
+  if (i) { e.preventDefault(); e.stopPropagation(); seguraAbriu = false; mostrarDescricaoMagia(i.dataset.magInfo); return; }
   // O clique que termina um "segurar" não marca a caixinha.
   if (seguraAbriu) { seguraAbriu = false; if (e.target.closest?.('.mag-lista label, .grim .mag')) { e.preventDefault(); e.stopPropagation(); } }
 }, true);

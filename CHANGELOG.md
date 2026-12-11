@@ -11,7 +11,8 @@ Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação 
 - Versão do site na página inicial.
 - Passo 5: escolha de todas as magias que a classe e os talentos/traços permitem (truques, grimório, conhecidas).
 - Ficha: magias ao lado das anotações, acima das características, com um cartão por círculo.
-- Descrição completa da magia ao apertar e segurar sobre ela (passo 5 e ficha).
+- Descrição completa da magia ao apertar e segurar sobre ela ou no botão ⓘ (passo 5 e ficha).
+- Resumo da lore de Aedrim ao escolher raça e classe.
 - Características separadas em Raciais, De classe, Talentos e Antecedente/outros, nos mesmos campos da ficha do Firecast.
 
 ## 1.0.7
