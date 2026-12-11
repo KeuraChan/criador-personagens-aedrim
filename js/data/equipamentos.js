@@ -131,7 +131,7 @@ window.EQUIPAMENTOS = {
     {"nome": "Marreta", "cat": "adventuring-gear", "sub": "Equipamento padrão", "custo": 2, "moeda": "po", "peso": 5, "nomeEn": "Hammer, sledge", "subEn": "Standard Gear", "propsEn": []},
     {"nome": "Martelo", "cat": "adventuring-gear", "sub": "Equipamento padrão", "custo": 1, "moeda": "po", "peso": 1.5, "nomeEn": "Hammer", "subEn": "Standard Gear", "propsEn": []},
     {"nome": "Mochila", "cat": "adventuring-gear", "sub": "Equipamento padrão", "custo": 2, "moeda": "po", "peso": 2.5, "nomeEn": "Backpack", "subEn": "Standard Gear", "propsEn": []},
-    {"nome": "Odre", "cat": "adventuring-gear", "sub": "Equipamento padrão", "custo": 2, "moeda": "pp", "peso": 2.5, "nomeEn": "Waterskin", "subEn": "Standard Gear", "propsEn": []},
+    {"nome": "Cantil", "cat": "adventuring-gear", "sub": "Equipamento padrão", "custo": 2, "moeda": "pp", "peso": 2.5, "nomeEn": "Waterskin", "subEn": "Standard Gear", "propsEn": []},
     {"nome": "Panela de ferro", "cat": "adventuring-gear", "sub": "Equipamento padrão", "custo": 2, "moeda": "po", "peso": 5, "nomeEn": "Pot, iron", "subEn": "Standard Gear", "propsEn": []},
     {"nome": "Papel (uma folha)", "cat": "adventuring-gear", "sub": "Equipamento padrão", "custo": 2, "moeda": "pp", "peso": 0, "nomeEn": "Paper (one sheet)", "subEn": "Standard Gear", "propsEn": []},
     {"nome": "Pedra de amolar", "cat": "adventuring-gear", "sub": "Equipamento padrão", "custo": 1, "moeda": "pc", "peso": 0.5, "nomeEn": "Whetstone", "subEn": "Standard Gear", "propsEn": []},
