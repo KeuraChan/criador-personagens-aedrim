@@ -1099,7 +1099,7 @@ function caixasMagia(fonte, tipo, opcoes, sel, max, titulo) {
 /** Painel "Magias" do passo 5: as da classe e as de talentos/traços de raça. */
 function magiasPassoHTML() {
   const lc = limitesMagiaClasse(), fontes = fontesMagiaCriacao(); if (!lc && !fontes.length) return '';
-  let h = '<div class="painel"><h3 style="margin-top:0">Magias</h3><p class="nota">Toque no nome de uma magia (ou segure o dedo sobre ela) para ler a descrição inteira; passando o mouse aparece o começo. Você pode trocar as magias depois, na ficha.</p>';
+  let h = '<div class="painel"><h3 style="margin-top:0">Magias</h3><p class="nota">Aperte e segure sobre uma magia para ler a descrição inteira; passando o mouse aparece o começo. Você pode trocar as magias depois, na ficha.</p>';
   if (lc) { const e = escMag('classe'), c = classe();
     if (lc.truques) h += caixasMagia('classe', 't', magiasDaLista(lc.lista, 0), e.truques, lc.truques, `Truques de ${c.nome}`);
     if (lc.magias) h += caixasMagia('classe', 'm', magiasDaLista(lc.lista, lc.maxCirculo, 1), e.magias, lc.magias, `${lc.rotulo} (até o ${lc.maxCirculo}º círculo)`);
@@ -1635,9 +1635,9 @@ function modal(titulo, html) {
 }
 $('#modal-fechar').addEventListener('click', () => { $('#modal').hidden = true; });
 
-// ----- Descrição da magia: tocar/clicar no nome, ou segurar o dedo sobre a linha da magia.
-// Usa a janela secundária (aviso) para funcionar também por cima de outra janela aberta.
-// O clique no nome não marca a caixinha: só abre a descrição. A caixinha continua marcando normalmente.
+// ----- Descrição da magia: só ao apertar e segurar sobre a linha da magia (pedido de Keura).
+// Um clique simples continua marcando a caixinha. Usa a janela secundária (aviso) para funcionar
+// também por cima de outra janela aberta.
 function mostrarDescricaoMagia(nome) {
   const x = listaMagias().find(y => y.nome === nome) || arr(E.ficha?.magiasExtras).find(y => y.nome === nome); if (!x) return false;
   aviso(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'}${x.escola ? ' · ' + esc(x.escola) : ''}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(x.texto || 'Sem descrição.')}</p>`);
@@ -1645,9 +1645,8 @@ function mostrarDescricaoMagia(nome) {
 }
 let seguraTimer = 0, seguraAbriu = false;
 document.addEventListener('click', e => {
-  if (seguraAbriu) { seguraAbriu = false; if (e.target.closest?.('.mag-lista label, .grim .mag')) { e.preventDefault(); e.stopPropagation(); return; } }
-  const n = e.target.closest?.('[data-mag-desc]'); if (!n) return;
-  e.preventDefault(); e.stopPropagation(); mostrarDescricaoMagia(n.dataset.magDesc);
+  // O clique que termina um "segurar" não marca a caixinha.
+  if (seguraAbriu) { seguraAbriu = false; if (e.target.closest?.('.mag-lista label, .grim .mag')) { e.preventDefault(); e.stopPropagation(); } }
 }, true);
 // Segurar (toque longo ou botão do mouse pressionado) por meio segundo abre a descrição.
 document.addEventListener('pointerdown', e => {
