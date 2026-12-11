@@ -78,7 +78,7 @@ const novoEstado = () => ({
   passo: 'inicio', livroExtra: '', racaId: null, subracaId: null, asiOpcao: 0, asiEscolhas: {}, racaEscolhas: {},
   classeId: null, subclasseId: null, subclasseOutra: '', nivel: 1, classeEscolhas: {},
   pontos: { for: 8, des: 8, con: 8, int: 8, sab: 8, car: 8 },
-  antecedenteId: null, antecedenteEscolhas: [], periciasClasse: [], periciasLivres: [], especializacao: [],
+  antecedenteId: null, antecedenteEscolhas: [], periciasClasse: [], periciasLivres: [], periciasSub: [], especializacao: [],
   idiomas: [], riqueza: { modo: 'rolar', rolagem: null }, compras: [], lojaCat: 'weapon', lojaMsg: '', compSub: '', compMsg: '', opcionais: [], idiomaLeitura: '', pvRolagens: [],
   detalhes: { nome: '', jogador: '', alinhamento: '', divindade: '', idade: '', altura: '', peso: '', aparencia: '', historia: '', tracos: '', ideais: '', vinculos: '', defeitos: '' },
   ficha: null
@@ -170,9 +170,44 @@ function periciasRepetidas() {
   periciasFixas().forEach(({ p }) => { if (vistos.has(p)) rep++; vistos.add(p); });
   return rep;
 }
+/**
+ * Especialização (Livro do Jogador): quantas proficiências dobram em cada nível DA CLASSE.
+ * Ladino: 2 no 1º e mais 2 no 6º (pode ser ferramentas de ladrão); Bardo: 2 no 3º e mais 2 no 10º.
+ * Vale também para multiclasse, porque conta o nível na classe e não o do personagem.
+ */
+const ESPECIALIZACAO = { ladino: { 1: 2, 6: 2 }, bardo: { 3: 2, 10: 2 } };
+/** Ferramenta que pode receber a Especialização, por classe. */
+const FERR_ESPEC = { ladino: 'Ferramentas de ladrão' };
+/** Total de especializações da classe cid até o nível dado. */
+const qtdEspecializacao = (cid, nivel) => Object.entries(ESPECIALIZACAO[cid] || {}).reduce((t, [n, q]) => t + (nivel >= Number(n) ? q : 0), 0);
+/**
+ * Perícias extras que algumas subclasses dão (chave "classe:subclasse"):
+ * Colégio do Conhecimento (Bardo 3): 3 perícias quaisquer; Domínio do Conhecimento (Clérigo 1):
+ * 2 entre Arcanismo, História, Natureza e Religião, já com o bônus de proficiência dobrado.
+ */
+const PROF_SUB = {
+  'bardo:conhecimento': { nivel: 3, qtd: 3, de: null, nome: 'Proficiências Adicionais' },
+  'clerigo:conhecimento': { nivel: 1, qtd: 2, de: ['Arcanismo', 'História', 'Natureza', 'Religião'], dobro: true, nome: 'Bênçãos do Conhecimento' }
+};
+/** Regra de perícias extras da subclasse escolhida na criação (null se não houver ou se o nível não chegou). */
+function profSubCriacao() {
+  const c = classe(), sc = subclasse(), ps = c && sc && PROF_SUB[c.id + ':' + sc.id];
+  return ps && E.nivel >= ps.nivel ? ps : null;
+}
+/** Perícias extras da subclasse já escolhidas (só as que valem no nível atual). */
+const periciasSubAtivas = () => { const ps = profSubCriacao(); return ps ? arr(E.periciasSub).slice(0, ps.qtd).filter(Boolean) : []; };
 /** Conjunto de todas as perícias proficientes (Set remove duplicadas). */
 function todasPericias() {
-  return new Set([...periciasFixas().map(x => x.p), ...E.periciasClasse, ...E.periciasLivres].filter(Boolean));
+  return new Set([...periciasFixas().map(x => x.p), ...E.periciasClasse, ...E.periciasLivres, ...periciasSubAtivas()].filter(Boolean));
+}
+/**
+ * A Especialização só abre depois que todas as perícias foram escolhidas (classe, substitutas e as da
+ * subclasse): assim o jogador escolhe o que dobrar entre as proficiências que realmente terá.
+ */
+function periciasCompletas() {
+  const c = classe(), ps = profSubCriacao();
+  return !!c && E.periciasClasse.filter(Boolean).length >= c.pericias.qtd && E.periciasLivres.filter(Boolean).length >= periciasRepetidas()
+    && (!ps || periciasSubAtivas().length >= ps.qtd);
 }
 /** Idiomas fixos (já conhecidos) e quantos idiomas livres o jogador ainda escolhe. */
 function idiomasInfo() {
@@ -634,7 +669,9 @@ function pendencias(passo) {
     const c = classe();
     if (c && E.periciasClasse.filter(Boolean).length < c.pericias.qtd) p.push(`Escolha ${c.pericias.qtd} perícias de classe.`);
     if (E.periciasLivres.filter(Boolean).length < periciasRepetidas()) p.push('Escolha a perícia substituta.');
-    if (c?.especializacao && E.especializacao.filter(Boolean).length < c.especializacao) p.push('Escolha as perícias de Especialização.');
+    const ps = profSubCriacao(), qEx = c ? qtdEspecializacao(c.id, E.nivel) : 0;
+    if (ps && periciasSubAtivas().length < ps.qtd) p.push(`Escolha as perícias de ${ps.nome}.`);
+    if (qEx && E.especializacao.slice(0, qEx).filter(Boolean).length < qEx) p.push('Escolha as perícias de Especialização.');
     if (E.idiomas.filter(Boolean).length < idiomasInfo().livres) p.push('Escolha todos os idiomas.');
     else if (alfabetizacao().modo === 'uma' && !alfabetizacao().le.length) p.push('Escolha a língua que o personagem sabe ler e escrever.');
   }
@@ -878,6 +915,29 @@ function pvRolagensHTML(c) {
     ${r.length ? dadosHTML(c.dv, r) : ''}
     ${falta ? `<button type="button" class="btn pri" id="pv-rolar">Rolar ${falta}d${c.dv}</button>` : ''}</div>`;
 }
+/** Painel das perícias extras da subclasse (Colégio do Conhecimento, Domínio do Conhecimento). */
+function profSubHTML(c, fixSet, escolhidas) {
+  const ps = profSubCriacao(), sc = subclasse(); if (!ps) return '';
+  const sel = arr(E.periciasSub);
+  // Com "dobro" (Domínio do Conhecimento) vale escolher uma perícia que já tem: ela passa a contar em dobro.
+  const ops = (ps.de || TODAS_PERICIAS).filter(p => ps.dobro || !(fixSet.has(p) || escolhidas.includes(p) || E.periciasLivres.includes(p)));
+  return `<div class="painel"><h3 style="margin-top:0">${esc(ps.nome)} (${esc(sc.nome)}): escolha ${ps.qtd}</h3>
+    ${ps.dobro ? '<p class="nota">Você ganha proficiência nessas perícias e o bônus de proficiência é dobrado nelas.</p>' : ''}
+    <div class="linha">${Array.from({ length: ps.qtd }, (_, j) => `<div><label>Perícia ${j + 1}</label>${selectHTML(`data-ps="${j}"`, ops, sel[j], 'Escolha…', sel.filter((_, k) => k !== j))}</div>`).join('')}</div></div>`;
+}
+/**
+ * Painel da Especialização. Fica bloqueado até todas as perícias estarem escolhidas; depois oferece
+ * só as proficiências do personagem (e as ferramentas de ladrão, no Ladino).
+ */
+function especializacaoHTML(c, proficientes) {
+  const q = qtdEspecializacao(c.id, E.nivel); if (!q) return '';
+  const pronto = periciasCompletas(), ps = profSubCriacao();
+  const ops = [...proficientes].filter(p => !(ps?.dobro && periciasSubAtivas().includes(p))).concat(FERR_ESPEC[c.id] ? [FERR_ESPEC[c.id]] : []);
+  const sel = E.especializacao.slice(0, q);
+  return `<div class="painel"><h3 style="margin-top:0">Especialização (${q})</h3>
+    <p class="nota">${pronto ? `Escolha ${q} proficiência(s) para dobrar o bônus de proficiência.` : 'Escolha primeiro todas as perícias acima; depois você escolhe quais delas terão o bônus de proficiência dobrado.'}</p>
+    <div class="linha">${Array.from({ length: q }, (_, j) => `<div><label>Especialização ${j + 1}</label>${selectHTML(`data-ex="${j}" ${pronto ? '' : 'disabled'}`, ops, pronto ? sel[j] : '', 'Escolha…', sel.filter((_, k) => k !== j))}</div>`).join('')}</div></div>`;
+}
 /** Passo 5: perícias da classe, perícias livres por repetição, especialização e idiomas. */
 function telaPericias() {
   const c = classe(), fixas = periciasFixas(), fixSet = new Set(fixas.map(x => x.p)), rep = periciasRepetidas();
@@ -896,8 +956,8 @@ function telaPericias() {
         const tem = fixSet.has(p) || E.periciasLivres.includes(p), marc = escolhidas.includes(p);
         return `<label><input type="checkbox" data-pc="${esc(p)}" ${marc ? 'checked' : ''} ${tem || (!marc && escolhidas.length >= c.pericias.qtd) ? 'disabled' : ''}> ${esc(p)}${tem ? ' <span class="nota">(já tem)</span>' : ''}</label>`;
       }).join('')}</div>
-      ${c.especializacao ? `<h3>Especialização (${c.especializacao})</h3><div class="linha">${Array.from({ length: c.especializacao }, (_, j) => `<div><label>Especialização ${j + 1}</label>${selectHTML(`data-ex="${j}"`, [...proficientes, 'Ferramentas de ladrão'], E.especializacao[j], 'Escolha…', E.especializacao.filter((_, k) => k !== j))}</div>`).join('')}</div>` : ''}
     </div>
+    ${profSubHTML(c, fixSet, escolhidas)}${especializacaoHTML(c, proficientes)}
     <div class="painel"><h3 style="margin-top:0">Idiomas</h3>
       <p>${id.fixos.length ? 'Já conhecidos: ' + esc(id.fixos.join(', ')) + '. ' : ''}Escolha ${id.livres} idioma(s) de Aedrim.</p>
       <p class="aviso">Suposição: Badüris é o idioma comum de Aedrim e vem sugerido na primeira escolha; troque se o mestre definir outra regra.</p>
@@ -1005,7 +1065,9 @@ function construirFicha() {
   const r = raca(), s = subraca(), c = classe(), sc = subclasse(), a = antecedente(), at = atributosFinais(), d = E.detalhes;
   const pericias = {}; TODAS_PERICIAS.forEach(p => pericias[p] = 0);
   todasPericias().forEach(p => { if (p in pericias) pericias[p] = 1; });
-  E.especializacao.forEach(p => { if (p in pericias) pericias[p] = 2; });
+  const espec = E.especializacao.slice(0, qtdEspecializacao(c.id, E.nivel)).filter(Boolean);
+  espec.forEach(p => { if (p in pericias) pericias[p] = 2; });
+  if (profSubCriacao()?.dobro) periciasSubAtivas().forEach(p => { if (p in pericias) pericias[p] = 2; });
   // Bardo 2º nível+: Versatilidade (Jack of All Trades) = meia proficiência (arredondada para baixo) nas perícias sem proficiência.
   if (c.id === 'bardo' && E.nivel >= 2) Object.keys(pericias).forEach(p => { if (!pericias[p]) pericias[p] = 0.5; });
   const salv = Object.fromEntries(ATR.map(x => [x.id, c.salvaguardas.includes(x.id)]));
@@ -1028,6 +1090,7 @@ function construirFicha() {
   profs.push('Armas: ' + [c.armas, ...(rp.armas || []), ...(sp.armas || [])].filter(Boolean).join(', '));
   const ferr = [c.ferramentas, a.ferramentas, ...(rp.ferramentas || []), ...(sp.ferramentas || []), ...valoresEscolha('ferramenta')].filter(Boolean);
   if (ferr.length) profs.push('Ferramentas: ' + ferr.join(', '));
+  espec.filter(p => !(p in pericias)).forEach(p => profs.push('Especialização (bônus de proficiência dobrado): ' + p));
   const hab = c.conjuracao || (sc?.conjuracao && E.nivel >= c.nivelSub ? sc.conjuracao : '');
   const moedas = { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 };
   const restaPc = orcamentoPc() - gastoPc();
@@ -1530,7 +1593,43 @@ const ganhosDoNivel = (f, n, sc) => ganhosClasse(f, classeDaFicha(f), n - mcs(f)
 
 /** Estado da janela LVL UP (entre re-desenhos): classe que sobe, dado rolado, escolhas de aumento/talento. */
 let LVL = {};
-const novoLvl = () => ({ alvo: 'principal', nova: '', asiTipo: 'atr', modo: '2', a: '', b: '', tal: '', sub: '' });
+const novoLvl = () => ({ alvo: 'principal', nova: '', asiTipo: 'atr', modo: '2', a: '', b: '', tal: '', sub: '', prof: [], ex: [] });
+/** Classes cuja multiclasse dá uma perícia à escolha (Livro do Jogador). */
+const MULTI_PERICIA = { bardo: 1, ladino: 1, guardiao: 1 };
+/** A ficha já tem Especialização nas ferramentas de ladrão? (fica anotada nas proficiências) */
+const temEspecFerr = (f, ferr) => String(f.proficiencias || '').includes('Especialização (bônus de proficiência dobrado): ' + ferr);
+/**
+ * Perícias a escolher na subida de nível: as novas proficiências (multiclasse, subclasse) e quantas
+ * Especializações a classe ganha neste nível. novaSub = a subclasse está sendo escolhida agora.
+ */
+function periciasDoLvl(f, c, k, sc, nova, novaSub) {
+  const slots = [];
+  if (nova && MULTI_PERICIA[c.id]) slots.push({ rotulo: 'Multiclasse em ' + c.nome, de: Array.isArray(c.pericias.de) ? c.pericias.de : null });
+  const ps = sc && PROF_SUB[c.id + ':' + sc.id];
+  if (ps && (k === ps.nivel || (novaSub && k >= ps.nivel))) for (let i = 0; i < ps.qtd; i++) slots.push({ rotulo: ps.nome, de: ps.de, dobro: ps.dobro });
+  return { slots, qEx: (ESPECIALIZACAO[c.id] || {})[k] || 0 };
+}
+/** HTML das escolhas de perícia/Especialização da janela LVL UP (a Especialização só abre após as perícias). */
+function periciasLvlHTML(f, c, k, pl) {
+  if (!pl.slots.length && !pl.qEx) return '';
+  const prof = p => Number(f.pericias?.[p]) >= 1;
+  const novas = LVL.prof.slice(0, pl.slots.length);
+  let h = '';
+  if (pl.slots.length) h += `<fieldset class="lvl-asi"><legend>Novas perícias</legend><div class="linha">${pl.slots.map((sl, j) => {
+    const ops = (sl.de || TODAS_PERICIAS).filter(p => sl.dobro ? Number(f.pericias?.[p]) < 2 : !prof(p));
+    return `<div><label>${esc(sl.rotulo)}${sl.dobro ? ' (dobro)' : ''}</label>${selectHTML(`data-lp="${j}"`, ops, novas[j], 'Escolha…', novas.filter((_, x) => x !== j))}</div>`; }).join('')}</div></fieldset>`;
+  if (pl.qEx) {
+    const pronto = novas.filter(Boolean).length >= pl.slots.length;
+    const dobradas = pl.slots.map((sl, j) => sl.dobro && novas[j]).filter(Boolean);
+    const ops = TODAS_PERICIAS.filter(p => (prof(p) && Number(f.pericias[p]) < 2) || (novas.includes(p) && !dobradas.includes(p)))
+      .concat(FERR_ESPEC[c.id] && !temEspecFerr(f, FERR_ESPEC[c.id]) ? [FERR_ESPEC[c.id]] : []);
+    const ex = LVL.ex.slice(0, pl.qEx);
+    h += `<fieldset class="lvl-asi"><legend>Especialização (${esc(c.nome)} ${k}): escolha ${pl.qEx}</legend>
+      <p class="nota">${pronto ? 'O bônus de proficiência é dobrado nas proficiências escolhidas.' : 'Escolha primeiro as novas perícias acima.'}</p>
+      <div class="linha">${Array.from({ length: pl.qEx }, (_, j) => `<div><label>Especialização ${j + 1}</label>${selectHTML(`data-lx="${j}" ${pronto ? '' : 'disabled'}`, ops, ex[j], 'Escolha…', ex.filter((_, x) => x !== j))}</div>`).join('')}</div></fieldset>`;
+  }
+  return h;
+}
 /**
  * Dados de vida já rolados para o próximo nível, por classe. Ficam guardados no estado (E.lvlRolagens,
  * presos ao nível que vai ser alcançado) para que fechar a janela ou trocar de classe e voltar não permita
@@ -1595,6 +1694,9 @@ function levelUpHTML(f) {
   if (precisaSub) html += `<div><label for="lvl-sub">${esc(c.rotuloSub)}</label><select id="lvl-sub">${subs.map(x => `<option value="${esc(x.id)}" ${x.id === LVL.sub ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
       <p class="nota">As características da subclasse escolhida entram na ficha.</p></div>`;
   const sc = precisaSub ? subs.find(x => x.id === (LVL.sub || subs[0]?.id)) : principal ? subDaFicha(f, c) : m?.subclasseId ? subs.find(x => x.id === m.subclasseId) : null;
+  // 3b. novas perícias e Especialização deste nível
+  const pl = periciasDoLvl(f, c, k, sc, nova, precisaSub);
+  html += periciasLvlHTML(f, c, k, pl);
   // 4. aumento de atributo OU talento
   const asi = (NIVEIS_ASI[c.id] || NIVEIS_ASI.padrao).includes(k), tal = talentosPermitidos();
   if (asi) {
@@ -1616,7 +1718,9 @@ function levelUpHTML(f) {
   const ganhos = ganhosClasse(f, c, k, sc, precisaSub);
   html += `<h4>Novidades de ${esc(c.nome)} ${k}</h4>
     ${ganhos.length ? `<ul class="tracos">${ganhos.map(g => `<li><b>${esc(g.nome)}</b> (${esc(g.fonte)})</li>`).join('')}</ul>` : '<p class="nota">Nenhuma característica nova listada para este nível.</p>'}`;
-  const falta = [!rolLvl() && 'role o dado de vida', asi && LVL.asiTipo === 'tal' && !LVL.tal && 'escolha o talento', asi && LVL.asiTipo === 'atr' && (!LVL.a || (LVL.modo === '11' && (!LVL.b || LVL.b === LVL.a))) && 'escolha os atributos'].filter(Boolean);
+  const falta = [!rolLvl() && 'role o dado de vida', asi && LVL.asiTipo === 'tal' && !LVL.tal && 'escolha o talento', asi && LVL.asiTipo === 'atr' && (!LVL.a || (LVL.modo === '11' && (!LVL.b || LVL.b === LVL.a))) && 'escolha os atributos',
+    LVL.prof.slice(0, pl.slots.length).filter(Boolean).length < pl.slots.length && 'escolha as novas perícias',
+    LVL.ex.slice(0, pl.qEx).filter(Boolean).length < pl.qEx && 'escolha a Especialização'].filter(Boolean);
   return html + `${falta.length ? `<p class="nota">Falta: ${falta.join(', ')}.</p>` : ''}<button type="button" class="btn pri" id="lvl-ok" ${falta.length ? 'disabled' : ''}>Subir para o nível ${n}</button>`;
 }
 /**
@@ -1660,6 +1764,16 @@ function aplicarLevelUp(f) {
     comContextoDaFicha(f, () => opcionaisClasse(c).filter(o => opcNovas.includes(o.nome) && o.nivel < k))
       .forEach(o => extras.push(`${o.nome} [nível ${o.nivel}] (opcional, ${o.origem}): ${o.texto}`));
   }
+  // 2c. novas perícias (multiclasse/subclasse) e Especialização
+  const pl = periciasDoLvl(f, c, k, sc, nova, novaSub);
+  f.pericias = f.pericias || {};
+  const novas = LVL.prof.slice(0, pl.slots.length);
+  novas.forEach((p, j) => { if (p) f.pericias[p] = pl.slots[j].dobro ? 2 : Math.max(1, Number(f.pericias[p]) || 0); });
+  if (novas.length) extras.push(`Novas perícias (${[...new Set(pl.slots.map(x => x.rotulo))].join(', ')}): ${novas.join(', ')}`);
+  const ex = LVL.ex.slice(0, pl.qEx).filter(Boolean);
+  ex.forEach(p => { if (p in f.pericias || TODAS_PERICIAS.includes(p)) f.pericias[p] = 2;
+    else f.proficiencias = (f.proficiencias || '').replace(/\s+$/, '') + '\nEspecialização (bônus de proficiência dobrado): ' + p; });
+  if (ex.length) extras.push(`Especialização (${c.nome} ${k}): ${ex.join(', ')}`);
   // 3. pontos de vida: dado rolado + Con, mínimo 1; se o modificador de Con subiu, ajusta os níveis anteriores
   const conDepois = mod(Number(f.atributos.con) || 10);
   let ganho = Math.max(1, rolLvl() + conDepois) + (conDepois - conAntes) * (n - 1);
@@ -1747,7 +1861,7 @@ document.addEventListener('click', ev => {
   if (g === 'raca') { if (E.racaId !== t.dataset.id) { E.racaId = t.dataset.id; E.subracaId = null; E.asiOpcao = 0; E.asiEscolhas = {}; E.racaEscolhas = {}; E.idiomas = []; E.periciasLivres = []; } }
   else if (g === 'subraca') { E.subracaId = t.dataset.id; Object.keys(E.asiEscolhas).filter(k => k.startsWith('s')).forEach(k => delete E.asiEscolhas[k]); }
   else if (g === 'asi') { E.asiOpcao = Number(t.dataset.id); E.asiEscolhas = {}; }
-  else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.pvRolagens = []; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.especializacao = []; E.riqueza = { modo: 'rolar', rolagem: null }; } }
+  else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.pvRolagens = []; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.periciasSub = []; E.especializacao = []; E.riqueza = { modo: 'rolar', rolagem: null }; } }
   else if (t.dataset.tal !== undefined) {
     // Re-renderiza (as pendências mudam), mas devolve a rolagem da lista para onde estava.
     const topo = t.closest('.tal-lista')?.scrollTop || 0;
@@ -1759,6 +1873,7 @@ document.addEventListener('click', ev => {
   else if (g === 'subclasse') {
     if (t.closest('.cartoes.bloq')) return; // abaixo do nível da subclasse: só consulta
     E.subclasseId = E.subclasseId === t.dataset.id ? null : t.dataset.id;
+    E.periciasSub = []; E.especializacao = [];
     // "Outra" foge das subclasses listadas: avisa que precisa do aval do mestre.
     if (E.subclasseId === 'outra') { salvar(); render(); return modal('Confirme com seu mestre', `<p>Você escolheu uma subclasse que não está na lista do site. Confirme com seu mestre antes de usá-la.</p><p>Escreva o nome da subclasse e registre as características na ficha a partir do livro.</p><button type="button" class="btn pri" id="modal-ok">Entendi</button>`); }
   }
@@ -1828,7 +1943,7 @@ document.addEventListener('click', ev => {
   else if (t.id === 'lvlup') { LVL = novoLvl(); abrirLvl(); return; }
   else if (t.dataset.nova !== undefined) {
     if (t.dataset.motivo) return aviso('Multiclasse bloqueada', `<p>Pela regra de multiclasse do Livro do Jogador, o personagem precisa ter 13 no atributo principal da classe nova <b>e</b> no das classes que já tem.</p><ul>${t.dataset.motivo.split('|').map(m => `<li>${esc(m)}</li>`).join('')}</ul><p class="nota">Valores atuais: ${ATR.map(a => a.nome + ' ' + E.ficha.atributos[a.id]).join(' · ')}</p>`);
-    lerLvl(); LVL.nova = t.dataset.nova; return abrirLvl();
+    lerLvl(); LVL.nova = t.dataset.nova; LVL.prof = []; LVL.ex = []; return abrirLvl();
   }
   else if (t.id === 'modal2-fechar') { $('#modal2').hidden = true; return; }
   else if (t.id === 'lvl-rolar') { const { c } = alvoLvl(E.ficha); lerLvl(); if (c && !rolLvl()) rolagensLvl()[chaveLvl()] = rolarDado(c.dv); salvar(); abrirLvl(); return; }
@@ -1857,9 +1972,16 @@ function ordemSugerida(c) {
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
   // Janela LVL UP: cada escolha re-desenha a janela (muda o dado, a subclasse, as opções de atributo...).
+  // LVL UP: novas perícias (trocar uma limpa a Especialização, que depende delas) e Especialização.
+  if (t.closest?.('#modal') && (d.lp !== undefined || d.lx !== undefined)) {
+    lerLvl();
+    if (d.lp !== undefined) { LVL.prof[Number(d.lp)] = t.value; LVL.ex = []; } else LVL.ex[Number(d.lx)] = t.value;
+    return abrirLvl();
+  }
   if (t.closest?.('#modal') && ['lvl-classe', 'lvl-nova', 'lvl-sub', 'asi-modo', 'asi-a', 'asi-b'].includes(t.id) || t.name === 'asi-tipo') {
     lerLvl();
-    if (t.id === 'lvl-classe') { LVL.alvo = t.value; LVL.sub = ''; LVL.nova = ''; }
+    if (t.id === 'lvl-classe') { LVL.alvo = t.value; LVL.sub = ''; LVL.nova = ''; LVL.prof = []; LVL.ex = []; }
+    else if (t.id === 'lvl-sub') { LVL.prof = []; LVL.ex = []; }
     else if (t.id === 'lvl-nova') LVL.nova = t.value;
     else if (t.id === 'asi-modo') { LVL.modo = t.value; LVL.a = ''; LVL.b = ''; }
     else if (t.name === 'asi-tipo') LVL.asiTipo = t.value;
@@ -1890,6 +2012,7 @@ document.addEventListener('change', ev => {
   else if (d.pc !== undefined) { E.periciasClasse = t.checked ? [...E.periciasClasse.filter(Boolean), d.pc] : E.periciasClasse.filter(p => p !== d.pc); E.especializacao = []; }
   else if (d.pl !== undefined) { E.periciasLivres[Number(d.pl)] = t.value; E.especializacao = []; }
   else if (d.ex !== undefined) E.especializacao[Number(d.ex)] = t.value;
+  else if (d.ps !== undefined) { E.periciasSub = arr(E.periciasSub); E.periciasSub[Number(d.ps)] = t.value; E.especializacao = []; }
   else if (t.id === 'idioma-leitura') E.idiomaLeitura = t.value;
   else if (d.id !== undefined) E.idiomas[Number(d.id)] = t.value;
   else if (d.det !== undefined) { E.detalhes[d.det] = t.value; }
