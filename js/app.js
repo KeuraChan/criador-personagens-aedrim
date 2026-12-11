@@ -759,12 +759,12 @@ function dragaoHTML(r) {
   const d = r.dragoes[tipo];
   const [cor, dano] = val ? val.split(' (')[0].split(' — ') : [];
   return `<div class="dragao-escolha"><label>Ancestral Dracônico: tipo de dragão</label>
-    <div class="cartoes dragao-tipos">${Object.entries(r.dragoes).map(([t, x]) => `<button type="button" class="cartao" data-grupo="dragaoTipo" data-id="${esc(t)}" aria-pressed="${t === tipo}"><b>${esc(t)}</b><small>${esc(x.cores.map(c => c[0]).join(', '))}</small><small class="dragao-heranca">Herança (5º nível): ${esc(x.heranca)}</small></button>`).join('')}</div>
+    <div class="cartoes dragao-tipos">${Object.entries(r.dragoes).map(([t, x]) => `<button type="button" class="cartao" data-grupo="dragaoTipo" data-id="${esc(t)}" aria-pressed="${t === tipo}"><b>${esc(t)}</b><small>${esc(x.cores.map(c => c[0]).join(', '))}</small></button>`).join('')}</div>
     ${d ? `<label>${tipo === 'Gema' ? 'Material' : 'Cor'} do dragão</label><div class="cartoes mini-cartoes">${d.cores.map(([c, dn]) => cartao('dragao', `${c} — ${dn} (${tipo})`, c, dn, val === `${c} — ${dn} (${tipo})`)).join('')}</div>` : ''}
-    ${val && d ? `<div class="painel-dados dragao-elemento"><b>Elemento: ${esc(dano)}</b> (dragão ${esc(cor.toLowerCase())}, ${esc(tipo)})
-      <ul class="tracos"><li><b>Arma de Sopro:</b> cone de 4,5 m, salvaguarda de Destreza, dano ${esc(dano.toLowerCase())} (1d10; 2d10 no 5º, 3d10 no 11º, 4d10 no 17º nível).</li>
-      <li><b>Resistência a Dano:</b> ${esc(dano.toLowerCase())}.</li>
-      <li><b>Herança Ancestral (${esc(tipo)}):</b> ${esc(d.heranca)}</li></ul></div>` : ''}</div>`;
+    ${d ? `<div class="painel-dados dragao-elemento">${val ? `<b>Elemento: ${esc(dano)}</b> (dragão ${esc(cor.toLowerCase())}, ${esc(tipo)})` : `<b>${esc(tipo)}</b>: escolha ${tipo === 'Gema' ? 'o material' : 'a cor'} para ver o elemento.`}
+      <ul class="tracos">${val ? `<li><b>Arma de Sopro:</b> cone de 4,5 m, salvaguarda de Destreza, dano ${esc(dano.toLowerCase())} (1d10; 2d10 no 5º, 3d10 no 11º, 4d10 no 17º nível).</li>
+      <li><b>Resistência a Dano:</b> ${esc(dano.toLowerCase())}.</li>` : ''}
+      <li><b>Herança Ancestral (${esc(tipo)}, 5º nível):</b> ${esc(d.heranca)}</li></ul></div>` : ''}</div>`;
 }
 /** Passo 1: livro extra, raça, sub-raça, aumentos de atributo e escolhas raciais. O livro é escolhido aqui porque afeta subclasses, talentos e magias. */
 function telaRaca() {
