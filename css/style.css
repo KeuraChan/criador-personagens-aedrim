@@ -125,7 +125,6 @@ textarea{min-height:110px;resize:vertical}
 /* Ficha travada: o app desativa os campos (atributo disabled); aqui eles ficam com cara de texto
    impresso em vez do cinza padrão de "desativado". */
 .ficha.travada :is(input,textarea,select):disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);cursor:default;background:transparent;border-color:transparent;resize:none;appearance:none;-webkit-appearance:none}
-.ficha.travada input[type=checkbox]:disabled{appearance:auto;-webkit-appearance:auto}
 .ficha.travada .grim .btn:not(.ver),.ficha.travada .grim .linha,.ficha.travada #tal-sel,.ficha.travada #tal-add,.ficha.travada label[for=tal-sel]{display:none}
 /* Barra da ficha: menu de exportação e botões no canto direito */
 .barra{align-items:center}
@@ -314,3 +313,9 @@ header,.passos{animation:surgir .6s ease both}
 .disc-lista .disc:has(input:disabled){opacity:.6;cursor:default}
 .disc-lista .disc-txt{font-size:.88em;opacity:.85}
 .disc-lista .info-mag{margin-left:4px}
+/* Caixinhas (pedido de Keura): todas viram a bolinha colorida dos espaços de magia, em vez do "check". */
+body input[type=checkbox]{appearance:none;-webkit-appearance:none;width:16px;height:16px;min-height:16px;min-width:16px;max-width:none;flex:none;padding:0;margin:0 4px 0 0;box-sizing:border-box;border:2px solid var(--acc);border-radius:50%;background:transparent;cursor:pointer;vertical-align:middle;display:inline-block}
+body input[type=checkbox]:checked{background:var(--acc)}
+body input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+body input[type=checkbox]:disabled{opacity:.45;cursor:default}
+.ficha.travada input[type=checkbox]:disabled:checked{opacity:.8}

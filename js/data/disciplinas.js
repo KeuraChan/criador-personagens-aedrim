@@ -1,6 +1,6 @@
 /**
  * disciplinas.js — Monge: Tradição Monástica dos Quatro Elementos, retrabalhada em Aedrim.
- * Fonte: documento "AEDRIM: Mundo, Deuses e Histórias" (v3, p. 52–56), rework baseado em
+ * Fonte: documento "AEDRIM: Mundo, Deuses e Histórias" (versão de 12/12, p. 52–56), rework baseado em
  * "wayof4elements_remastered" (SpiketailDrake).
  *
  * Como editar:
@@ -13,9 +13,8 @@
  *   - magias: magias que o documento descreve e que precisam existir mesmo sem o livro extra
  *     (Lufada, Moldar Água e Moldar Terra). nomeEn evita repetir a versão do compêndio.
  *
- * Observação: o documento traz duas seções "Disciplinas elementares de 11º nível"; a segunda
- * (Avatar dos Elementos, Sopro do Inverno, Onda de Terra Rolante) foi tratada como 17º nível,
- * seguindo a tabela da tradição (novas disciplinas no 3º, 6º, 11º e 17º nível).
+ * Versão de 12/12: Avatar dos Elementos virou característica fixa do 17º nível (não é mais disciplina),
+ * e Sopro do Inverno e Onda de Terra Rolante passaram a ser disciplinas de 11º nível.
  */
 window.MONGE_ELEMENTOS = {
   classe: 'monge', subclasse: 'quatro-elementos',
@@ -32,7 +31,8 @@ window.MONGE_ELEMENTOS = {
     { nivel: 3, nome: 'Iniciado no Caminho', texto: 'Você ganha a habilidade de manipular os elementos de forma sutil. Você aprende dois truques da seguinte lista: Criar Chamas (Produzir Chama), Taumaturgia, Lufada, Moldar Água e Moldar Terra. Você aprende mais dois truques dessa lista no 6º nível.' },
     { nivel: 6, nome: 'Disciplinas Elementares', texto: 'Você aprende mais duas disciplinas elementares (total 4) e mais dois truques do Iniciado no Caminho. Agora pode gastar ki adicional para aumentar o nível das magias elementais (máximo de 3 pontos de ki por magia).' },
     { nivel: 11, nome: 'Disciplinas Elementares', texto: 'Você aprende mais duas disciplinas elementares (total 6). O máximo de ki por magia elemental passa a 4.' },
-    { nivel: 17, nome: 'Disciplinas Elementares', texto: 'Você aprende mais duas disciplinas elementares (total 8). O máximo de ki por magia elemental passa a 5.' }
+    { nivel: 17, nome: 'Disciplinas Elementares', texto: 'Você aprende mais duas disciplinas elementares (total 8). O máximo de ki por magia elemental passa a 5.' },
+    { nivel: 17, nome: 'Avatar dos Elementos', texto: 'Você ganha a habilidade de manifestar a própria energia da natureza. Você pode gastar 7 pontos de ki como ação para que terra, fogo, ar e água formem uma esfera protetora ao seu redor por 1 minuto. Você ganha resistência a dano contundente, perfurante, cortante, de frio, fogo, elétrico e trovejante, e deslocamento de escavação, voo e natação igual ao seu deslocamento. Como ação bônus, pode usar um destes efeitos:\n• Terremoto num raio de 4,5 metros ao seu redor: cada criatura faz um teste de resistência de Destreza; na falha, sofre 1d6 de dano contundente e cai.\n• Linha de fogo de 4,5 metros por 1,5 metro a partir de você: teste de resistência de Destreza, 3d6 de dano de fogo na falha ou metade no sucesso.\n• Cubo de 4,5 metros de ventos num ponto a até 18 metros: teste de resistência de Constituição, 1d10 de dano contundente na falha ou metade no sucesso; criaturas Grandes ou menores que falharem são empurradas até 3 metros para longe do centro.\n• Cone de 4,5 metros de estilhaços de gelo: teste de resistência de Constituição, 2d6 de dano de frio na falha ou metade no sucesso; quem falhar tem o deslocamento reduzido à metade até o início do seu próximo turno.' }
   ],
   disciplinas: [
     // ----- 3º nível -----
@@ -58,10 +58,8 @@ window.MONGE_ELEMENTOS = {
     { nivel: 11, nome: 'Chamas da Fênix', ki: 3, magia: 'Bola de Fogo', texto: 'Com um movimento de mão, você conjura uma pequena esfera de energia ardente. Você gasta 3 pontos de ki para conjurar Bola de Fogo.' },
     { nivel: 11, nome: 'Forma de Névoa', ki: 3, magia: 'Forma Gasosa', texto: 'Uma névoa rodopiante envolve seu corpo e você se funde a ela. Você pode gastar 3 pontos de ki para conjurar Forma Gasosa em si mesmo.' },
     { nivel: 11, nome: 'Um com as Marés', ki: 2, texto: 'Você gasta 2 pontos de ki como ação para ganhar adaptações subaquáticas por 8 horas: respira normalmente debaixo d\'água, ganha deslocamento de natação igual ao de caminhada e Visão às Cegas de 18 metros enquanto estiver debaixo d\'água.' },
-    // ----- 17º nível -----
-    { nivel: 17, nome: 'Avatar dos Elementos', ki: 7, texto: 'Você pode gastar 7 pontos de ki como ação para que terra, fogo, ar e água formem uma esfera protetora ao seu redor por 1 minuto. Você ganha resistência a dano contundente, perfurante, cortante, de frio, fogo, elétrico e trovejante, e deslocamento de escavação, voo e natação igual ao seu deslocamento. Como ação bônus, pode usar um destes efeitos:\n• Terremoto num raio de 4,5 metros ao seu redor: cada criatura faz um teste de resistência de Destreza; na falha, sofre 1d6 de dano contundente e cai.\n• Linha de fogo de 4,5 metros por 1,5 metro a partir de você: teste de resistência de Destreza, 3d6 de dano de fogo na falha ou metade no sucesso.\n• Cubo de 4,5 metros de ventos num ponto a até 18 metros: teste de resistência de Constituição, 1d10 de dano contundente na falha ou metade no sucesso; criaturas Grandes ou menores que falharem são empurradas até 3 metros para longe do centro.\n• Cone de 4,5 metros de estilhaços de gelo: teste de resistência de Constituição, 2d6 de dano de frio na falha ou metade no sucesso; quem falhar tem o deslocamento reduzido à metade até o início do seu próximo turno.' },
-    { nivel: 17, nome: 'Sopro do Inverno', ki: 5, magia: 'Cone de Frio', texto: 'Você inala fundo e exala um cone de ar gelado que congela tudo no caminho. Você pode gastar 5 pontos de ki para conjurar Cone de Frio.' },
-    { nivel: 17, nome: 'Onda de Terra Rolante', ki: 5, magia: 'Muralha de Pedra', texto: 'O chão treme e uma parede de pedra irrompe. Você pode gastar 5 pontos de ki para conjurar Muralha de Pedra.' }
+    { nivel: 11, nome: 'Sopro do Inverno', ki: 5, magia: 'Cone de Frio', texto: 'Você inala fundo e exala um cone de ar gelado que congela tudo no caminho. Você pode gastar 5 pontos de ki para conjurar Cone de Frio.' },
+    { nivel: 11, nome: 'Onda de Terra Rolante', ki: 5, magia: 'Muralha de Pedra', texto: 'O chão treme e uma parede de pedra irrompe. Você pode gastar 5 pontos de ki para conjurar Muralha de Pedra.' }
   ],
   magias: [
     { nome: 'Lufada', nomeEn: 'Gust', nivel: 0, escola: 'Transmutação', tempo: '1 ação', alcance: '9 metros', comp: 'V, S', dur: 'Instantânea', classes: [], origem: 'Aedrim',
