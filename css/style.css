@@ -125,7 +125,6 @@ textarea{min-height:110px;resize:vertical}
 /* Ficha travada: o app desativa os campos (atributo disabled); aqui eles ficam com cara de texto
    impresso em vez do cinza padrão de "desativado". */
 .ficha.travada :is(input,textarea,select):disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);cursor:default;background:transparent;border-color:transparent;resize:none;appearance:none;-webkit-appearance:none}
-.ficha.travada input[type=checkbox]:disabled{appearance:auto;-webkit-appearance:auto}
 .ficha.travada .grim .btn:not(.ver),.ficha.travada .grim .linha,.ficha.travada #tal-sel,.ficha.travada #tal-add,.ficha.travada label[for=tal-sel]{display:none}
 /* Barra da ficha: menu de exportação e botões no canto direito */
 .barra{align-items:center}
@@ -303,3 +302,27 @@ header,.passos{animation:surgir .6s ease both}
 .loja-tab tr.caro td{opacity:.55}
 .loja-tab tr:hover td{background:var(--bg3)}
 #modal .caixa:has(.loja-tab){max-width:1000px}
+/* Aba de consulta do topo (catálogo de itens e lista de magias) */
+.top{position:relative}
+.top .consulta{position:absolute;top:18px;right:max(5vw,16px);display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:700px){.top .consulta{position:static;margin:0 0 10px}}
+/* Disciplinas elementares (Monge dos Quatro Elementos) */
+.disc-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;margin:6px 0 12px}
+.disc-lista .disc{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;border:1px solid var(--linha,#3a2a2a);border-radius:8px;padding:8px;font-weight:400;cursor:pointer}
+.disc-lista .disc:has(input:checked){border-color:var(--acento,#b3262f)}
+.disc-lista .disc:has(input:disabled){opacity:.6;cursor:default}
+.disc-lista .disc-txt{font-size:.88em;opacity:.85}
+.disc-lista .info-mag{margin-left:4px}
+/* Caixinhas (pedido de Keura): todas viram a bolinha colorida dos espaços de magia, em vez do "check". */
+body input[type=checkbox]{appearance:none;-webkit-appearance:none;width:16px;height:16px;min-height:16px;min-width:16px;max-width:none;flex:none;padding:0;margin:0 4px 0 0;box-sizing:border-box;border:2px solid var(--acc);border-radius:50%;background:transparent;cursor:pointer;vertical-align:middle;display:inline-block}
+body input[type=checkbox]:checked{background:var(--acc)}
+body input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+body input[type=checkbox]:disabled{opacity:.45;cursor:default}
+.ficha.travada input[type=checkbox]:disabled:checked{opacity:.8}
+/* Cards das disciplinas (pedido de Keura): bolinha centralizada na altura do card e texto justificado. */
+.disc-lista .disc{align-items:center}
+.disc-lista .disc > input[type=checkbox]{align-self:center;justify-self:center;margin:0}
+.disc-lista .disc > span{text-align:justify;hyphens:auto;align-self:start}
+/* Cards de disciplina (com texto): mais espaço e bolinha no canto superior esquerdo (pedido de Keura). */
+.disc-lista .disc.longo{padding:14px 16px;column-gap:12px}
+.disc-lista .disc.longo > input[type=checkbox]{align-self:start;margin-top:3px}
