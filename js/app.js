@@ -354,7 +354,7 @@ const extrasDisciplinas = (disc, truques) => truques.map(n => ({ nome: n, fonte:
 function caixasDisciplinas(itens, sel, max, attr) {
   const cheio = sel.length >= max;
   return `<div class="disc-lista">${itens.map(d => { const on = sel.includes(d.nome);
-    return `<label class="disc"><input type="checkbox" ${attr}="${esc(d.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}>
+    return `<label class="disc${d.texto ? ' longo' : ''}"><input type="checkbox" ${attr}="${esc(d.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}>
       <span><b>${esc(d.nome)}</b> <span class="nota">${d.nivel ? d.nivel + 'º nível · ' : ''}${d.ki ? d.ki + ' ki' : d.ki === 0 ? 'sem custo de ki' : ''}${d.magia ? ' · conjura ' + esc(d.magia) : ''}</span>
       ${d.magia || d.truque ? `<button type="button" class="info-mag" data-mag-info="${esc(d.magia || d.nome)}" aria-label="Descrição de ${esc(d.magia || d.nome)}" title="Descrição da magia">i</button>` : ''}
       ${d.texto ? `<br><span class="disc-txt">${esc(d.texto)}</span>` : ''}</span></label>`; }).join('')}</div>`;
