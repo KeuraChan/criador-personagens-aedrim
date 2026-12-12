@@ -319,3 +319,7 @@ body input[type=checkbox]:checked{background:var(--acc)}
 body input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 body input[type=checkbox]:disabled{opacity:.45;cursor:default}
 .ficha.travada input[type=checkbox]:disabled:checked{opacity:.8}
+/* Cards das disciplinas (pedido de Keura): bolinha centralizada na altura do card e texto justificado. */
+.disc-lista .disc{align-items:center}
+.disc-lista .disc > input[type=checkbox]{align-self:center;justify-self:center;margin:0}
+.disc-lista .disc > span{text-align:justify;hyphens:auto;align-self:start}
