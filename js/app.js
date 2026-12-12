@@ -328,6 +328,60 @@ function featuresAedrim(chave, ate) {
   return d.features.filter(f => f.nivel <= ate);
 }
 
+// ===================== Monge dos Quatro Elementos: disciplinas elementares =====================
+// Pedido de Keura: as disciplinas são escolhidas (na criação e no LVL UP) e, quando uma disciplina
+// conjura uma magia, a magia entra sozinha nas magias da ficha (como "extra", fora do limite da classe).
+const ME = window.MONGE_ELEMENTOS || { qtd: {}, kiMax: {}, truques: { qtd: {}, opcoes: [] }, features: [], disciplinas: [], magias: [] };
+/** Valor de uma tabela "a partir do nível" (ex.: { 3: 2, 6: 4 }) para o nível dado. */
+const porNivel = (tab, nivel) => Object.entries(tab || {}).reduce((v, [n, q]) => nivel >= Number(n) ? q : v, 0);
+const discPorNome = n => ME.disciplinas.find(d => d.nome === n);
+/** É a combinação Monge + Tradição dos Quatro Elementos? */
+const ehMongeElem = (classeId, subId) => classeId === ME.classe && subId === ME.subclasse;
+/** Na criação: a tradição vale no nível escolhido? */
+const mongeElemCriacao = () => ehMongeElem(E.classeId, E.subclasseId) && E.nivel >= 3;
+/** Disciplinas e truques escolhidos na criação que valem no nível atual (subir/baixar o nível corta o excedente). */
+const discCriacao = () => mongeElemCriacao() ? arr(E.disciplinas).filter(n => (discPorNome(n)?.nivel || 99) <= E.nivel).slice(0, porNivel(ME.qtd, E.nivel)) : [];
+const telemCriacao = () => mongeElemCriacao() ? arr(E.truquesElem).filter(n => ME.truques.opcoes.includes(n)).slice(0, porNivel(ME.truques.qtd, E.nivel)) : [];
+/** Linha da disciplina para o campo Características de classe. */
+const linhaDisciplina = d => `Disciplina elemental: ${d.nome} (${d.ki ? d.ki + ' ki' : 'sem custo de ki'}${d.magia ? ', conjura ' + d.magia : ''}): ${d.texto}`;
+/** Magias que as disciplinas e o Iniciado no Caminho põem na ficha (extras do grimório). */
+const extrasDisciplinas = (disc, truques) => truques.map(n => ({ nome: n, fonte: 'Iniciado no Caminho' }))
+  .concat(disc.map(discPorNome).filter(d => d && d.magia).map(d => ({ nome: d.magia, fonte: `Disciplina: ${d.nome} (${d.ki} ki)` })));
+/**
+ * Lista de caixinhas para escolher disciplinas ou truques. sel = escolhidos; max = quantos pode ter;
+ * attr = atributo de dados das caixinhas. Ao chegar no máximo, as não marcadas ficam desabilitadas.
+ */
+function caixasDisciplinas(itens, sel, max, attr) {
+  const cheio = sel.length >= max;
+  return `<div class="disc-lista">${itens.map(d => { const on = sel.includes(d.nome);
+    return `<label class="disc"><input type="checkbox" ${attr}="${esc(d.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}>
+      <span><b>${esc(d.nome)}</b> <span class="nota">${d.nivel ? d.nivel + 'º nível · ' : ''}${d.ki ? d.ki + ' ki' : d.ki === 0 ? 'sem custo de ki' : ''}${d.magia ? ' · conjura ' + esc(d.magia) : ''}</span>
+      ${d.magia || d.truque ? `<button type="button" class="info-mag" data-mag-info="${esc(d.magia || d.nome)}" aria-label="Descrição de ${esc(d.magia || d.nome)}" title="Descrição da magia">i</button>` : ''}
+      ${d.texto ? `<br><span class="disc-txt">${esc(d.texto)}</span>` : ''}</span></label>`; }).join('')}</div>`;
+}
+/** Painel do passo Classe: truques do Iniciado no Caminho e disciplinas elementares. */
+function disciplinasCriacaoHTML() {
+  if (!mongeElemCriacao()) return '';
+  const qd = porNivel(ME.qtd, E.nivel), qt = porNivel(ME.truques.qtd, E.nivel), disc = discCriacao(), tel = telemCriacao();
+  return `<div class="painel"><h3 style="margin-top:0">Disciplinas elementares</h3>
+    <p class="nota">No nível ${E.nivel}: ${qt} truques do Iniciado no Caminho e ${qd} disciplinas. As magias das disciplinas e os truques entram sozinhos nas magias da ficha.${porNivel(ME.kiMax, E.nivel) ? ' Máximo de ki por magia elemental: ' + porNivel(ME.kiMax, E.nivel) + '.' : ''}</p>
+    <h4>Truques do Iniciado no Caminho (${tel.length} de ${qt})</h4>
+    ${caixasDisciplinas(ME.truques.opcoes.map(n => ({ nome: n, truque: true })), tel, qt, 'data-telem')}
+    <h4>Disciplinas (${disc.length} de ${qd})</h4>
+    ${caixasDisciplinas(ME.disciplinas.filter(d => d.nivel <= E.nivel), disc, qd, 'data-disc')}</div>`;
+}
+// Caixinhas das disciplinas (criação e LVL UP). Em captura, para não cair no tratador geral de "change".
+document.addEventListener('change', e => {
+  const t = e.target, d = t.dataset || {};
+  if (d.disc === undefined && d.telem === undefined && d.lvlDisc === undefined && d.lvlTelem === undefined) return;
+  e.stopImmediatePropagation();
+  const troca = (l, n, on) => on ? (l.includes(n) ? l : l.concat([n])) : l.filter(x => x !== n);
+  if (d.disc !== undefined) E.disciplinas = troca(discCriacao(), d.disc, t.checked);
+  else if (d.telem !== undefined) E.truquesElem = troca(telemCriacao(), d.telem, t.checked);
+  else { lerLvl(); if (d.lvlDisc !== undefined) LVL.disc = troca(LVL.disc || [], d.lvlDisc, t.checked); else LVL.telem = troca(LVL.telem || [], d.lvlTelem, t.checked); return abrirLvl(); }
+  salvar(); render(true);
+}, true);
+
 
 /** Dados do SRD (js/data/srd.js). */
 const SRD = window.SRD;
@@ -364,6 +418,8 @@ const opcionaisEscolhidas = (c, ate) => opcionaisClasse(c).filter(o => o.nivel <
 /** Características da subclasse. Prioridade: Aedrim → SRD → compêndio pessoal do jogador. */
 function featuresSub(sc, ate) {
   if (!sc) return [];
+  // Quatro Elementos (Aedrim): as disciplinas são escolhidas (js/data/disciplinas.js); aqui só as regras gerais da tradição.
+  if (sc.aedrim === 'monge_quatro_elementos' && window.MONGE_ELEMENTOS) return ME.features.filter(f => f.nivel <= ate);
   if (sc.aedrim) return featuresAedrim(sc.aedrim, ate);
   if (sc.srd && SRD.subclasses[sc.srd]) return featsSRD(SRD.subclasses[sc.srd].niveis, ate, false);
   if (sc.id === 'outra') return (subsExtras(classe()).find(x => x.en === E.subclasseOutra)?.feats || []).filter(f => f.nivel <= ate);
@@ -658,7 +714,7 @@ const fmtPreco = e => `${String(e.custo).replace('.', ',')} ${e.moeda}`;
 // ===================== loja (tabela com filtros) =====================
 // A mesma tabela serve ao passo Riqueza (compra com o orçamento inicial) e à ficha pronta
 // (botão "Abrir loja", que desconta das moedas da ficha). Os filtros ficam guardados por contexto.
-const LOJA_F = { criacao: { q: '', cat: '', pagavel: false, prof: true }, ficha: { q: '', cat: '', pagavel: true, prof: true } };
+const LOJA_F = { criacao: { q: '', cat: '', pagavel: false, prof: true }, ficha: { q: '', cat: '', pagavel: true, prof: true }, consulta: { q: '', cat: '', pagavel: false, prof: false } };
 
 // ----- proficiência nos itens da loja -----
 // Pelas regras, qualquer um pode comprar qualquer item; a proficiência só muda o uso (bônus no ataque,
@@ -702,7 +758,7 @@ function profsCriacao() {
   ].join('\n');
 }
 /** Proficiências usadas pela loja em cada contexto. */
-const profsLoja = ctx => ctx === 'ficha' ? String(E.ficha?.proficiencias || '') : profsCriacao();
+const profsLoja = ctx => ctx === 'ficha' ? String(E.ficha?.proficiencias || '') : ctx === 'consulta' ? '' : profsCriacao();
 function itensLoja(ctx, saldo) {
   const f = LOJA_F[ctx], q = f.q.trim().toLowerCase(), profs = profsLoja(ctx);
   return SRD.equipamento.filter(e => (!f.cat || e.categoria === f.cat) && (!f.pagavel || custoPc(e) <= saldo)
@@ -710,20 +766,20 @@ function itensLoja(ctx, saldo) {
     && (!q || e.nome.toLowerCase().includes(q) || (e.nomeEn || '').toLowerCase().includes(q)));
 }
 function tabelaLojaHTML(ctx, saldo) {
-  const l = itensLoja(ctx, saldo);
+  const l = itensLoja(ctx, saldo), compra = ctx !== 'consulta'; // na consulta (aba do topo) não há compra
   return `<p class="nota">${l.length} ite${l.length === 1 ? 'm' : 'ns'}.</p><div class="loja-tab"><table>
-    <thead><tr><th>Item</th><th>Categoria</th><th>Preço</th><th>Peso</th><th>Detalhes</th><th>Qtd.</th><th></th></tr></thead>
+    <thead><tr><th>Item</th><th>Categoria</th><th>Preço</th><th>Peso</th><th>Detalhes</th>${compra ? '<th>Qtd.</th><th></th>' : ''}</tr></thead>
     <tbody>${l.map(e => { const caro = custoPc(e) > saldo; return `<tr${caro ? ' class="caro"' : ''}><td><b>${esc(e.nome)}</b></td><td>${esc(e.categoria)}</td><td class="num">${fmtPreco(e)}</td><td class="num">${fmtPeso(e.peso)}</td><td class="det">${esc(detalheItem(e))}</td>
-      <td><input type="number" min="1" value="1" class="loja-q" aria-label="Quantidade de ${esc(e.nome)}"></td>
-      <td><button type="button" class="btn mini" data-loja-comprar="${esc(e.nome)}" data-ctx="${ctx}" ${caro ? 'title="Dinheiro insuficiente"' : ''}>Comprar</button></td></tr>`; }).join('') || '<tr><td colspan="7" class="nota">Nenhum item com esses filtros.</td></tr>'}</tbody></table></div>`;
+      ${compra ? `<td><input type="number" min="1" value="1" class="loja-q" aria-label="Quantidade de ${esc(e.nome)}"></td>
+      <td><button type="button" class="btn mini" data-loja-comprar="${esc(e.nome)}" data-ctx="${ctx}" ${caro ? 'title="Dinheiro insuficiente"' : ''}>Comprar</button></td>` : ''}</tr>`; }).join('') || `<tr><td colspan="${compra ? 7 : 5}" class="nota">Nenhum item com esses filtros.</td></tr>`}</tbody></table></div>`;
 }
 function filtrosLojaHTML(ctx) {
   const f = LOJA_F[ctx];
   return `<div class="loja-filtros">
     <div style="flex:2 1 200px"><label for="lf-q-${ctx}">Buscar</label><input id="lf-q-${ctx}" type="search" data-lf="q" data-ctx="${ctx}" value="${esc(f.q)}" placeholder="Ex.: corda, espada longa" autocomplete="off"></div>
     <div style="flex:1 1 200px"><label for="lf-cat-${ctx}">Categoria</label><select id="lf-cat-${ctx}" data-lf="cat" data-ctx="${ctx}"><option value="">Todas</option>${Object.keys(window.EQUIPAMENTOS || {}).map(k => `<option ${k === f.cat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
-    <label class="lf-pag"><input type="checkbox" data-lf="pagavel" data-ctx="${ctx}" ${f.pagavel ? 'checked' : ''}> Só o que posso pagar</label>
-    <label class="lf-pag"><input type="checkbox" data-lf="prof" data-ctx="${ctx}" ${f.prof ? 'checked' : ''}> Só com proficiência</label>
+    ${ctx === 'consulta' ? '' : `<label class="lf-pag"><input type="checkbox" data-lf="pagavel" data-ctx="${ctx}" ${f.pagavel ? 'checked' : ''}> Só o que posso pagar</label>
+    <label class="lf-pag"><input type="checkbox" data-lf="prof" data-ctx="${ctx}" ${f.prof ? 'checked' : ''}> Só com proficiência</label>`}
   </div>`;
 }
 /** Saldo da ficha em cobre (todas as moedas). */
@@ -744,7 +800,13 @@ function abrirLojaFicha() {
     ${filtrosLojaHTML('ficha')}<div id="loja-res-ficha">${tabelaLojaHTML('ficha', saldo)}</div>`);
   $('#lf-q-ficha').focus();
 }
-const atualizaLoja = ctx => { const r = $('#loja-res-' + ctx); if (!r) return; const saldo = ctx === 'ficha' ? saldoFichaPc(E.ficha) : orcamentoPc() - gastoPc(); r.innerHTML = tabelaLojaHTML(ctx, saldo); };
+const atualizaLoja = ctx => { const r = $('#loja-res-' + ctx); if (!r) return; const saldo = ctx === 'ficha' ? saldoFichaPc(E.ficha) : ctx === 'consulta' ? Infinity : orcamentoPc() - gastoPc(); r.innerHTML = tabelaLojaHTML(ctx, saldo); };
+/** Aba "Catálogo de itens" do topo: a tabela da loja só para consulta (sem comprar). */
+function abrirCatalogoItens() {
+  modal('Catálogo de itens', `<p class="nota">Itens, preços e pesos do Livro do Jogador. Para comprar, use a loja do passo Riqueza ou o botão "Abrir loja" da ficha.</p>
+    ${filtrosLojaHTML('consulta')}<div id="loja-res-consulta">${tabelaLojaHTML('consulta', Infinity)}</div>`);
+  $('#lf-q-consulta').focus();
+}
 // Filtros: atualizam só a tabela (sem redesenhar a tela), para a busca não perder o foco a cada letra.
 document.addEventListener('input', e => {
   const t = e.target; if (t.dataset?.lf === undefined) return;
@@ -816,11 +878,12 @@ function listaMagias() {
   const comLivro = (cls, x) => [...new Set(cls.concat(x?.classesLivro?.[livro] || [], x?.classesLivro?.[LIVRO_PADRAO] || []))];
   const srd = SRD.magias.map(x => porEn[x.nomeEn] ? Object.assign({}, x, { subs: porEn[x.nomeEn].subs, classes: comLivro(x.classes, porEn[x.nomeEn]) }) : x);
   const temSRD = new Set(SRD.magias.map(x => x.nomeEn));
-  const doComp = comp.filter(x => !temSRD.has(x.nomeEn) && !x.noSRD && magiaPermitida(x.origem, livro)).map(x => Object.assign({}, x, { classes: comLivro(x.classes, x), nome: x.origem === 'Livro do Jogador' ? x.nome : x.nome + ' (' + x.origem + ')' }));
+  const doMonge = ME.magias.filter(x => !temSRD.has(x.nomeEn)), enMonge = new Set(doMonge.map(x => x.nomeEn));
+  const doComp = comp.filter(x => !temSRD.has(x.nomeEn) && !enMonge.has(x.nomeEn) && !x.noSRD && magiaPermitida(x.origem, livro)).map(x => Object.assign({}, x, { classes: comLivro(x.classes, x), nome: x.origem === 'Livro do Jogador' ? x.nome : x.nome + ' (' + x.origem + ')' }));
   // Magias trazidas de uma ficha do Firecast que não existem nas listas acima (texto e nome do próprio jogador).
-  const nomes = new Set(srd.concat(extras, doComp).map(x => x.nome));
+  const nomes = new Set(srd.concat(extras, doComp, doMonge).map(x => x.nome));
   const daFicha = (E.ficha?.magiasExtras || []).filter(x => !nomes.has(x.nome)).map(x => Object.assign({ classes: [], escola: '' }, x));
-  return srd.concat(extras, doComp, daFicha);
+  return srd.concat(extras, doComp, doMonge, daFicha);
 }
 
 // ===================== validação por passo =====================
@@ -849,6 +912,10 @@ function pendencias(passo) {
     if (E.nivel > 1 && arr(E.pvRolagens).length < E.nivel - 1) p.push('Role os dados de vida dos níveis acima do 1º.');
     if (E.subclasseId === 'outra' && !E.subclasseOutra.trim()) p.push('Escreva o nome da subclasse e o livro.');
     (c.escolhas || []).forEach(e => { if (!E.classeEscolhas[e.id]) p.push(`Escolha: ${e.label}.`); });
+    if (mongeElemCriacao()) {
+      if (telemCriacao().length < porNivel(ME.truques.qtd, E.nivel)) p.push('Escolha os truques do Iniciado no Caminho.');
+      if (discCriacao().length < porNivel(ME.qtd, E.nivel)) p.push('Escolha as disciplinas elementares.');
+    }
   }
   if (passo === 'atributos' && pontosGastos() > window.COMPRA_PONTOS.total) p.push('Você gastou mais de 27 pontos.');
   if (passo === 'antecedente') {
@@ -1069,7 +1136,7 @@ function telaClasse() {
       ${E.subclasseId === 'outra' ? `<label for="sub-outra">Nome da subclasse${temLivro ? ' (' + esc(E.livroExtra) + ')' : ' e o livro'}</label><input id="sub-outra" value="${esc(E.subclasseOutra)}" placeholder="${temLivro ? 'Nome da subclasse neste livro' : 'Nome da subclasse — livro'}">` : ''}
       ${sc && !sc.aedrim && !sc.srd && sc.id !== 'outra' ? (subComp(c, sc) ? `<p class="nota">Características de ${esc(sc.nome)} (${esc(subComp(c, sc).origem)}), do compêndio embutido.</p>` : `<p class="nota">${esc(sc.livro || 'Livro do Jogador')}: este conteúdo não é aberto, então nenhuma API traz o texto. Carregue seu compêndio abaixo ou registre as características na ficha a partir do livro.</p>`) : ''}
       ${subFeats.length ? `<details ${E.nivel >= c.nivelSub ? 'open' : ''}><summary>Características de ${esc(sc.id === 'outra' ? E.subclasseOutra || sc.nome : sc.nome)}${sc.srd ? ' (Livro do Jogador)' : ''}</summary>${tracosHTML(subFeats.map(f => ({ nome: f.nome + ' (nível ' + f.nivel + ')', texto: f.texto })))}</details>` : ''}
-    </div>${compHTML(c)}`;
+    </div>${disciplinasCriacaoHTML()}${compHTML(c)}`;
   }
   return `<div class="grade"><section>
     <h2>Escolha sua classe</h2>
@@ -1423,6 +1490,7 @@ function construirFicha() {
   add(c.nome, featuresClasse(c, E.nivel).map(f => ({ nome: f.nome + ' [nível ' + f.nivel + ']', texto: f.texto })));
   Object.entries(E.classeEscolhas).forEach(([k, v]) => v && feats.push(`${(c.escolhas || []).find(e => e.id === k)?.label || k}: ${v}`));
   if (E.nivel >= c.nivelSub) add(sc?.nome || c.rotuloSub, featuresSub(sc, E.nivel).map(f => ({ nome: f.nome + ' [nível ' + f.nivel + ']', texto: f.texto })));
+  if (mongeElemCriacao()) { const t = telemCriacao(); if (t.length) feats.push('Truques do Iniciado no Caminho: ' + t.join(', ')); discCriacao().map(discPorNome).filter(Boolean).forEach(d => feats.push(linhaDisciplina(d))); }
   valoresEscolha('talento').forEach(n => { const t = talentosPermitidos().find(x => x.nome === n); if (t) add('Talento', [{ nome: t.nome, texto: (t.prereq ? 'Pré-requisito: ' + t.prereq + '. ' : '') + t.texto }], G.talentos); });
   feats = G.outros;
   add('Antecedente', [a.recurso]);
@@ -1446,19 +1514,19 @@ function construirFicha() {
     antecedente: a.nome, alinhamento: d.alinhamento, divindade: d.divindade || '', xp: 0, livroExtra: E.livroExtra,
     atributos: at, salvaguardas: salv, pericias,
     ca: ca.ca, deslocamento: m(deslocamento()), pvMax: calcularPV(at), pvAtual: calcularPV(at), pvTemp: 0, dadosVida: E.nivel + 'd' + c.dv,
-    inspiracao: false, habConjuracao: hab || '',
+    inspiracao: false, habConjuracao: hab || (mongeElemCriacao() ? 'sab' : ''), // Quatro Elementos: CD de ki = CD de magia com Sabedoria
     ataques: ataquesTexto(at, c), magias: resumoSemEspacos(c, sc, E.nivel).join('\n'),
     espacos: Array.from({ length: 9 }, (_, i) => info.espacos[i] || 0), espacosGastos: {},
     listaMagias: hab ? (sc?.conjuracao && !c.conjuracao ? 'wizard' : c.srd) : '', maxCirculo: info.maxCirculo,
     equipamento: a.equipamento + (E.compras.length ? '\n' + E.compras.map(x => x.qtd + '× ' + x.nome).join(', ') : ''),
-    moedas, grimorio: grimorioCriacao(),
+    moedas, grimorio: (g => (g.extras = g.extras.concat(extrasDisciplinas(discCriacao(), telemCriacao())), g))(grimorioCriacao()),
     proficiencias: profs.join('\n'),
     idiomas: [...id.fixos, ...E.idiomas.filter(Boolean)].join(', ') + '. ' + textoAlfabetizacao(),
     caracRaca: G.raca.join('\n\n'), caracClasse: G.classe.join('\n\n'), caracTalentos: G.talentos.join('\n\n'),
     caracteristicas: G.outros.join('\n\n') + (ca.nota ? '\n\nCA: ' + ca.nota : ''),
     tracosPersonalidade: d.tracos, ideais: d.ideais, vinculos: d.vinculos, defeitos: d.defeitos,
     idade: d.idade, altura: d.altura, peso: d.peso, aparencia: d.aparencia, historia: d.historia, notas: '',
-    criacao: { racaId: E.racaId, subracaId: E.subracaId, classeId: E.classeId, subclasseId: (E.nivel >= c.nivelSub && E.subclasseId) || '', subclasseOutra: E.subclasseOutra || '', antecedenteId: E.antecedenteId, pontos: E.pontos, opcionais: arr(E.opcionais) }
+    criacao: { racaId: E.racaId, subracaId: E.subracaId, classeId: E.classeId, subclasseId: (E.nivel >= c.nivelSub && E.subclasseId) || '', subclasseOutra: E.subclasseOutra || '', antecedenteId: E.antecedenteId, pontos: E.pontos, disciplinas: discCriacao(), truquesElem: telemCriacao(), opcionais: arr(E.opcionais) }
   };
 }
 
@@ -1709,9 +1777,10 @@ const BM = { q: '', lista: 'pode', circ: 'pode', escola: '', ritual: false };
 /** Nome da lista de magias (chave do Livro do Jogador, ex.: 'wizard') para mostrar no filtro. */
 const nomeLista = k => (window.CLASSES.find(c => c.srd === k) || {}).nome || k;
 function resultadosBusca(f) {
-  const d = dadosGrimorio(f), ja = new Set(d.conhecidas.filter(x => !x.auto).map(x => x.nome));
-  const pode = new Set(d.disponiveis.filter(x => d.modo !== 'todas' || x.nivel === 0).map(x => x.nome));
-  const max = d.info?.maxCirculo ?? 9, q = BM.q.trim().toLowerCase();
+  // Consulta (aba do topo): não depende de ficha; mostra todas as magias com os filtros.
+  const d = BM.consulta ? null : dadosGrimorio(f), ja = new Set(d ? d.conhecidas.filter(x => !x.auto).map(x => x.nome) : []);
+  const pode = new Set(d ? d.disponiveis.filter(x => d.modo !== 'todas' || x.nivel === 0).map(x => x.nome) : []);
+  const max = d?.info?.maxCirculo ?? 9, q = BM.q.trim().toLowerCase();
   return listaMagias().filter(x => !ja.has(x.nome)
     && (BM.lista === 'pode' ? pode.has(x.nome) : BM.lista === 'todas' || x.classes.includes(BM.lista))
     && (BM.circ === 'pode' ? x.nivel <= max : BM.circ === 'todos' || x.nivel === Number(BM.circ))
@@ -1724,13 +1793,13 @@ function listaBuscaHTML(f) {
   return `<p class="nota">${r.length} magia${r.length === 1 ? '' : 's'} encontrada${r.length === 1 ? '' : 's'}${r.length > 200 ? ' (mostrando as 200 primeiras; refine a busca)' : ''}.</p>
     <div class="bm-res">${r.slice(0, 200).map(x => `<div class="bm-it"><button type="button" class="info-mag" data-mag-info="${esc(x.nome)}" aria-label="Descrição de ${esc(x.nome)}" title="Descrição">i</button>
       <span class="bm-n">${esc(x.nome)} <span class="nota">${x.nivel ? x.nivel + 'º' : 'Truque'} · ${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></span>
-      <button type="button" class="btn mini" data-bm-add="${esc(x.nome)}">Adicionar</button></div>`).join('') || '<p class="nota">Nenhuma magia com esses filtros.</p>'}</div>`;
+      ${BM.consulta ? '' : `<button type="button" class="btn mini" data-bm-add="${esc(x.nome)}">Adicionar</button>`}</div>`).join('') || '<p class="nota">Nenhuma magia com esses filtros.</p>'}</div>`;
 }
 function abrirBuscaMagias() {
   const f = E.ficha, d = dadosGrimorio(f), max = d.info?.maxCirculo ?? 9;
   // Sem conjuração pela classe não há "as que posso pegar": a busca já abre em todas as listas e círculos.
   const livre = !conjuraPelaClasse(f);
-  Object.assign(BM, { q: '', lista: livre ? 'todas' : 'pode', circ: livre ? 'todos' : 'pode', escola: '', ritual: false });
+  Object.assign(BM, { q: '', lista: livre ? 'todas' : 'pode', circ: livre ? 'todos' : 'pode', escola: '', ritual: false, consulta: false });
   const listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))];
   const escolas = [...new Set(listaMagias().map(x => x.escola).filter(Boolean))].sort();
   modal('Adicionar magia', `<div class="bm-filtros">
@@ -1746,6 +1815,25 @@ function abrirBuscaMagias() {
 }
 // Eventos da janela de busca: registrados uma vez só (o corpo da janela é reaproveitado por outras janelas).
 const atualBusca = () => { const r = $('#bm-lista-res'); if (r) r.innerHTML = listaBuscaHTML(E.ficha); };
+/** Aba "Lista de magias" do topo: a mesma busca, para consulta (todas as listas e círculos, sem adicionar). */
+function abrirListaMagias() {
+  Object.assign(BM, { q: '', lista: 'todas', circ: 'todos', escola: '', ritual: false, consulta: true });
+  const listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))];
+  const escolas = [...new Set(listaMagias().map(x => x.escola).filter(Boolean))].sort();
+  modal('Lista de magias', `<div class="bm-filtros">
+      <div style="flex:2 1 220px"><label for="bm-q">Buscar pelo nome</label><input id="bm-q" type="search" placeholder="Ex.: Bola de Fogo" autocomplete="off"></div>
+      <div><label for="bm-lista">Lista</label><select id="bm-lista"><option value="todas" selected>Todas as listas</option>${listas.map(k => `<option value="${esc(k)}">${esc(nomeLista(k))}</option>`).join('')}</select></div>
+      <div><label for="bm-circ">Círculo</label><select id="bm-circ"><option value="todos" selected>Qualquer</option><option value="0">Truques</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}">${n}º círculo</option>`).join('')}</select></div>
+      <div><label for="bm-esc">Escola</label><select id="bm-esc"><option value="">Todas</option>${escolas.map(e => `<option>${esc(e)}</option>`).join('')}</select></div>
+      <label class="bm-rit"><input type="checkbox" id="bm-rit"> Só rituais</label>
+    </div>
+    <p class="nota">Livro do Jogador, Aedrim${(E.ficha?.livroExtra || E.livroExtra) && (E.ficha?.livroExtra || E.livroExtra) !== 'Nenhum' ? ' e ' + esc(E.ficha?.livroExtra || E.livroExtra) : ''}. Clique no i para ver a descrição.</p>
+    <div id="bm-lista-res">${listaBuscaHTML(E.ficha)}</div>`);
+  $('#bm-q').focus();
+}
+// Botões da aba de consulta do topo (fora do #app, então têm tratador próprio).
+$('#consulta-itens').addEventListener('click', abrirCatalogoItens);
+$('#consulta-magias').addEventListener('click', abrirListaMagias);
 $('#modal-corpo').addEventListener('input', e => {
   const t = e.target; if (!$('#bm-lista-res')) return;
   if (t.id === 'bm-q') BM.q = t.value; else if (t.id === 'bm-lista') BM.lista = t.value; else if (t.id === 'bm-circ') BM.circ = t.value;
@@ -2085,6 +2173,35 @@ function periciasDoLvl(f, c, k, sc, nova, novaSub) {
   if (ps && (k === ps.nivel || (novaSub && k >= ps.nivel))) for (let i = 0; i < ps.qtd; i++) slots.push({ rotulo: ps.nome, de: ps.de, dobro: ps.dobro });
   return { slots, qEx: (ESPECIALIZACAO[c.id] || {})[k] || 0 };
 }
+/**
+ * Disciplinas elementares no LVL UP (Monge dos Quatro Elementos): o que muda ao chegar no nível k.
+ * Devolve null se nada muda. LVL.disc/LVL.telem começam com o que a ficha já tem; o jogador marca as
+ * novas e pode trocar UMA disciplina conhecida (regra da tradição). Truques não são trocados.
+ */
+function discDoLvl(f, c, k, sc, novaSub) {
+  if (!c || !sc || !ehMongeElem(c.id, sc.id) || k < 3) return null;
+  const qd = porNivel(ME.qtd, k), qt = porNivel(ME.truques.qtd, k);
+  const mudaD = novaSub || qd !== porNivel(ME.qtd, k - 1), mudaT = novaSub || qt !== porNivel(ME.truques.qtd, k - 1);
+  if (!mudaD && !mudaT) return null;
+  const conhecidas = arr(f.criacao?.disciplinas), truques = arr(f.criacao?.truquesElem);
+  if (!Array.isArray(LVL.disc)) LVL.disc = conhecidas.slice();
+  if (!Array.isArray(LVL.telem)) LVL.telem = truques.slice();
+  return { qd, qt, mudaD, mudaT, conhecidas, truques, removidas: conhecidas.filter(n => !LVL.disc.includes(n)) };
+}
+function discLvlHTML(dl, k) {
+  if (!dl) return '';
+  let h = `<fieldset class="lvl-asi"><legend>Disciplinas elementares (Monge ${k})</legend>`;
+  if (dl.mudaT) h += `<h4>Truques do Iniciado no Caminho (${LVL.telem.length} de ${dl.qt})</h4>${caixasDisciplinas(ME.truques.opcoes.map(n => ({ nome: n, truque: true })), LVL.telem, dl.qt, 'data-lvl-telem')}`;
+  if (dl.mudaD) h += `<h4>Disciplinas (${LVL.disc.length} de ${dl.qd})</h4>
+    <p class="nota">As que você já conhece vêm marcadas. Você pode desmarcar uma delas para trocar por outra.${porNivel(ME.kiMax, k) ? ' Máximo de ki por magia elemental: ' + porNivel(ME.kiMax, k) + '.' : ''}</p>
+    ${caixasDisciplinas(ME.disciplinas.filter(d => d.nivel <= k), LVL.disc, dl.qd, 'data-lvl-disc')}`;
+  return h + '</fieldset>';
+}
+/** O que falta escolher nas disciplinas da janela LVL UP. */
+const faltaDiscLvl = dl => !dl ? [] : [
+  dl.mudaT && (LVL.telem.length < dl.qt || dl.truques.some(n => !LVL.telem.includes(n))) && 'escolha os truques do Iniciado no Caminho',
+  dl.mudaD && LVL.disc.length < dl.qd && 'escolha as disciplinas elementares',
+  dl.mudaD && dl.removidas.length > 1 && 'troque no máximo uma disciplina conhecida'].filter(Boolean);
 /** HTML das escolhas de perícia/Especialização da janela LVL UP (a Especialização só abre após as perícias). */
 function periciasLvlHTML(f, c, k, pl) {
   if (!pl.slots.length && !pl.qEx) return '';
@@ -2173,6 +2290,8 @@ function levelUpHTML(f) {
   // 3b. novas perícias e Especialização deste nível
   const pl = periciasDoLvl(f, c, k, sc, nova, precisaSub);
   html += periciasLvlHTML(f, c, k, pl);
+  const dl = discDoLvl(f, c, k, sc, precisaSub);
+  html += discLvlHTML(dl, k);
   // 4. aumento de atributo OU talento
   const asi = (NIVEIS_ASI[c.id] || NIVEIS_ASI.padrao).includes(k), tal = talentosPermitidos();
   if (asi) {
@@ -2196,7 +2315,7 @@ function levelUpHTML(f) {
     ${ganhos.length ? `<ul class="tracos">${ganhos.map(g => `<li><b>${esc(g.nome)}</b> (${esc(g.fonte)})</li>`).join('')}</ul>` : '<p class="nota">Nenhuma característica nova listada para este nível.</p>'}`;
   const falta = [!rolLvl() && 'role o dado de vida', asi && LVL.asiTipo === 'tal' && !LVL.tal && 'escolha o talento', asi && LVL.asiTipo === 'atr' && (!LVL.a || (LVL.modo === '11' && (!LVL.b || LVL.b === LVL.a))) && 'escolha os atributos',
     LVL.prof.slice(0, pl.slots.length).filter(Boolean).length < pl.slots.length && 'escolha as novas perícias',
-    LVL.ex.slice(0, pl.qEx).filter(Boolean).length < pl.qEx && 'escolha a Especialização'].filter(Boolean);
+    LVL.ex.slice(0, pl.qEx).filter(Boolean).length < pl.qEx && 'escolha a Especialização', ...faltaDiscLvl(dl)].filter(Boolean);
   return html + `${falta.length ? `<p class="nota">Falta: ${falta.join(', ')}.</p>` : ''}<button type="button" class="btn pri" id="lvl-ok" ${falta.length ? 'disabled' : ''}>Subir para o nível ${n}</button>`;
 }
 /**
@@ -2250,6 +2369,19 @@ function aplicarLevelUp(f) {
   ex.forEach(p => { if (p in f.pericias || TODAS_PERICIAS.includes(p)) f.pericias[p] = 2;
     else f.proficiencias = (f.proficiencias || '').replace(/\s+$/, '') + '\nEspecialização (bônus de proficiência dobrado): ' + p; });
   if (ex.length) extras.push(`Especialização (${c.nome} ${k}): ${ex.join(', ')}`);
+  // 2d. disciplinas elementares (Monge dos Quatro Elementos): novas, trocada e magias que entram na ficha
+  const dl = discDoLvl(f, c, k, sc, novaSub);
+  if (dl) {
+    const novasD = LVL.disc.filter(n => !dl.conhecidas.includes(n)), novosT = LVL.telem.filter(n => !dl.truques.includes(n));
+    f.criacao = Object.assign({}, f.criacao, { disciplinas: LVL.disc.slice(), truquesElem: LVL.telem.slice() });
+    if (novosT.length) extras.push('Truques do Iniciado no Caminho: ' + novosT.join(', '));
+    dl.removidas.forEach(n => extras.push(`Disciplina elemental trocada: ${n} saiu.`));
+    novasD.map(discPorNome).filter(Boolean).forEach(d => extras.push(linhaDisciplina(d)));
+    const g = grim(f), fora = new Set(dl.removidas.map(n => `Disciplina: ${n} (${discPorNome(n)?.ki} ki)`));
+    g.extras = arr(g.extras).filter(x => !fora.has(x.fonte));
+    extrasDisciplinas(novasD, novosT).forEach(x => { if (!g.extras.some(y => y.nome === x.nome) && !g.conhecidas.includes(x.nome)) g.extras.push(x); });
+    if (!f.habConjuracao) f.habConjuracao = 'sab';
+  }
   // 3. pontos de vida: dado rolado + Con, mínimo 1; se o modificador de Con subiu, ajusta os níveis anteriores
   const conDepois = mod(Number(f.atributos.con) || 10);
   let ganho = Math.max(1, rolLvl() + conDepois) + (conDepois - conAntes) * (n - 1);
@@ -2465,8 +2597,8 @@ document.addEventListener('change', ev => {
   }
   if (t.closest?.('#modal') && ['lvl-classe', 'lvl-nova', 'lvl-sub', 'asi-modo', 'asi-a', 'asi-b'].includes(t.id) || t.name === 'asi-tipo') {
     lerLvl();
-    if (t.id === 'lvl-classe') { LVL.alvo = t.value; LVL.sub = ''; LVL.nova = ''; LVL.prof = []; LVL.ex = []; }
-    else if (t.id === 'lvl-sub') { LVL.prof = []; LVL.ex = []; }
+    if (t.id === 'lvl-classe') { LVL.alvo = t.value; LVL.sub = ''; LVL.nova = ''; LVL.prof = []; LVL.ex = []; LVL.disc = null; LVL.telem = null; }
+    else if (t.id === 'lvl-sub') { LVL.prof = []; LVL.ex = []; LVL.disc = null; LVL.telem = null; }
     else if (t.id === 'lvl-nova') LVL.nova = t.value;
     else if (t.id === 'asi-modo') { LVL.modo = t.value; LVL.a = ''; LVL.b = ''; }
     else if (t.name === 'asi-tipo') LVL.asiTipo = t.value;

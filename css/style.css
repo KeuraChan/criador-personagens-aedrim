@@ -303,3 +303,14 @@ header,.passos{animation:surgir .6s ease both}
 .loja-tab tr.caro td{opacity:.55}
 .loja-tab tr:hover td{background:var(--bg3)}
 #modal .caixa:has(.loja-tab){max-width:1000px}
+/* Aba de consulta do topo (catálogo de itens e lista de magias) */
+.top{position:relative}
+.top .consulta{position:absolute;top:18px;right:max(5vw,16px);display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:700px){.top .consulta{position:static;margin:0 0 10px}}
+/* Disciplinas elementares (Monge dos Quatro Elementos) */
+.disc-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;margin:6px 0 12px}
+.disc-lista .disc{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;border:1px solid var(--linha,#3a2a2a);border-radius:8px;padding:8px;font-weight:400;cursor:pointer}
+.disc-lista .disc:has(input:checked){border-color:var(--acento,#b3262f)}
+.disc-lista .disc:has(input:disabled){opacity:.6;cursor:default}
+.disc-lista .disc-txt{font-size:.88em;opacity:.85}
+.disc-lista .info-mag{margin-left:4px}
