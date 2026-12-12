@@ -2,6 +2,12 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.0.12
+- Aba de consulta no topo: "Catálogo de itens" e "Lista de magias", com busca e filtros, em qualquer passo.
+- Monge dos Quatro Elementos (rework de Aedrim): escolha de disciplinas elementares e truques do Iniciado no Caminho na criação e no LVL UP; as magias das disciplinas entram sozinhas na ficha. Segue a versão de 12/12 do documento (Avatar dos Elementos no 17º nível).
+- Todas as caixinhas viraram bolinhas coloridas, como os espaços de magia.
+- Busca de magias mostra só as listas que têm magias.
+
 ## 1.0.11
 - Loja: filtro "Só com proficiência" (ligado por padrão). Nada é bloqueado e não há aviso: é só desmarcar para ver tudo.
 - Constructo pode comprar armadura na loja (aparece só o lembrete da regra da raça).
