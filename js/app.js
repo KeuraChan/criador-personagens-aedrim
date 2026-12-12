@@ -1800,7 +1800,9 @@ function abrirBuscaMagias() {
   // Sem conjuração pela classe não há "as que posso pegar": a busca já abre em todas as listas e círculos.
   const livre = !conjuraPelaClasse(f);
   Object.assign(BM, { q: '', lista: livre ? 'todas' : 'pode', circ: livre ? 'todos' : 'pode', escola: '', ritual: false, consulta: false });
-  const listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))];
+  // Só as listas que têm magias: Bárbaro, Guerreiro, Ladino e Monge não têm lista própria (as subclasses
+  // conjuradoras deles, como Cavaleiro Arcano e Ladrão Arcano, usam a lista do Mago, que continua aqui).
+  const todasMag = listaMagias(), listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))].filter(k => todasMag.some(x => x.classes.includes(k)));
   const escolas = [...new Set(listaMagias().map(x => x.escola).filter(Boolean))].sort();
   modal('Adicionar magia', `<div class="bm-filtros">
       <div style="flex:2 1 220px"><label for="bm-q">Buscar pelo nome</label><input id="bm-q" type="search" placeholder="Ex.: Bola de Fogo" autocomplete="off"></div>
@@ -1818,7 +1820,9 @@ const atualBusca = () => { const r = $('#bm-lista-res'); if (r) r.innerHTML = li
 /** Aba "Lista de magias" do topo: a mesma busca, para consulta (todas as listas e círculos, sem adicionar). */
 function abrirListaMagias() {
   Object.assign(BM, { q: '', lista: 'todas', circ: 'todos', escola: '', ritual: false, consulta: true });
-  const listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))];
+  // Só as listas que têm magias: Bárbaro, Guerreiro, Ladino e Monge não têm lista própria (as subclasses
+  // conjuradoras deles, como Cavaleiro Arcano e Ladrão Arcano, usam a lista do Mago, que continua aqui).
+  const todasMag = listaMagias(), listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))].filter(k => todasMag.some(x => x.classes.includes(k)));
   const escolas = [...new Set(listaMagias().map(x => x.escola).filter(Boolean))].sort();
   modal('Lista de magias', `<div class="bm-filtros">
       <div style="flex:2 1 220px"><label for="bm-q">Buscar pelo nome</label><input id="bm-q" type="search" placeholder="Ex.: Bola de Fogo" autocomplete="off"></div>
