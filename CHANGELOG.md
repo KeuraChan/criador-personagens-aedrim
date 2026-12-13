@@ -2,6 +2,11 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.0.13
+- Notas da ficha ("Recursos da classe e anotações" e "Notas"): prévia do texto e link "VER MAIS..." que abre uma janela grande com rolagem (editável com a ficha destravada).
+- Filtro "Livro" nas magias: na criação e no "Adicionar magia", só os livros do personagem; na aba "Lista de magias", também todas as expansões.
+- "+ Nova Magia": criar uma magia do zero no "Adicionar magia" da ficha (vai junto no XML e no PDF).
+
 ## 1.0.12
 - Aba de consulta no topo: "Catálogo de itens" e "Lista de magias", com busca e filtros, em qualquer passo.
 - Monge dos Quatro Elementos (rework de Aedrim): escolha de disciplinas elementares e truques do Iniciado no Caminho na criação e no LVL UP; as magias das disciplinas entram sozinhas na ficha. Segue a versão de 12/12 do documento (Avatar dos Elementos no 17º nível).
