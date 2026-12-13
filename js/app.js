@@ -1597,9 +1597,9 @@ function telaFicha() {
    */
   const notaHTML = (campo, rot, h) => travada
     ? `<div><label>${rot}</label><div class="nota-previa" id="f-${campo}" style="max-height:${h + 40}px">${esc(f[campo]) || '<span class="nota">Nada escrito ainda.</span>'}</div>
-       <div data-livre><button type="button" class="btn mini" data-nota-ver="${campo}" data-rot="${esc(rot)}">Ver mais</button></div></div>`
+       <div data-livre><button type="button" class="link-ver" data-nota-ver="${campo}" data-rot="${esc(rot)}">(ver mais...)</button></div></div>`
     : `<div><label for="f-${campo}">${rot}</label><textarea id="f-${campo}" data-f="${campo}" style="min-height:${h}px">${esc(f[campo])}</textarea>
-       <div><button type="button" class="btn mini" data-nota-ver="${campo}" data-rot="${esc(rot)}">Ver mais (janela grande)</button></div></div>`;
+       <div><button type="button" class="link-ver" data-nota-ver="${campo}" data-rot="${esc(rot)}">(ver mais...)</button></div></div>`;
   const ta = (campo, rot, h = 110) => `<div><label for="f-${campo}">${rot}</label><textarea id="f-${campo}" data-f="${campo}" style="min-height:${h}px">${esc(f[campo])}</textarea></div>`;
   // Barra: exportações agrupadas num menu (<details> funciona sem JavaScript extra e com teclado);
   // cadeado e LVL UP! ficam no canto direito, sempre à mão durante o jogo.

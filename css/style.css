@@ -334,3 +334,7 @@ textarea.nota-grande{width:100%;height:70vh;max-height:none;box-sizing:border-bo
 /* Formulário "Nova magia" */
 .nm-form{border:1px solid var(--bg3);border-radius:8px;padding:12px;margin:8px 0}
 .nm-form textarea{width:100%;box-sizing:border-box}
+/* "(ver mais...)" das notas: link azul (pedido de Keura) */
+.link-ver{background:none;border:0;padding:2px 0;margin:2px 0 0;color:light-dark(#1a5fb4,#7ab4ff);text-decoration:underline;cursor:pointer;font:inherit;font-size:.92em;min-height:0;width:auto}
+.link-ver:hover{color:light-dark(#0d3f80,#a8ccff)}
+.link-ver:focus-visible{outline:2px solid currentColor;outline-offset:2px}
