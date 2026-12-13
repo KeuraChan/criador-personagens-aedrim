@@ -1859,7 +1859,7 @@ function abrirBuscaMagias() {
       <div><label for="bm-esc">Escola</label><select id="bm-esc"><option value="">Todas</option>${escolas.map(e => `<option>${esc(e)}</option>`).join('')}</select></div>
       <label class="bm-rit"><input type="checkbox" id="bm-rit"> Só rituais</label>
     </div>
-    <div class="linha"><button type="button" class="btn" id="nm-abrir" aria-expanded="false">✚ Nova magia (criar do zero)</button></div>
+    <div><button type="button" class="btn mini nm-abrir" id="nm-abrir" aria-expanded="false" title="Criar uma magia do zero">+ Nova Magia</button></div>
     <form id="nm-form" class="nm-form" hidden>
       <p class="nota">Para magias que não estão em nenhum livro do site (do mestre, de um item, de outro material). Ela entra nas magias da ficha e vai junto no XML e no PDF.</p>
       <div class="linha">
