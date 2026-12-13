@@ -370,6 +370,21 @@ function disciplinasCriacaoHTML() {
     <h4>Disciplinas (${disc.length} de ${qd})</h4>
     ${caixasDisciplinas(ME.disciplinas.filter(d => d.nivel <= E.nivel), disc, qd, 'data-disc')}</div>`;
 }
+// "Ver mais" das notas da ficha: janela grande com rolagem. Destravada, dá para editar ali mesmo
+// (o campo tem data-f, então grava como o da ficha); ao fechar, a ficha é redesenhada com o texto novo.
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-nota-ver]'); if (!b) return;
+  e.stopImmediatePropagation();
+  const campo = b.dataset.notaVer, f = E.ficha, travada = E.travada !== false;
+  modal(b.dataset.rot, travada
+    ? `<div class="nota-grande">${esc(f[campo]) || '<span class="nota">Nada escrito ainda.</span>'}</div>`
+    : `<textarea class="nota-grande" id="nota-grande" data-f="${campo}" aria-label="${esc(b.dataset.rot)}">${esc(f[campo])}</textarea>`);
+  $('#modal').classList.add('larga'); $('#nota-grande')?.focus();
+  const ao = new MutationObserver(() => { if ($('#modal').hidden) { ao.disconnect(); $('#modal').classList.remove('larga'); if (!travada) render(true); } });
+  ao.observe($('#modal'), { attributes: true, attributeFilter: ['hidden'] });
+}, true);
+// Filtro "Livro" do painel de magias da criação.
+document.addEventListener('change', e => { if (e.target.id !== 'mag-livro') return; e.stopImmediatePropagation(); E.magLivro = e.target.value; salvar(); render(true); }, true);
 // Caixinhas das disciplinas (criação e LVL UP). Em captura, para não cair no tratador geral de "change".
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset || {};
@@ -868,23 +883,30 @@ function linhaAtaque(e, at, pb, profTexto) {
  * Para magias que estão nos dois, fica a versão traduzida do SRD, mas com as listas de subclasse do
  * compêndio (magias de domínio, juramento e patrono), que o SRD não traz.
  */
-function listaMagias() {
+function listaMagias(todosLivros = false) {
+  // todosLivros: só a consulta (aba "Lista de magias") usa, para ver as magias de todas as expansões.
   const aed = { Bardo: 'bard', Bruxo: 'warlock', Clérigo: 'cleric', Druida: 'druid', Feiticeiro: 'sorcerer', Guardi: 'ranger', Mago: 'wizard', Paladino: 'paladin' };
-  const extras = window.AEDRIM_EXTRAIDO.magias.map(x => ({ nome: x.nome + ' (Aedrim)', nivel: x.nivel || 0, escola: x.escola, classes: Object.entries(aed).filter(([k]) => x.classes.includes(k)).map(([, v]) => v), texto: x.texto }));
+  const extras = window.AEDRIM_EXTRAIDO.magias.map(x => ({ nome: x.nome + ' (Aedrim)', livro: 'Aedrim', nivel: x.nivel || 0, escola: x.escola, classes: Object.entries(aed).filter(([k]) => x.classes.includes(k)).map(([, v]) => v), texto: x.texto }));
   const livro = E.ficha?.livroExtra || E.livroExtra;
   const comp = COMP?.magias || [];
   const porEn = {}; comp.forEach(x => porEn[x.nomeEn] = x);
   // Listas de classe que só valem com o livro escolhido (ex.: Tasha põe o Artífice e as listas expandidas).
-  const comLivro = (cls, x) => [...new Set(cls.concat(x?.classesLivro?.[livro] || [], x?.classesLivro?.[LIVRO_PADRAO] || []))];
-  const srd = SRD.magias.map(x => porEn[x.nomeEn] ? Object.assign({}, x, { subs: porEn[x.nomeEn].subs, classes: comLivro(x.classes, porEn[x.nomeEn]) }) : x);
+  const comLivro = (cls, x) => [...new Set(cls.concat(todosLivros ? Object.values(x?.classesLivro || {}).flat() : [], x?.classesLivro?.[livro] || [], x?.classesLivro?.[LIVRO_PADRAO] || []))];
+  const srd = SRD.magias.map(x => Object.assign({ livro: 'Livro do Jogador' }, x, porEn[x.nomeEn] ? { subs: porEn[x.nomeEn].subs, classes: comLivro(x.classes, porEn[x.nomeEn]) } : {}));
   const temSRD = new Set(SRD.magias.map(x => x.nomeEn));
-  const doMonge = ME.magias.filter(x => !temSRD.has(x.nomeEn)), enMonge = new Set(doMonge.map(x => x.nomeEn));
-  const doComp = comp.filter(x => !temSRD.has(x.nomeEn) && !enMonge.has(x.nomeEn) && !x.noSRD && magiaPermitida(x.origem, livro)).map(x => Object.assign({}, x, { classes: comLivro(x.classes, x), nome: x.origem === 'Livro do Jogador' ? x.nome : x.nome + ' (' + x.origem + ')' }));
+  const doMonge = ME.magias.filter(x => !temSRD.has(x.nomeEn)).map(x => Object.assign({ livro: 'Aedrim' }, x)), enMonge = new Set(doMonge.map(x => x.nomeEn));
+  const doComp = comp.filter(x => !temSRD.has(x.nomeEn) && !enMonge.has(x.nomeEn) && !x.noSRD && (todosLivros || magiaPermitida(x.origem, livro))).map(x => Object.assign({}, x, { livro: x.origem, classes: comLivro(x.classes, x), nome: x.origem === 'Livro do Jogador' ? x.nome : x.nome + ' (' + x.origem + ')' }));
   // Magias trazidas de uma ficha do Firecast que não existem nas listas acima (texto e nome do próprio jogador).
   const nomes = new Set(srd.concat(extras, doComp, doMonge).map(x => x.nome));
-  const daFicha = (E.ficha?.magiasExtras || []).filter(x => !nomes.has(x.nome)).map(x => Object.assign({ classes: [], escola: '' }, x));
+  const daFicha = (E.ficha?.magiasExtras || []).filter(x => !nomes.has(x.nome)).map(x => Object.assign({ classes: [], escola: '', livro: LIVRO_JOGADOR }, x));
   return srd.concat(extras, doComp, doMonge, daFicha);
 }
+
+/** "Livro" das magias criadas pelo jogador ou trazidas de uma ficha do Firecast. */
+const LIVRO_JOGADOR = 'Criadas pelo jogador';
+/** Livros que aparecem numa lista de magias, na ordem: Livro do Jogador, Aedrim, os outros e as do jogador. */
+const livrosDe = lista => { const ordem = ['Livro do Jogador', 'Aedrim']; const l = [...new Set(lista.map(x => x.livro).filter(Boolean))];
+  return l.sort((a, b) => (ordem.indexOf(a) + 1 || 50) - (ordem.indexOf(b) + 1 || 50) || (a === LIVRO_JOGADOR) - (b === LIVRO_JOGADOR) || a.localeCompare(b)); };
 
 // ===================== validação por passo =====================
 /**
@@ -1315,6 +1337,8 @@ function pendenciasMagia() {
 /** Lista de caixas de magia com contador; as não marcadas travam quando o limite é atingido. */
 function caixasMagia(fonte, tipo, opcoes, sel, max, titulo) {
   const cheio = sel.length >= max;
+  // Filtro "Livro" do painel: esconde as de outros livros, mas nunca as já marcadas.
+  opcoes = opcoes.filter(x => !E.magLivro || x.livro === E.magLivro || sel.includes(x.nome));
   return `<div class="mag-escolha"><h4>${esc(titulo)} <span class="nota">(${sel.length} de ${max})</span></h4>
     <div class="mag-lista">${opcoes.map(x => { const on = sel.includes(x.nome);
       return `<label title="${esc((x.texto || '').slice(0, 300))}"><input type="checkbox" data-magc="${esc(fonte)}" data-magt="${tipo}" value="${esc(x.nome)}" ${on ? 'checked' : ''} ${!on && cheio ? 'disabled' : ''}> <button type="button" class="info-mag" data-mag-info="${esc(x.nome)}" aria-label="Descrição de ${esc(x.nome)}" title="Descrição">i</button><span class="mag-txt"><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span> <span class="nota">${x.nivel ? x.nivel + 'º · ' : ''}${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></span></label>`; }).join('') || '<p class="nota">Nenhuma magia disponível.</p>'}</div></div>`;
@@ -1322,7 +1346,11 @@ function caixasMagia(fonte, tipo, opcoes, sel, max, titulo) {
 /** Painel "Magias" do passo 5: as da classe e as de talentos/traços de raça. */
 function magiasPassoHTML() {
   const lc = limitesMagiaClasse(), fontes = fontesMagiaCriacao(); if (!lc && !fontes.length) return '';
-  let h = '<div class="painel"><h3 style="margin-top:0">Magias</h3><p class="nota">Toque no ⓘ ou aperte e segure sobre uma magia para ler a descrição inteira; passando o mouse aparece o começo. Você pode trocar as magias depois, na ficha.</p>';
+  const livros = livrosDe(listaMagias());
+  if (E.magLivro && !livros.includes(E.magLivro)) E.magLivro = '';
+  let h = '<div class="painel"><h3 style="margin-top:0">Magias</h3>'
+    + `<div class="linha"><div><label for="mag-livro">Livro</label><select id="mag-livro"><option value="">Todos os livros do personagem</option>${livros.map(l => `<option ${E.magLivro === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>`
+    + '<p class="nota">Toque no ⓘ ou aperte e segure sobre uma magia para ler a descrição inteira; passando o mouse aparece o começo. Você pode trocar as magias depois, na ficha.</p>';
   if (lc) { const e = escMag('classe'), c = classe();
     if (lc.truques) h += caixasMagia('classe', 't', magiasDaLista(lc.lista, 0), e.truques, lc.truques, `Truques de ${c.nome}`);
     if (lc.magias) h += caixasMagia('classe', 'm', magiasDaLista(lc.lista, lc.maxCirculo, 1), e.magias, lc.magias, `${lc.rotulo} (até o ${lc.maxCirculo}º círculo)`);
@@ -1563,6 +1591,15 @@ function telaFicha() {
   // E.travada só é false depois que o jogador clica em "Destravar para editar".
   const travada = E.travada !== false;
   const inp = (campo, rot, extra = '') => `<div><label for="f-${campo}">${rot}</label><input id="f-${campo}" data-f="${campo}" value="${esc(f[campo])}" ${extra}></div>`;
+  /**
+   * Notas com "Ver mais" (pedido de Keura): travada, mostra o texto com quebras de linha e corta o
+   * excesso; destravada, é o campo de texto normal. Nos dois casos "Ver mais" abre uma janela grande.
+   */
+  const notaHTML = (campo, rot, h) => travada
+    ? `<div><label>${rot}</label><div class="nota-previa" id="f-${campo}" style="max-height:${h + 40}px">${esc(f[campo]) || '<span class="nota">Nada escrito ainda.</span>'}</div>
+       <div data-livre><button type="button" class="btn mini" data-nota-ver="${campo}" data-rot="${esc(rot)}">Ver mais</button></div></div>`
+    : `<div><label for="f-${campo}">${rot}</label><textarea id="f-${campo}" data-f="${campo}" style="min-height:${h}px">${esc(f[campo])}</textarea>
+       <div><button type="button" class="btn mini" data-nota-ver="${campo}" data-rot="${esc(rot)}">Ver mais (janela grande)</button></div></div>`;
   const ta = (campo, rot, h = 110) => `<div><label for="f-${campo}">${rot}</label><textarea id="f-${campo}" data-f="${campo}" style="min-height:${h}px">${esc(f[campo])}</textarea></div>`;
   // Barra: exportações agrupadas num menu (<details> funciona sem JavaScript extra e com teclado);
   // cadeado e LVL UP! ficam no canto direito, sempre à mão durante o jogo.
@@ -1625,8 +1662,8 @@ function telaFicha() {
            em vez de virar uma tira estreita e comprida na terceira coluna. -->
       <div class="anot-magias">
         <div class="anot">
-          ${ta('magias', 'Recursos da classe e anotações', 140)}
-          ${ta('notas', 'Notas', 100)}
+          ${notaHTML('magias', 'Recursos da classe e anotações', 140)}
+          ${notaHTML('notas', 'Notas', 100)}
         </div>
         <section class="bloco-magias" aria-label="Magias">
           <h4>Magias</h4>
@@ -1773,7 +1810,17 @@ function seletorMagias(f) {
 // Abre com os filtros nas magias que o personagem pode pegar (lista da classe/subclasse, até o círculo
 // que alcança, sem as que já tem). O jogador pode afrouxar os filtros para pegar qualquer magia
 // (ex.: com permissão do mestre, por talento ou item).
-const BM = { q: '', lista: 'pode', circ: 'pode', escola: '', ritual: false };
+// livro: '' = todos os livros do personagem; 'todas' = todas as expansões (só na consulta); ou o nome de um livro.
+const BM = { q: '', lista: 'pode', circ: 'pode', escola: '', ritual: false, livro: '' };
+/** Fonte da busca: na consulta com "todas as expansões" ou um livro fora dos do personagem, a lista completa. */
+const fonteBusca = () => BM.consulta && BM.livro && !livrosDe(listaMagias()).includes(BM.livro) ? listaMagias(true) : listaMagias();
+/** Select "Livro" da busca de magias. Na consulta ganha "Todas as expansões" e os livros que o personagem não usa. */
+function livroBuscaHTML() {
+  const doPers = livrosDe(listaMagias()), outros = BM.consulta ? livrosDe(listaMagias(true)).filter(l => !doPers.includes(l)) : [];
+  return `<div><label for="bm-livro">Livro</label><select id="bm-livro"><option value="">${BM.consulta ? 'Livros do personagem' : 'Todos os livros do personagem'}</option>
+    ${doPers.map(l => `<option ${BM.livro === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+    ${BM.consulta ? `<option value="todas" ${BM.livro === 'todas' ? 'selected' : ''}>Todas as expansões</option>${outros.length ? `<optgroup label="Outras expansões">${outros.map(l => `<option ${BM.livro === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>` : ''}` : ''}</select></div>`;
+}
 /** Nome da lista de magias (chave do Livro do Jogador, ex.: 'wizard') para mostrar no filtro. */
 const nomeLista = k => (window.CLASSES.find(c => c.srd === k) || {}).nome || k;
 function resultadosBusca(f) {
@@ -1781,7 +1828,7 @@ function resultadosBusca(f) {
   const d = BM.consulta ? null : dadosGrimorio(f), ja = new Set(d ? d.conhecidas.filter(x => !x.auto).map(x => x.nome) : []);
   const pode = new Set(d ? d.disponiveis.filter(x => d.modo !== 'todas' || x.nivel === 0).map(x => x.nome) : []);
   const max = d?.info?.maxCirculo ?? 9, q = BM.q.trim().toLowerCase();
-  return listaMagias().filter(x => !ja.has(x.nome)
+  return fonteBusca().filter(x => !ja.has(x.nome) && (!BM.livro || BM.livro === 'todas' || x.livro === BM.livro)
     && (BM.lista === 'pode' ? pode.has(x.nome) : BM.lista === 'todas' || x.classes.includes(BM.lista))
     && (BM.circ === 'pode' ? x.nivel <= max : BM.circ === 'todos' || x.nivel === Number(BM.circ))
     && (!BM.escola || x.escola === BM.escola) && (!BM.ritual || x.ritual)
@@ -1792,14 +1839,14 @@ function listaBuscaHTML(f) {
   const r = resultadosBusca(f);
   return `<p class="nota">${r.length} magia${r.length === 1 ? '' : 's'} encontrada${r.length === 1 ? '' : 's'}${r.length > 200 ? ' (mostrando as 200 primeiras; refine a busca)' : ''}.</p>
     <div class="bm-res">${r.slice(0, 200).map(x => `<div class="bm-it"><button type="button" class="info-mag" data-mag-info="${esc(x.nome)}" aria-label="Descrição de ${esc(x.nome)}" title="Descrição">i</button>
-      <span class="bm-n">${esc(x.nome)} <span class="nota">${x.nivel ? x.nivel + 'º' : 'Truque'} · ${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}</span></span>
+      <span class="bm-n">${esc(x.nome)} <span class="nota">${x.nivel ? x.nivel + 'º' : 'Truque'} · ${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}${x.livro ? ' · ' + esc(x.livro) : ''}</span></span>
       ${BM.consulta ? '' : `<button type="button" class="btn mini" data-bm-add="${esc(x.nome)}">Adicionar</button>`}</div>`).join('') || '<p class="nota">Nenhuma magia com esses filtros.</p>'}</div>`;
 }
 function abrirBuscaMagias() {
   const f = E.ficha, d = dadosGrimorio(f), max = d.info?.maxCirculo ?? 9;
   // Sem conjuração pela classe não há "as que posso pegar": a busca já abre em todas as listas e círculos.
   const livre = !conjuraPelaClasse(f);
-  Object.assign(BM, { q: '', lista: livre ? 'todas' : 'pode', circ: livre ? 'todos' : 'pode', escola: '', ritual: false, consulta: false });
+  Object.assign(BM, { q: '', lista: livre ? 'todas' : 'pode', circ: livre ? 'todos' : 'pode', escola: '', ritual: false, consulta: false, livro: '' });
   // Só as listas que têm magias: Bárbaro, Guerreiro, Ladino e Monge não têm lista própria (as subclasses
   // conjuradoras deles, como Cavaleiro Arcano e Ladrão Arcano, usam a lista do Mago, que continua aqui).
   const todasMag = listaMagias(), listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))].filter(k => todasMag.some(x => x.classes.includes(k)));
@@ -1808,9 +1855,29 @@ function abrirBuscaMagias() {
       <div style="flex:2 1 220px"><label for="bm-q">Buscar pelo nome</label><input id="bm-q" type="search" placeholder="Ex.: Bola de Fogo" autocomplete="off"></div>
       <div><label for="bm-lista">Lista</label><select id="bm-lista"><option value="pode">As que posso pegar</option><option value="todas" ${BM.lista === 'todas' ? 'selected' : ''}>Todas as listas</option>${listas.map(k => `<option value="${esc(k)}">${esc(nomeLista(k))}</option>`).join('')}</select></div>
       <div><label for="bm-circ">Círculo</label><select id="bm-circ"><option value="pode">Até o ${max}º (que você alcança)</option><option value="todos" ${BM.circ === 'todos' ? 'selected' : ''}>Qualquer</option><option value="0">Truques</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}">${n}º círculo</option>`).join('')}</select></div>
+      ${livroBuscaHTML()}
       <div><label for="bm-esc">Escola</label><select id="bm-esc"><option value="">Todas</option>${escolas.map(e => `<option>${esc(e)}</option>`).join('')}</select></div>
       <label class="bm-rit"><input type="checkbox" id="bm-rit"> Só rituais</label>
     </div>
+    <div class="linha"><button type="button" class="btn" id="nm-abrir" aria-expanded="false">✚ Nova magia (criar do zero)</button></div>
+    <form id="nm-form" class="nm-form" hidden>
+      <p class="nota">Para magias que não estão em nenhum livro do site (do mestre, de um item, de outro material). Ela entra nas magias da ficha e vai junto no XML e no PDF.</p>
+      <div class="linha">
+        <div style="flex:2 1 220px"><label for="nm-nome">Nome *</label><input id="nm-nome" required autocomplete="off"></div>
+        <div><label for="nm-nivel">Círculo</label><select id="nm-nivel"><option value="0">Truque</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}">${n}º círculo</option>`).join('')}</select></div>
+        <div><label for="nm-escola">Escola</label><select id="nm-escola">${escolas.map(e => `<option>${esc(e)}</option>`).join('')}</select></div>
+      </div>
+      <div class="linha">
+        <div><label for="nm-tempo">Tempo de conjuração</label><input id="nm-tempo" placeholder="1 ação"></div>
+        <div><label for="nm-alcance">Alcance</label><input id="nm-alcance" placeholder="18 metros"></div>
+        <div><label for="nm-comp">Componentes</label><input id="nm-comp" placeholder="V, S, M (uma pena)"></div>
+        <div><label for="nm-dur">Duração</label><input id="nm-dur" placeholder="Instantânea"></div>
+      </div>
+      <div class="linha"><label><input type="checkbox" id="nm-ritual"> Ritual</label><label><input type="checkbox" id="nm-conc"> Concentração</label></div>
+      <label for="nm-texto">Descrição *</label><textarea id="nm-texto" required style="min-height:140px" placeholder="O que a magia faz, dano, testes de resistência, em níveis superiores…"></textarea>
+      <p class="aviso" id="nm-msg" hidden></p>
+      <div class="linha"><button type="submit" class="btn pri">Criar e adicionar à ficha</button></div>
+    </form>
     <p class="nota">${livre ? 'O personagem não conjura pela classe: todas as magias estão liberadas (por talento, item ou permissão do mestre).' : 'Os filtros começam nas magias que o personagem pode pegar. Mudar a lista ou o círculo permite qualquer magia: confirme com seu mestre.'}</p>
     <div id="bm-lista-res">${listaBuscaHTML(f)}</div>`);
   $('#bm-q').focus();
@@ -1819,15 +1886,16 @@ function abrirBuscaMagias() {
 const atualBusca = () => { const r = $('#bm-lista-res'); if (r) r.innerHTML = listaBuscaHTML(E.ficha); };
 /** Aba "Lista de magias" do topo: a mesma busca, para consulta (todas as listas e círculos, sem adicionar). */
 function abrirListaMagias() {
-  Object.assign(BM, { q: '', lista: 'todas', circ: 'todos', escola: '', ritual: false, consulta: true });
+  Object.assign(BM, { q: '', lista: 'todas', circ: 'todos', escola: '', ritual: false, consulta: true, livro: '' });
   // Só as listas que têm magias: Bárbaro, Guerreiro, Ladino e Monge não têm lista própria (as subclasses
   // conjuradoras deles, como Cavaleiro Arcano e Ladrão Arcano, usam a lista do Mago, que continua aqui).
-  const todasMag = listaMagias(), listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))].filter(k => todasMag.some(x => x.classes.includes(k)));
+  const todasMag = listaMagias(true), listas = [...new Set(window.CLASSES.map(c => c.srd).filter(Boolean))].filter(k => todasMag.some(x => x.classes.includes(k)));
   const escolas = [...new Set(listaMagias().map(x => x.escola).filter(Boolean))].sort();
   modal('Lista de magias', `<div class="bm-filtros">
       <div style="flex:2 1 220px"><label for="bm-q">Buscar pelo nome</label><input id="bm-q" type="search" placeholder="Ex.: Bola de Fogo" autocomplete="off"></div>
       <div><label for="bm-lista">Lista</label><select id="bm-lista"><option value="todas" selected>Todas as listas</option>${listas.map(k => `<option value="${esc(k)}">${esc(nomeLista(k))}</option>`).join('')}</select></div>
       <div><label for="bm-circ">Círculo</label><select id="bm-circ"><option value="todos" selected>Qualquer</option><option value="0">Truques</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}">${n}º círculo</option>`).join('')}</select></div>
+      ${livroBuscaHTML()}
       <div><label for="bm-esc">Escola</label><select id="bm-esc"><option value="">Todas</option>${escolas.map(e => `<option>${esc(e)}</option>`).join('')}</select></div>
       <label class="bm-rit"><input type="checkbox" id="bm-rit"> Só rituais</label>
     </div>
@@ -1840,9 +1908,30 @@ $('#consulta-itens').addEventListener('click', abrirCatalogoItens);
 $('#consulta-magias').addEventListener('click', abrirListaMagias);
 $('#modal-corpo').addEventListener('input', e => {
   const t = e.target; if (!$('#bm-lista-res')) return;
-  if (t.id === 'bm-q') BM.q = t.value; else if (t.id === 'bm-lista') BM.lista = t.value; else if (t.id === 'bm-circ') BM.circ = t.value;
-  else if (t.id === 'bm-esc') BM.escola = t.value; else if (t.id === 'bm-rit') BM.ritual = t.checked; else return;
+  if (t.id === 'bm-q') BM.q = t.value; else if (t.id === 'bm-lista') BM.lista = t.value; else if (t.id === 'bm-circ') BM.circ = t.value; else if (t.id === 'bm-livro') BM.livro = t.value;
+  else if (t.id === 'bm-esc') BM.escola = t.value; else if (t.id === 'bm-rit') BM.ritual = t.checked; else return; // campos da "Nova magia" (nm-*) não mexem na busca
   atualBusca();
+});
+// "Nova magia": mostra/esconde o formulário e grava a magia criada em f.magiasExtras (vai junto no XML e no PDF).
+$('#modal-corpo').addEventListener('click', e => {
+  if (e.target.id !== 'nm-abrir') return;
+  const fm = $('#nm-form'); fm.hidden = !fm.hidden; e.target.setAttribute('aria-expanded', String(!fm.hidden)); if (!fm.hidden) $('#nm-nome').focus();
+});
+$('#modal-corpo').addEventListener('submit', e => {
+  if (e.target.id !== 'nm-form') return;
+  e.preventDefault();
+  const f = E.ficha, v = id => $('#' + id).value.trim(), msg = $('#nm-msg');
+  const nome = v('nm-nome'), texto = v('nm-texto');
+  const erro = !nome ? 'Escreva o nome da magia.' : !texto ? 'Escreva a descrição da magia.'
+    : listaMagias(true).some(x => x.nome.toLowerCase() === nome.toLowerCase()) ? 'Já existe uma magia com esse nome. Use outro nome ou adicione a existente pela busca.' : '';
+  if (erro) { msg.textContent = erro; msg.hidden = false; return; }
+  const nova = { nome, nivel: Number(v('nm-nivel')) || 0, escola: v('nm-escola'), tempo: v('nm-tempo'), alcance: v('nm-alcance'), comp: v('nm-comp'), dur: v('nm-dur'),
+    ritual: $('#nm-ritual').checked, conc: $('#nm-conc').checked, texto, classes: [], livro: LIVRO_JOGADOR };
+  f.magiasExtras = arr(f.magiasExtras).filter(x => x.nome !== nome).concat([nova]);
+  const g = grim(f); if (!g.conhecidas.includes(nome)) g.conhecidas.push(nome);
+  salvar(); render(true);
+  e.target.reset(); e.target.hidden = true; $('#nm-abrir').setAttribute('aria-expanded', 'false'); msg.hidden = true;
+  atualBusca(); status(nome + ' criada e adicionada à ficha.');
 });
 $('#modal-corpo').addEventListener('click', e => {
   const b = e.target.closest('[data-bm-add]'); if (!b) return;
@@ -1959,7 +2048,7 @@ document.addEventListener('keydown', e => {
 // Um clique simples continua marcando a caixinha. Usa a janela secundária (aviso) para funcionar
 // também por cima de outra janela aberta.
 function mostrarDescricaoMagia(nome) {
-  const x = listaMagias().find(y => y.nome === nome) || arr(E.ficha?.magiasExtras).find(y => y.nome === nome); if (!x) return false;
+  const x = listaMagias().find(y => y.nome === nome) || listaMagias(true).find(y => y.nome === nome) || arr(E.ficha?.magiasExtras).find(y => y.nome === nome); if (!x) return false;
   aviso(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'}${x.escola ? ' · ' + esc(x.escola) : ''}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(x.texto || 'Sem descrição.')}</p>`);
   return true;
 }
