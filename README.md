@@ -1,6 +1,6 @@
 # Criação de Personagem Aedrim
 
-Site estático (HTML, CSS e JS puro) para criar personagens do RPG Aedrim com base nas regras de D&D 5e (2014).
+Site estático (HTML, CSS e JS puro) para criar personagens do RPG Aedrim com base nas regras de D&D 5e (2014). Disponível no link: https://keurachan.github.io/criador-personagens-aedrim/
 
 ## Como usar
 Abra `index.html` no navegador (funciona offline; o gerador de PDF está em `js/vendor/`).
