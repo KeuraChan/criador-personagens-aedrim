@@ -262,6 +262,7 @@ header,.passos{animation:surgir .6s ease both}
 /* Lore da raça/classe no topo do painel */
 .lore{border-left:3px solid var(--acc);background:var(--bg3);border-radius:0 8px 8px 0;padding:8px 12px;margin:0 0 12px;font-size:14.5px}
 .lore p{margin:4px 0}
+.lore .lore-aventura{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line, #8884);font-style:italic}
 /* Linha da magia na escolha: caixinha e ⓘ fixos à esquerda; nome e escola quebram juntos, sem desalinhar a grade */
 .mag-lista label{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:start;column-gap:6px;line-height:1.35;padding:2px 0}
 .mag-lista label input,.mag-lista label .info-mag{margin:2px 0 0;align-self:start}

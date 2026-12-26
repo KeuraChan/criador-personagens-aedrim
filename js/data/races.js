@@ -213,10 +213,11 @@ window.RACAS = [
   {
     id: 'hobgoblin', nome: 'Hobgoblin', tamanho: 'Médio', deslocamento: 9, visaoEscuro: 0,
     asi: [{ label: '+2 Int, +1 For', fixo: { int: 2, for: 1 } }],
-    idiomas: 1,
+    idiomas: 2, // documento de 26/12: dois idiomas
     proficiencias: { armaduras: ['Leves'] },
     escolhas: [{ id: 'armas', label: 'Treinamento Marcial: 2 armas marciais', qtd: 2, opcoes: 'texto' }],
     tracos: [
+      { nome: 'Idade', texto: 'Adultos aos 13 anos; expectativa de vida parecida com a dos humanos. Medem de 1,60 a 1,80 m.' },
       { nome: 'Treinamento Marcial', texto: 'Proficiência com duas armas marciais e com armaduras leves.' },
       { nome: 'Preservar Honra', texto: 'Ao errar um ataque ou falhar num teste, bônus igual ao número de aliados visíveis a 9 m (máx. +5). Usos = mod. de Inteligência por descanso longo.' },
       { nome: 'Táticas de Combate', texto: 'Ajudar como ação bônus (usos = mod. de Inteligência por descanso longo); você e o aliado ganham +3 m de deslocamento até seu próximo turno.' },

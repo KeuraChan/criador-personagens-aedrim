@@ -2,6 +2,11 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.0.14
+- Raças pela versão de 26/12 do documento: Hobgoblin conhece dois idiomas (e ganhou o traço Idade); lore do Golias e do Hobgoblin; as perguntas de "como Aventureiros" aparecem no fim da lore de cada raça.
+- Monge: Defletir Ataques reduz 1d10 + Destreza + nível de monge (sem Sabedoria).
+- Monge dos Quatro Elementos: Sopro do Inverno e Onda de Terra Rolante custam 4 ki.
+
 ## 1.0.13
 - Notas da ficha ("Recursos da classe e anotações" e "Notas"): prévia do texto e link "VER MAIS..." que abre uma janela grande com rolagem (editável com a ficha destravada).
 - Filtro "Livro" nas magias: na criação e no "Adicionar magia", só os livros do personagem; na aba "Lista de magias", também todas as expansões.
