@@ -1070,7 +1070,10 @@ function dragaoHTML(r) {
 /** Resumo de lore de Aedrim da raça ou classe (js/data/lore.js); sem texto, mostra o aviso de "em breve". */
 function loreHTML(tipo, id) {
   const l = (window.LORE?.[tipo] || {})[id];
-  return `<div class="lore">${l ? l.map(p => `<p>${esc(p)}</p>`).join('') : `<p class="nota">${esc(window.LORE_PENDENTE || '')}</p>`}</div>`;
+  // Raças: o trecho "como Aventureiros" do documento vem por último, em destaque.
+  const av = tipo === 'racas' ? window.LORE?.aventura?.[id] : null;
+  const corpo = l ? l.map(p => `<p>${esc(p)}</p>`).join('') : `<p class="nota">${esc(window.LORE_PENDENTE || '')}</p>`;
+  return `<div class="lore">${corpo}${av ? `<p class="lore-aventura"><b>Como aventureiro:</b> ${esc(av)}</p>` : ''}</div>`;
 }
 function telaRaca() {
   const r = raca(), s = subraca();

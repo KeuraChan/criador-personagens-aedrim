@@ -1,9 +1,11 @@
 /**
  * Resumos de lore de Aedrim para as raças e classes (mostrados ao selecionar no assistente).
- * Fonte: documento "AEDRIM: Mundo, Deuses e Histórias" (v3). Os textos são resumos curtos do
+ * Fonte: documento "AEDRIM: Mundo, Deuses e Histórias" (versão de 26/12). Os textos são resumos curtos do
  * documento; raças que ainda não têm lore escrita mostram o aviso LORE_PENDENTE. As classes têm um
  * resumo do papel no mundo e no grupo.
  * Para escrever uma nova, basta acrescentar o id aqui com uma lista de parágrafos.
+ * LORE.aventura guarda a seção "<Raça> como Aventureiros" do documento: um parágrafo curto com
+ * perguntas para ajudar a pensar em como o personagem virou aventureiro (aparece em destaque).
  */
 window.LORE_PENDENTE = 'Não escrevi ainda ;-; Mais informações em breve...';
 window.LORE = {
@@ -23,6 +25,14 @@ window.LORE = {
     felindrum: [
       'Humanoides de traços felinos, com pelagem, garras retráteis e feições de leões, tigres, panteras ou onças. Surgiram de forma dispersa em lugares onde o véu entre o mundo material e outras forças era tênue, onde grandes felinos despertaram consciência, forma humanoide e linguagem, talvez por obra de espíritos e feéricos.',
       'Vindos em sua maioria do norte frio, espalharam-se por Aedrim em clãs e hoje vivem entre outros povos. Alguns ainda mostram instintos mais selvagens ou uma sensibilidade incomum a forças além do mundo material.'
+    ],
+    golias: [
+      'Os golias descendem dos antigos gigantes, os menores entre o povo gigante, e vêm das montanhas de Aedrim. Não têm pelos; a pele varia entre tons de pedra acinzentada, branca e terrosa, a esclera é mais escura que a dos humanos e a pele grossa os protege do frio. Chegam a 2,8 m na fase adulta (2,5 m em média). Usam roupas curtas e práticas, e as tatuagens, feitas pelo mais velho da tribo, marcam objetivos alcançados.',
+      'Competitivos, nômades e amantes de aventura, vivem pelas conquistas, sobretudo as de força: além do nome de origem gigante, na Língua dos Montes, ganham apelidos como Pedra, Rochedo, Huggins ou Urso. A religião pesa pouco, mas os caminhantes dos Sussurros pedem a Sig que os guie pelas montanhas, outros seguem Imae na caça, e algumas tribos mantêm templos antigos livres de predadores.'
+    ],
+    hobgoblin: [
+      'Originários de Yukovia, os hobgoblins têm pele em tons de vermelho, do bordô ao carmesim, ou preta e até azul; cabelos escuros que crescem rápido, barba pelas laterais do rosto, orelhas e dentes pontudos. No norte de Aedrim muitas vezes são confundidos com orcs. Depois do período das navegações passaram a se estabelecer em vilas e cidades do continente.',
+      'Honra e glória os definem. Treinados desde a infância pelo clã, ficaram conhecidos como espadas contratadas, e o imperador de Yukovia sempre veio de seus clãs. Vivem divididos entre o desejo e o dever para com o clã, o senhor e a família; os que deixam a honra para trás cortam ou raspam o cabelo e são chamados de "Oni".'
     ],
     kobold: [
       'Pequenos humanoides reptilianos criados por dragões antigos, por meio de rituais poderosíssimos, para servi-los. Com o passar de milênios espalharam-se por conta própria, e hoje raríssimos dragões ainda sabem repetir esses rituais.',
@@ -52,6 +62,35 @@ window.LORE = {
       'Os Vampiros Sangue Impuro são pessoas que, após a morte, foram reanimadas por um vampiro verdadeiro, numa transformação incompleta. Não têm a imortalidade nem o poder de seus criadores e, livres quando o mestre morre ou os liberta, vagam em busca de propósito.',
       'A sede de sangue nunca vai embora. O sol não os queima, mas os enfraquece. Pálidos, de olhos escuros e presas longas, são caçados por sua própria existência, presos entre o mundo dos vivos e a escuridão da morte.'
     ]
+  },
+  // Raças: seção "<Raça> como Aventureiros" do documento (perguntas para criar a história).
+  aventura: {
+    croaxar:
+      'Solitários e acostumados a vagar por pântanos e ruínas, muitos croaxares já levam uma vida de aventura sem chamá-la assim. Como você lida com sentimentos que, para você, são mais conceitos do que emoções? Você vive como mercador errante? Qual foi a bugiganga mais valiosa que já encontrou? O que te faz seguir na companhia de outros, sendo de um povo que prefere a distância?',
+    constructo:
+      'Despertos com apenas vislumbres de quem foram, os constructos que se aventuram costumam buscar o próprio propósito depois de libertos de seus mestres. De que material você é feito, e como isso muda sua aparência? Quem te criou, e o que aconteceu com essa pessoa? Que fragmentos da alma antiga ainda aparecem em você como memórias, hábitos ou nomes? Você busca descobrir quem foi ou prefere construir alguém novo?',
+    eco:
+      'Sem rosto e sem voz própria, os ecos vivem à margem, e a aventura muitas vezes é a única forma de serem vistos como algo além de ladrões de segredos. Quando e como a maldição do Senhor Oculto te alcançou? Quais vozes você mais imita, e de quem elas são? Você busca uma cura para a maldição, ou aprendeu a viver com ela? O que você faria para provar que é mais do que um homem sem face?',
+    felindrum:
+      'Espalhados por Aedrim em clãs e vivendo entre outros povos, os felindrum carregam instintos que nem sempre combinam com a vida nas cidades. Você se parece com qual grande felino? Seu clã ainda vive no norte frio, ou você cresceu longe dele? Seus instintos selvagens ou sua sensibilidade a forças além do mundo material já te colocaram em problemas? O que te chama para longe de casa: a caça, a curiosidade ou algo que só você sente?',
+    golias:
+      'Para um golias, a aventura é quase um chamado natural de sua cultura. Você pode ter vindo de uma tribo nômade ou de uma das que se estabeleceram em meio à civilização. Você cresceu dentro da sua cultura? Qual é o seu nome de nascimento e qual nome você conquistou? Ou ainda não conquistou? Qual foi o seu maior ato de força até agora? Alguém da tribo duvida dele? Você está se aventurando pela sua família ou por si mesmo?',
+    hobgoblin:
+      'Após as navegações e a construção de novos barcos, a migração de muitos hobgoblins espalhou membros da raça por todo o continente. Pense em um nome de família ou de clã: qual é a relação do seu hobgoblin com ele? É uma relação de honra, em que ele busca engrandecer esse nome, ou ele o rejeita e tenta viver a própria vida? Que tipo de vida ele levou até aqui? Talvez tenha rejeitado as expectativas depositadas sobre ele. Pense em como o seu personagem vê a aventura: é uma questão de honra ou de desejo?',
+    kobold:
+      'Criados para servir dragões e acostumados à vida em clã, os kobolds que se aventuram longe dos seus são raros, e quase sempre têm um bom motivo. Você saiu do clã por escolha, por exílio ou por ser o único sobrevivente? Seu povo ainda serve algum dragão? O que você pensa dele? Qual foi a armadilha mais engenhosa que você já montou? Para você, a covardia é prudência; o que te faria enfrentar algo de frente?',
+    'meia-liga':
+      'Curiosos e abertos ao novo, os meia-ligas costumam se aventurar pelo simples prazer de conhecer outros povos, idiomas e costumes. Em qual cultura maior o seu clã se entrelaçou, e o que você herdou dela? Qual idioma ou costume você mais gosta de ter aprendido? Do que você sente mais falta de casa: as festas, a comida ou as canções? Como você mantém o senso de comunidade longe dos seus?',
+    'meio-celestial':
+      'Divididos entre a missão divina e o desejo pessoal, os meio-celestiais encontram na aventura o lugar onde essa luta interna se torna real. Seus ancestrais fizeram um pacto ou receberam uma bênção? De qual celestial ela veio, e ele caiu? Que deus você carrega nos seus símbolos, e você o segue de verdade? Quando a missão e o seu desejo entram em conflito, qual dos dois costuma vencer?',
+    'meio-dragao':
+      'Herdeiros dos clãs moldados para servir nas antigas guerras dracônicas, os meio-dragões carregam nas escamas uma história que outros reconhecem à primeira vista. De qual dragão vem a linhagem do seu clã, e que cor têm suas escamas? Elas são motivo de orgulho, de identidade ou de vergonha para você? Seu clã segue as tradições dos antigos mestres ou as rejeita, e você concorda com isso? O que você quer construir que não dependa do seu sangue?',
+    lacertilio:
+      'Desde o Extermínio do Pântano de Sangue, os lacertílios vivem dispersos em pequenas comunidades, e muitos se aventuram por necessidade, vingança ou para proteger os poucos que restaram. Você ou sua comunidade é nômade ou se fixou em algum lugar? A quem você é leal, e o que faria por essas pessoas?',
+    'sangue-de-fogo':
+      'Cercados de preconceito e presságios sombrios, os sangue de fogo raramente encontram um lugar onde sejam bem-vindos, e a estrada costuma ser mais gentil do que as cidades. Que ancestral buscou poder onde nenhum mortal deveria pisar, e o que ele encontrou? Como a ligação com os planos exteriores se manifesta em você? Você abraça sua herança ou tenta provar que é mais do que o sangue que corre em suas veias? Quem foi a primeira pessoa a confiar em você?',
+    vampiro:
+      'Livres após a morte ou a libertação de seus mestres, os vampiros sangue impuro vagam em busca de propósito, presos entre os vivos e a escuridão da morte. Quem era você antes de morrer, e quanto disso ainda lembra? Quem te reanimou? Seu mestre morreu ou te libertou, e ele ainda te procura? Como você lida com a sede de sangue sem se tornar o monstro que te caçam por ser? Existe alguém da sua vida antiga que ainda sabe que você existe?'
   },
   // Classes: resumo do papel no mundo e no grupo (quem são e o que fazem em geral).
   // Só o Bruxo tem lore própria no documento de Aedrim; os outros são resumos gerais da classe.
