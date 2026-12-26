@@ -58,8 +58,8 @@ window.MONGE_ELEMENTOS = {
     { nivel: 11, nome: 'Chamas da Fênix', ki: 3, magia: 'Bola de Fogo', texto: 'Com um movimento de mão, você conjura uma pequena esfera de energia ardente. Você gasta 3 pontos de ki para conjurar Bola de Fogo.' },
     { nivel: 11, nome: 'Forma de Névoa', ki: 3, magia: 'Forma Gasosa', texto: 'Uma névoa rodopiante envolve seu corpo e você se funde a ela. Você pode gastar 3 pontos de ki para conjurar Forma Gasosa em si mesmo.' },
     { nivel: 11, nome: 'Um com as Marés', ki: 2, texto: 'Você gasta 2 pontos de ki como ação para ganhar adaptações subaquáticas por 8 horas: respira normalmente debaixo d\'água, ganha deslocamento de natação igual ao de caminhada e Visão às Cegas de 18 metros enquanto estiver debaixo d\'água.' },
-    { nivel: 11, nome: 'Sopro do Inverno', ki: 5, magia: 'Cone de Frio', texto: 'Você inala fundo e exala um cone de ar gelado que congela tudo no caminho. Você pode gastar 5 pontos de ki para conjurar Cone de Frio.' },
-    { nivel: 11, nome: 'Onda de Terra Rolante', ki: 5, magia: 'Muralha de Pedra', texto: 'O chão treme e uma parede de pedra irrompe. Você pode gastar 5 pontos de ki para conjurar Muralha de Pedra.' }
+    { nivel: 11, nome: 'Sopro do Inverno', ki: 4, magia: 'Cone de Frio', texto: 'Você inala fundo e exala um cone de ar gelado que congela tudo no caminho. Você pode gastar 4 pontos de ki para conjurar Cone de Frio.' },
+    { nivel: 11, nome: 'Onda de Terra Rolante', ki: 4, magia: 'Muralha de Pedra', texto: 'O chão treme e uma parede de pedra irrompe. Você pode gastar 4 pontos de ki para conjurar Muralha de Pedra.' }
   ],
   magias: [
     { nome: 'Lufada', nomeEn: 'Gust', nivel: 0, escola: 'Transmutação', tempo: '1 ação', alcance: '9 metros', comp: 'V, S', dur: 'Instantânea', classes: [], origem: 'Aedrim',
