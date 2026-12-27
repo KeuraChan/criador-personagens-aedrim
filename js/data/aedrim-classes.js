@@ -319,12 +319,17 @@ window.AEDRIM_EXTRAIDO = {
   ]
  },
  "guerreiro_campeao": {
-  "intro": "Guerreiro: Campeão O arquétipo Campeão foca no desenvolvimento da pura força física acompanhada por uma perfeição mortal. Aqueles que trilham o caminho desse arquétipo combinam rigorosos treinamentos com excelência física para desferir golpes devastadores. Nível Características 3 Crítico Aprimorado 7 Atletismo Extraordinário 10 Estilo de Luta Adicional 15 Guerreiro Superior 18 Sobrevivente",
+  "intro": "Guerreiro: Campeão O arquétipo Campeão foca no desenvolvimento da pura força física acompanhada por uma perfeição mortal. Aqueles que trilham o caminho desse arquétipo combinam rigorosos treinamentos com excelência física para desferir golpes devastadores. Nível Características 3 Crítico Aprimorado, Golpe Superior 7 Atletismo Extraordinário 10 Estilo de Luta Adicional 15 Guerreiro Superior, Crítico Aprimorado 18 Sobrevivente",
   "features": [
    {
-    "nome": "Crítico Superior",
+    "nome": "Crítico Aprimorado",
     "nivel": 3,
-    "texto": "A partir do 3º nível, seus ataques armados adquirem uma margem de crítico de 19 e 20. Além disso, sempre que realizar um ataque armado você pode utilizar um de seus usos de recuperar fôlego, após recuperar a quantidade de pontos de vida, da característica, adicione o resultado da rolagem a sua jogada de ataque. Você pode usar esta característica depois de rolar o d20, mas antes do Mestre dizer se a rolagem foi bem ou mal sucedida."
+    "texto": "A partir do 3º nível, a sua margem de acerto crítico para ataques feitos com arma é reduzida em +1 (20 se torna 19 ou 20), essa margem é reduzida em +1 quando atingir o 15º nível."
+   },
+   {
+    "nome": "Golpe Superior",
+    "nivel": 3,
+    "texto": "Você sabe realizar as pequenas pausas entre seus golpes para golpear com precisão. Ao fazer um ataque com arma, você pode gastar um uso de Recuperar Fôlego. Você recupera os pontos de vida normalmente e soma o resultado da rolagem à jogada de ataque. Você pode usar esta característica depois de rolar o d20, mas antes do Mestre dizer se a rolagem foi bem ou mal sucedida."
    },
    {
     "nome": "Atletismo Extraordinário",
@@ -367,9 +372,14 @@ window.AEDRIM_EXTRAIDO = {
     "texto": "Pré-Requisito: Proteção Quando uma criatura que você possa ver atacar um alvo que esteja a até 1,5 metro de você, você pode usar sua reação para utilizar uma das seguintes opções: ● Você impõe desvantagem nas jogadas de ataque da criatura e reduza pela metade (arredondado para baixo) todo dano que a criatura causar em seus ataques contra o alvo nesse turno. ● Você pode fazer com que o ataque tenha você como alvo você em vez disso. Você deve estar empunhando um escudo para utilizar essa habilidade."
    },
    {
+    "nome": "Crítico Aprimorado",
+    "nivel": 15,
+    "texto": "A margem de acerto crítico de Crítico Aprimorado é reduzida em +1 (18 a 20)."
+   },
+   {
     "nome": "Guerreiro Superior",
     "nivel": 15,
-    "texto": "A partir do 15º nível, seus ataques com armas adquirem uma margem de acerto crítico de 18 a 20 nas jogadas de ataque. Quando utilizar sua habilidade Surto de Ação, dobre seu movimento nesse turno e você ganha uma ação bônus adicional. Quando utilizar sua habilidade Indomável, você automaticamente passa no teste em vez de refazer."
+    "texto": "Quando utilizar sua habilidade Surto de Ação, dobre seu movimento nesse turno e você ganha uma ação bônus adicional. Quando utilizar sua habilidade Indomável, você automaticamente passa no teste em vez de refazer."
    },
    {
     "nome": "Sobrevivente",
