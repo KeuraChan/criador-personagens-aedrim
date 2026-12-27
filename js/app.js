@@ -302,7 +302,7 @@ function calcularPV(at) {
  */
 function calcularCA(at) {
   const r = raca(), c = classe(), dm = mod(at.des); const op = [];
-  const itens = (E.compras || []).map(itemCompra).filter(e => e && e.cat === 'armor');
+  const itens = (E.compras || []).map(x => itemSRD(x.nome)).filter(e => e && e.cat === 'armor');
   const escudo = itens.some(e => e.subEn === 'Shield') ? 2 : 0;
   if (r?.caBase) return { ca: r.caBase + escudo, nota: 'Armadura Natural do Constructo' + (escudo ? ' + escudo.' : '.') };
   itens.filter(e => e.subEn !== 'Shield').forEach(e => op.push([e.ca + (e.dexBonus ? (e.dexMax ? Math.min(dm, e.dexMax) : dm) : 0) + escudo, e.nome + (escudo ? ' + escudo.' : '.')]));
@@ -714,7 +714,7 @@ const CATS = { weapon: 'Armas', armor: 'Armaduras e escudos', 'adventuring-gear'
 /** Item do SRD pelo nome em português. */
 const itemSRD = nome => SRD.equipamento.find(e => e.nome === nome);
 /** Preço de um item em cobre. */
-const custoPc = e => e.custoTotalPc ?? Math.round(e.custo * (MOEDA_PC[e.moeda] || 100)); // moeda já em português (equipamentos.js); armas forjadas trazem o total pronto
+const custoPc = e => e.custo * (MOEDA_PC[e.moeda] || 100); // moeda já em português (equipamentos.js)
 /** Formata um valor em cobre como "12 po 5 pp". */
 const fmtPc = v => { const po = Math.floor(v / 100), pp = Math.floor(v % 100 / 10), pc = v % 10; return [po && po + ' po', pp && pp + ' pp', pc && pc + ' pc'].filter(Boolean).join(' ') || '0 po'; };
 /** Descrição curta do item na loja (tipo, dano, CA, propriedades, peso). */
@@ -724,81 +724,7 @@ const ALCANCE_PT = { Melee: 'Corpo a corpo', Ranged: 'À distância' };
 /** Detalhes do item na tabela da loja: dano, CA, propriedades... (sem peso, que tem coluna própria). */
 const detalheItem = e => [ALCANCE_PT[e.alcance] || e.alcance, e.dano, e.ca != null && ('CA ' + e.ca + (e.dexBonus ? (e.dexMax ? ' + Des (máx. ' + e.dexMax + ')' : ' + Des') : '')), e.forMin ? 'For mín. ' + e.forMin : '', e.furtDesv ? 'desvantagem em Furtividade' : '', e.props && e.props.length && e.props.join(', ')].filter(Boolean).join(' · ');
 const fmtPeso = kg => kg ? String(kg).replace('.', ',') + ' kg' : '—';
-const fmtPreco = e => e.custoTotalPc != null ? fmtPc(e.custoTotalPc) : `${String(e.custo).replace('.', ',')} ${e.moeda}`;
-
-// ===================== forja (Armas e Materiais de Aedrim, js/data/forja.js) =====================
-const FJ = window.FORJA || { tecnicas: [], materiais: [] };
-/** Quantas munições vêm em cada item da loja (o material de munição tem preço por 10). */
-const PACOTE_MUNICAO = { 'Blowgun needle': 50 };
-const qtdPacote = e => e.subEn === 'Ammunition' ? (PACOTE_MUNICAO[e.nomeEn] || 20) : 1;
-/** O item pode ser forjado (alguma técnica ou material vale para ele)? */
-const forjavel = e => !!e && (FJ.tecnicas.some(t => t.pode(e)) || FJ.materiais.some(m => m.pode(e)));
-/** Passos do dado de dano (Obsidiana sobe um passo). */
-const PASSOS_DADO = [4, 6, 8, 10, 12];
-/** Dano depois da forja: Obsidiana sobe o dado; Hobgoblin troca o dado por dois menores. */
-function danoForjado(dano, opcoes) {
-  let [d, ...resto] = String(dano || '').split(' '); const tipo = resto.join(' ');
-  if (opcoes.some(o => o.dados === 'sobe')) { const m = d.match(/^1d(\d+)$/); const i = m ? PASSOS_DADO.indexOf(Number(m[1])) : -1; if (i >= 0 && i < PASSOS_DADO.length - 1) d = '1d' + PASSOS_DADO[i + 1]; }
-  if (opcoes.some(o => o.dados === 'hobgoblin')) d = { '1d8': '2d4', '1d10': '1d4+1d6', '1d12': '2d6' }[d] || d;
-  return d ? (d + (tipo ? ' ' + tipo : '')) : dano;
-}
-/**
- * Item forjado a partir de um item da loja, com a técnica e o material escolhidos (ids de forja.js).
- * Preço pela regra do documento: multiplicadores, depois troca de moeda (que nunca aumenta a moeda),
- * depois as somas (em po; para munição, por 10 munições). Devolve o próprio item quando não há forja.
- */
-function forjaItem(e, formaId, matId) {
-  const t = FJ.tecnicas.find(x => x.id === formaId && x.pode(e)), m = FJ.materiais.find(x => x.id === matId && x.pode(e));
-  const ops = [t, m].filter(Boolean); if (!e || !ops.length) return e;
-  let num = e.custo, moeda = e.moeda, soma = 0, peso = e.peso || 0;
-  ops.forEach(o => { if (o.preco.mult) num *= o.preco.mult; });
-  ops.forEach(o => { if (o.preco.moeda && MOEDA_PC[o.preco.moeda] < MOEDA_PC[moeda]) moeda = o.preco.moeda; });
-  ops.forEach(o => { if (o.preco.soma) soma += o.preco.soma * (e.subEn === 'Ammunition' ? qtdPacote(e) / 10 : 1); });
-  ops.forEach(o => { if (o.peso) peso *= o.peso; });
-  return Object.assign({}, e, {
-    nome: e.nome + ' (' + ops.map(o => o.nome).join(', ') + ')', base: e.nome, forma: t?.id || '', material: m?.id || '',
-    custoTotalPc: Math.round(num * MOEDA_PC[moeda] + soma * 100), peso: Math.round(peso * 1000) / 1000,
-    dano: e.dano ? danoForjado(e.dano, ops) : e.dano,
-    atqMod: ops.reduce((a, o) => a + (o.ataque || 0), 0), danoMod: ops.reduce((a, o) => a + (o.dano || 0), 0),
-    danoExtra: ops.map(o => o.danoExtra).filter(Boolean), critico: ops.reduce((a, o) => a + (o.critico || 0), 0),
-    efeitosForja: ops.map(o => o.nome + ': ' + o.efeito)
-  });
-}
-/** Item de uma compra do passo Riqueza (as forjadas guardam o item base, a técnica e o material). */
-const itemCompra = x => x.base ? forjaItem(itemSRD(x.base), x.forma, x.material) : itemSRD(x.nome);
-/** Texto curto dos efeitos para a linha de Equipamento da ficha. */
-const notaForja = it => it?.efeitosForja?.length ? ' — ' + it.efeitosForja.join(' ') : '';
-/** Conteúdo da janela "Forjar": escolha da técnica e do material, com preço, peso e dano calculados. */
-function forjaHTML(base, ctx, formaId = '', matId = '') {
-  const e = itemSRD(base), it = forjaItem(e, formaId, matId), compra = ctx !== 'consulta';
-  const ts = FJ.tecnicas.filter(t => t.pode(e)), ms = FJ.materiais.filter(m => m.pode(e));
-  const sel = (id, rot, l, v) => `<div><label for="${id}">${rot}</label><select id="${id}" data-forja-sel data-base="${esc(base)}" data-ctx="${ctx}"><option value="">Nenhuma</option>${l.map(o => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o.nome)} (${esc(o.disponivel)})</option>`).join('')}</select></div>`;
-  return `<div class="forja">
-    <p class="nota">Uma arma pode ter uma técnica de forja (de povo ou região) e um material. Preço e peso partem dos valores originais: primeiro os multiplicadores, depois a troca de moeda e, por último, as somas.${e.subEn === 'Ammunition' ? ` Este item traz ${qtdPacote(e)} munições; Banho de Prata e Dwifol custam por 10.` : ''}</p>
-    <div class="forja-sel">${sel('forja-forma', 'Técnica de forja', ts, formaId)}${sel('forja-mat', 'Material', ms, matId)}</div>
-    <table class="forja-res"><tr><th>Item</th><td><b>${esc(it.nome)}</b></td></tr>
-      <tr><th>Preço</th><td>${fmtPreco(it)} <span class="nota">(original: ${fmtPreco(e)})</span></td></tr>
-      <tr><th>Peso</th><td>${fmtPeso(it.peso)} <span class="nota">(original: ${fmtPeso(e.peso)})</span></td></tr>
-      ${e.dano ? `<tr><th>Dano</th><td>${esc(it.dano)}${it.danoExtra?.length ? ' + ' + esc(it.danoExtra.join(' + ')) : ''}${it.danoMod ? ' ' + sinal(it.danoMod) : ''}${it.atqMod ? ` · ataque ${sinal(it.atqMod)}` : ''}${it.critico ? ` · crítico em ${20 - it.critico}–20` : ''}</td></tr>` : ''}
-    </table>
-    ${(it.efeitosForja || []).map(x => `<p class="nota">${esc(x)}</p>`).join('')}
-    ${compra ? `<div class="forja-comprar"><label>Qtd. <input type="number" min="1" value="1" class="loja-q" aria-label="Quantidade"></label>
-      <button type="button" class="btn pri" data-loja-comprar="${esc(base)}" data-ctx="${ctx}" data-forma="${esc(it.forma || '')}" data-material="${esc(it.material || '')}">Comprar</button></div><p id="forja-msg" class="aviso" hidden></p>` : ''}
-  </div>`;
-}
-// Botão "Forjar" de cada arma ou munição da loja: abre a janela por cima da loja.
-document.addEventListener('click', e => {
-  const b = e.target.closest?.('[data-forjar]'); if (!b) return;
-  e.stopImmediatePropagation();
-  aviso('Forjar: ' + b.dataset.forjar, forjaHTML(b.dataset.forjar, b.dataset.ctx));
-}, true);
-document.addEventListener('change', e => {
-  const t = e.target; if (t.dataset?.forjaSel === undefined) return;
-  e.stopImmediatePropagation();
-  const caixa = t.closest('.forja'), q = caixa.querySelector('.loja-q')?.value;
-  caixa.outerHTML = forjaHTML(t.dataset.base, t.dataset.ctx, $('#forja-forma').value, $('#forja-mat').value);
-  if (q && $('.forja .loja-q')) $('.forja .loja-q').value = q;
-}, true);
+const fmtPreco = e => `${String(e.custo).replace('.', ',')} ${e.moeda}`;
 
 // ===================== loja (tabela com filtros) =====================
 // A mesma tabela serve ao passo Riqueza (compra com o orçamento inicial) e à ficha pronta
@@ -858,7 +784,7 @@ function tabelaLojaHTML(ctx, saldo) {
   const l = itensLoja(ctx, saldo), compra = ctx !== 'consulta'; // na consulta (aba do topo) não há compra
   return `<p class="nota">${l.length} ite${l.length === 1 ? 'm' : 'ns'}.</p><div class="loja-tab"><table>
     <thead><tr><th>Item</th><th>Categoria</th><th>Preço</th><th>Peso</th><th>Detalhes</th>${compra ? '<th>Qtd.</th><th></th>' : ''}</tr></thead>
-    <tbody>${l.map(e => { const caro = custoPc(e) > saldo; return `<tr${caro ? ' class="caro"' : ''}><td><b>${esc(e.nome)}</b>${forjavel(e) ? ` <button type="button" class="btn mini forjar" data-forjar="${esc(e.nome)}" data-ctx="${ctx}" title="Técnicas de forja e materiais de Aedrim">⚒ Forjar</button>` : ''}</td><td>${esc(e.categoria)}</td><td class="num">${fmtPreco(e)}</td><td class="num">${fmtPeso(e.peso)}</td><td class="det">${esc(detalheItem(e))}</td>
+    <tbody>${l.map(e => { const caro = custoPc(e) > saldo; return `<tr${caro ? ' class="caro"' : ''}><td><b>${esc(e.nome)}</b></td><td>${esc(e.categoria)}</td><td class="num">${fmtPreco(e)}</td><td class="num">${fmtPeso(e.peso)}</td><td class="det">${esc(detalheItem(e))}</td>
       ${compra ? `<td><input type="number" min="1" value="1" class="loja-q" aria-label="Quantidade de ${esc(e.nome)}"></td>
       <td><button type="button" class="btn mini" data-loja-comprar="${esc(e.nome)}" data-ctx="${ctx}" ${caro ? 'title="Dinheiro insuficiente"' : ''}>Comprar</button></td>` : ''}</tr>`; }).join('') || `<tr><td colspan="${compra ? 7 : 5}" class="nota">Nenhum item com esses filtros.</td></tr>`}</tbody></table></div>`;
 }
@@ -907,27 +833,21 @@ document.addEventListener('change', e => { if (e.target.dataset?.lf !== undefine
 document.addEventListener('click', e => {
   const b = e.target.closest?.('[data-loja-comprar]'); if (!b) return;
   e.stopImmediatePropagation();
-  const base = itemSRD(b.dataset.lojaComprar), naForja = !!b.closest('.forja');
-  const it = naForja ? forjaItem(base, b.dataset.forma, b.dataset.material) : base;
-  const q = Math.max(1, Number(b.closest('tr, .forja').querySelector('.loja-q').value) || 1); if (!it) return;
-  const avisoForja = txt => { const m = $('#forja-msg'); if (m) { m.hidden = false; m.textContent = txt; } };
+  const it = itemSRD(b.dataset.lojaComprar), q = Math.max(1, Number(b.closest('tr').querySelector('.loja-q').value) || 1); if (!it) return;
   if (b.dataset.ctx === 'criacao') {
     E.lojaMsg = '';
     // Nada é bloqueado por regra de uso (pedido de Keura): só falta de dinheiro impede a compra; o resto vira aviso.
-    if (custoPc(it) * q > orcamentoPc() - gastoPc()) { E.lojaMsg = 'Dinheiro insuficiente para ' + q + '× ' + it.nome + '.'; if (naForja) return avisoForja(E.lojaMsg); }
+    if (custoPc(it) * q > orcamentoPc() - gastoPc()) E.lojaMsg = 'Dinheiro insuficiente para ' + q + '× ' + it.nome + '.';
     else {
-      const x = E.compras.find(c => c.nome === it.nome); if (x) x.qtd += q;
-      else E.compras.push(Object.assign({ nome: it.nome, qtd: q, custoPc: custoPc(it) }, it.base ? { base: it.base, forma: it.forma, material: it.material } : {}));
-      if (naForja) $('#modal2').hidden = true;
+      const x = E.compras.find(c => c.nome === it.nome); if (x) x.qtd += q; else E.compras.push({ nome: it.nome, qtd: q, custoPc: custoPc(it) });
       if (raca()?.semArmadura && it.cat === 'armor' && it.subEn !== 'Shield') E.lojaMsg = 'Comprado, mas atenção: Constructos Menores não podem usar armaduras leves, médias ou pesadas (apenas escudo).';
     }
     salvar(); render(true); return;
   }
   const f = E.ficha;
-  if (!pagarComMoedas(f, custoPc(it) * q)) { if (naForja) return avisoForja('Dinheiro insuficiente para ' + q + '× ' + it.nome + '.'); $('#loja-saldo').innerHTML = `<b>${fmtPc(saldoFichaPc(f))}</b> nas moedas da ficha <span class="aviso">Dinheiro insuficiente para ${q}× ${esc(it.nome)}.</span>`; return; }
-  f.equipamento = (String(f.equipamento || '').replace(/\s+$/, '') + (f.equipamento ? '\n' : '') + q + '× ' + it.nome + notaForja(it));
-  if (naForja) $('#modal2').hidden = true;
-  if (it.cat === 'weapon' || (it.base && it.dano)) f.ataques = (String(f.ataques || '').replace(/\s+$/, '') + (f.ataques ? '\n' : '') + linhaAtaque(it, f.atributos, prof(Number(f.nivel) || 1), [f.proficiencias].join(', ')));
+  if (!pagarComMoedas(f, custoPc(it) * q)) { $('#loja-saldo').innerHTML = `<b>${fmtPc(saldoFichaPc(f))}</b> nas moedas da ficha <span class="aviso">Dinheiro insuficiente para ${q}× ${esc(it.nome)}.</span>`; return; }
+  f.equipamento = (String(f.equipamento || '').replace(/\s+$/, '') + (f.equipamento ? '\n' : '') + q + '× ' + it.nome);
+  if (it.cat === 'weapon') f.ataques = (String(f.ataques || '').replace(/\s+$/, '') + (f.ataques ? '\n' : '') + linhaAtaque(it, f.atributos, prof(Number(f.nivel) || 1), [f.proficiencias].join(', ')));
   salvar(); render(true);
   $('#loja-saldo').innerHTML = `<b>${fmtPc(saldoFichaPc(f))}</b> nas moedas da ficha · comprado: ${q}× ${esc(it.nome)}`;
   atualizaLoja('ficha');
@@ -946,7 +866,7 @@ function ataquesTexto(at, c) {
   const pb = prof(E.nivel);
   const r = raca(), sr = subraca();
   const lista = [c.armas, ...(r?.proficiencias?.armas || []), ...(sr?.proficiencias?.armas || []), ...valoresEscolha('armas')].join(', ');
-  return (E.compras || []).map(itemCompra).filter(e => e && e.cat === 'weapon').map(e => linhaAtaque(e, at, pb, lista)).join('\n');
+  return (E.compras || []).map(x => itemSRD(x.nome)).filter(e => e && e.cat === 'weapon').map(e => linhaAtaque(e, at, pb, lista)).join('\n');
 }
 /** Linha de ataque de uma arma: bônus para acertar e dano, conferindo a proficiência no texto das proficiências. */
 function linhaAtaque(e, at, pb, profTexto) {
@@ -954,9 +874,7 @@ function linhaAtaque(e, at, pb, profTexto) {
     const fin = (e.propsEn || []).includes('Finesse'), dist = e.alcance === 'Ranged';
     const attr = dist ? 'des' : fin ? (mod(at.des) >= mod(at.for) ? 'des' : 'for') : 'for';
     const temProf = temProfItem(e, profTexto);
-    // Armas forjadas (forja.js): bônus no ataque e no dano, dado extra e margem de crítico.
-    const extra = (e.danoExtra || []).map(d => ' + ' + d).join('') , crit = e.critico ? `, crítico em ${20 - e.critico}–20` : '';
-    return `${e.nome}: ${sinal(mod(at[attr]) + (temProf ? pb : 0) + (e.atqMod || 0))} para acertar, ${e.dano} ${sinal(mod(at[attr]) + (e.danoMod || 0))}${extra}${crit}${temProf ? '' : ' (verifique a proficiência)'}${e.props?.length ? ' — ' + e.props.join(', ') : ''}`;
+    return `${e.nome}: ${sinal(mod(at[attr]) + (temProf ? pb : 0))} para acertar, ${e.dano} ${sinal(mod(at[attr]))}${temProf ? '' : ' (verifique a proficiência)'}${e.props?.length ? ' — ' + e.props.join(', ') : ''}`;
   }
 }
 /**
@@ -1631,7 +1549,7 @@ function construirFicha() {
     ataques: ataquesTexto(at, c), magias: resumoSemEspacos(c, sc, E.nivel).join('\n'),
     espacos: Array.from({ length: 9 }, (_, i) => info.espacos[i] || 0), espacosGastos: {},
     listaMagias: hab ? (sc?.conjuracao && !c.conjuracao ? 'wizard' : c.srd) : '', maxCirculo: info.maxCirculo,
-    equipamento: a.equipamento + (E.compras.length ? '\n' + E.compras.map(x => x.qtd + '× ' + x.nome + notaForja(itemCompra(x))).join(', ') : ''),
+    equipamento: a.equipamento + (E.compras.length ? '\n' + E.compras.map(x => x.qtd + '× ' + x.nome).join(', ') : ''),
     moedas, grimorio: (g => (g.extras = g.extras.concat(extrasDisciplinas(discCriacao(), telemCriacao())), g))(grimorioCriacao()),
     proficiencias: profs.join('\n'),
     idiomas: [...id.fixos, ...E.idiomas.filter(Boolean)].join(', ') + '. ' + textoAlfabetizacao(),
