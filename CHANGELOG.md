@@ -2,6 +2,11 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.0.15
+- Guerreiro Campeão pela versão de 27/12 do documento: Crítico Aprimorado (19–20 no 3º nível, 18–20 no 15º) e Golpe Superior (3º nível); Guerreiro Superior fica com Surto de Ação e Indomável.
+- Traço Ombros Largos no Bugurso, no Constructo Menor e no Golias (nome do documento).
+- Novos idiomas: Imperial e Nortenha (Yukóvia).
+
 ## 1.0.14
 - Raças pela versão de 26/12 do documento: Hobgoblin conhece dois idiomas (e ganhou o traço Idade); lore do Golias e do Hobgoblin; as perguntas de "como Aventureiros" aparecem no fim da lore de cada raça.
 - Monge: Defletir Ataques reduz 1d10 + Destreza + nível de monge (sem Sabedoria).
