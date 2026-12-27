@@ -59,7 +59,7 @@ window.RACAS = [
       { nome: 'Idade', texto: 'Maturidade aos 16, vivem até 80 anos. Medem de 1,80 a 2,30 m.' },
       { nome: 'Goblinóide', texto: 'Você é considerado um Goblinóide.' },
       { nome: 'Membros Longos', texto: 'Seu alcance em ataques corpo-a-corpo é 1,5 m maior.' },
-      { nome: 'Braços Fortes', texto: 'Capacidade de carga e limites de carregar, puxar e levantar dobrados.' },
+      { nome: 'Ombros Largos', texto: 'Capacidade de carga e limites de carregar, puxar e levantar dobrados.' },
       { nome: 'Ataque Surpresa', texto: 'Se a criatura está surpresa e é seu primeiro turno no combate, causa 2d6 de dano extra nesse ataque.' }
     ]
   },
@@ -100,7 +100,7 @@ window.RACAS = [
       { nome: 'Criação Arcana', texto: 'Em áreas antimagia: deslocamento pela metade, sem bônus de movimento, condição envenenado e morte se chegar a 0 PV. Dissipar Magia pode afetá-lo (teste CD 17 do conjurador; sucesso causa 5d12 de dano de energia).' },
       { nome: 'Armadura Natural', texto: 'CA base 17. Não pode usar armaduras leves, médias ou pesadas; escudo se aplica normalmente.' },
       { nome: 'Parede Viva', texto: 'Ação bônus: posição defensiva com +4 de CA, vantagem em salvaguardas e testes de For e Con, deslocamento 0. Ação bônus para sair.' },
-      { nome: 'Pequeno Golem', texto: 'Capacidade de carga e limites de peso dobrados.' },
+      { nome: 'Ombros Largos', texto: 'Capacidade de carga e limites de peso dobrados.' },
       { nome: 'Natureza Artificial', texto: 'Constructo e Humanóide; não come, bebe ou respira; Medicina vira Int (Arcanismo); imune a veneno, necrótico, envenenado e doenças; vulnerável a trovejante; desvantagem em Furtividade; só volta à vida no corpo construído com Desejo.' },
       { nome: 'Conserto', texto: 'Ferramentas de artesão do material (ação) ou Reparar curam 2d8 + nível de personagem; usos = bônus de proficiência. Substitui o pacote de curandeiro para estabilizar.' }
     ]
@@ -206,7 +206,8 @@ window.RACAS = [
     tracos: [
       { nome: 'Idade', texto: 'Maturidade aos 14, vivem cerca de 120 anos; chegam a 2,5 m.' },
       { nome: 'Nascido das Montanhas', texto: 'Resistência a frio; acostumado a grandes altitudes.' },
-      { nome: 'Andarilho dos Sussurros', texto: 'Proficiência em Atletismo; vantagem em Sobrevivência para não se perder em montanhas; carga e limites de peso dobrados.' },
+      { nome: 'Andarilho dos Sussurros', texto: 'Proficiência em Atletismo; vantagem em Sobrevivência para não se perder em montanhas.' },
+      { nome: 'Ombros Largos', texto: 'Capacidade de carga e limites de carregar, puxar e levantar dobrados.' },
       { nome: 'Pele de Pedra', texto: 'Reação ao sofrer dano: reduz em 1d12 + Con. Usos = bônus de proficiência por descanso longo.' }
     ]
   },
