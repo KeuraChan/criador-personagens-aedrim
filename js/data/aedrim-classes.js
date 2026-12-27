@@ -324,7 +324,7 @@ window.AEDRIM_EXTRAIDO = {
    {
     "nome": "Crítico Superior",
     "nivel": 3,
-    "texto": "A partir do 3º nível, seus ataques armados adquirem uma margem de crítico de 19 e 20. Além disso, sempre que realizar um ataque armado você pode utilizar um de seus usos de recuperar fôlego, após recuperar a quantidade de pontos de vida, da característica, adicione o resultado da rolagem a sua jogada de ataque. Você pode usar esta característica depois de rolar o d20, mas antes do Mestre dizer se a rolagem foi bem ou mal sucedida."
+    "texto": "A partir do 3º nível, a sua margem de acerto crítico para ataques feitos com arma é reduzida em 1 (20 se torna 19 ou 20). Além disso, sempre que realizar um ataque armado você pode utilizar um de seus usos de recuperar fôlego, após recuperar a quantidade de pontos de vida, da característica, adicione o resultado da rolagem a sua jogada de ataque. Você pode usar esta característica depois de rolar o d20, mas antes do Mestre dizer se a rolagem foi bem ou mal sucedida."
    },
    {
     "nome": "Atletismo Extraordinário",
@@ -369,7 +369,7 @@ window.AEDRIM_EXTRAIDO = {
    {
     "nome": "Guerreiro Superior",
     "nivel": 15,
-    "texto": "A partir do 15º nível, seus ataques com armas adquirem uma margem de acerto crítico de 18 a 20 nas jogadas de ataque. Quando utilizar sua habilidade Surto de Ação, dobre seu movimento nesse turno e você ganha uma ação bônus adicional. Quando utilizar sua habilidade Indomável, você automaticamente passa no teste em vez de refazer."
+    "texto": "A partir do 15º nível, sua margem de acerto crítico para ataques feitos com arma é reduzida em mais 1. Quando utilizar sua habilidade Surto de Ação, dobre seu movimento nesse turno e você ganha uma ação bônus adicional. Quando utilizar sua habilidade Indomável, você automaticamente passa no teste em vez de refazer."
    },
    {
     "nome": "Sobrevivente",

@@ -340,3 +340,14 @@ textarea.nota-grande{width:100%;height:70vh;max-height:none;box-sizing:border-bo
 .link-ver:hover{color:var(--acc)}
 .link-ver:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .nm-abrir{margin:12px 0}
+
+/* Forja de armas (Armas e Materiais de Aedrim): botão na loja e janela de escolha */
+.loja-tab .forjar{margin-left:6px;padding:1px 7px;font-size:12px;min-height:0}
+.forja .forja-sel{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
+.forja .forja-sel>div{flex:1 1 220px}
+.forja-res{border-collapse:collapse;width:100%;margin:6px 0 10px;font-size:14.5px}
+.forja-res th{text-align:left;width:90px;color:var(--mut);font-weight:600;padding:4px 8px 4px 0;vertical-align:top}
+.forja-res td{padding:4px 0}
+.forja-comprar{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:10px}
+.forja-comprar .loja-q{width:64px;text-align:center}
+#modal2 .caixa:has(.forja){max-width:640px}

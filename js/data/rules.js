@@ -26,9 +26,10 @@ window.PERICIAS = [
 window.COMPRA_PONTOS = { total: 27, min: 8, max: 15, custo: { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 } };
 
 // Línguas de Aedrim (capítulo "Línguas de Aedrim"). Badüris é o idioma comum.
+// Imperial (sul de Yukóvia) e Nortenha (norte de Yukóvia) entraram no documento de 27/12.
 window.IDIOMAS = ['Badüris (Comum)', 'Língua dos Montes', 'Élfico (Arhönimön)', 'Talhar', 'Cabusiano', 'Língua Arcana',
   'Abissal', 'Druídico', 'Lamaico', 'Profundo', 'Mãos Livres', 'Sussurros da Sombra', 'Alto Celestial', 'Lunarion',
-  'Erma', 'Dracônico', 'Jargão dos Ladrões'];
+  'Erma', 'Dracônico', 'Jargão dos Ladrões', 'Imperial', 'Nortenha'];
 
 window.ALINHAMENTOS = ['Leal e Bom', 'Neutro e Bom', 'Caótico e Bom', 'Leal e Neutro', 'Neutro', 'Caótico e Neutro', 'Leal e Mau', 'Neutro e Mau', 'Caótico e Mau'];
 
