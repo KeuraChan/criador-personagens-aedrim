@@ -4,9 +4,7 @@
 	<import file="estilo.xml"/>
 	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=8}" padding="{left=8, right=8, top=6, bottom=4}">
 		<layout name="aedLinNome" align="top" height="30">
-			<label name="aedIcoApagar" align="right" width="28" text="✕" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Apagar. As magias dela continuam na lista e passam a usar a conjuração principal">
-				<event name="onClick">common.askForDelete(sheet);</event>
-			</label>
+			<aedIcone id="Apagar" text="✕" hint="Apagar. As magias dela continuam na lista e passam a usar a conjuração principal" acao="common.askForDelete(sheet);"/>
 			<aedBotao id="MagiaSec" align="right" width="76" fontSize="13" margins="{top=2, bottom=2, left=4}" text="+ Magia" hint="Adiciona uma magia que usa esta conjuração" acao="Aedrim.novaMagiaSecundaria(sheet);"/>
 			<edit name="aedEdtNome" align="client" field="nome" transparent="true" textPrompt="Talento, traço, item..." fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=4, right=4}"/>
 		</layout>
@@ -24,12 +22,8 @@
 			<flowPart name="aedParteUsosSec" minWidth="120" maxWidth="220" height="48" margins="{left=3, right=3, bottom=4}">
 				<aedRotulo id="UsosSec" text="Usos"/>
 				<rectangle name="aedCxUsosSec" align="client" color="#2A2230" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
-				<label name="aedGastaUsosSec" align="left" width="28" text="−" hint="Gastar um" fontSize="20" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-					<event name="onClick">Aedrim.usaSecundaria(sheet, 1);</event>
-				</label>
-				<label name="aedVoltaUsosSec" align="right" width="28" text="+" hint="Devolver um" fontSize="20" fontColor="#6FBF80" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-					<event name="onClick">Aedrim.usaSecundaria(sheet, -1);</event>
-				</label>
+				<aedMenos nome="aedGastaUsosSec" width="24" hint="Gastar um" acao="Aedrim.usaSecundaria(sheet, 1);"/>
+				<aedMais nome="aedVoltaUsosSec" align="right" width="24" hint="Devolver um" acao="Aedrim.usaSecundaria(sheet, -1);"/>
 				<label name="aedValUsosSec" align="client" text="—" hint="O que resta" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
 				</rectangle>
 			</flowPart>

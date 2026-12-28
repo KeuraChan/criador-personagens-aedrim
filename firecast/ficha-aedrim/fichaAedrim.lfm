@@ -31,7 +31,7 @@
 				<image name="aedSelo" align="client" src="imagens/selo.png" style="proportional" hitTest="false"/>
 			</layout>
 			<layout name="aedCabecaMedalhas" align="right" width="196" margins="{top=10, bottom=4, right=14}">
-				<aedMedalha id="PV" text="PV" width="112" cor="#9E1F32"/>
+				<aedMedalha id="PV" text="PV" width="112" cor="#2A2230"/>
 				<aedMedalha id="CA" text="CA" width="60" cor="#2A2230"/>
 			</layout>
 			<layout name="aedCabecaNome" align="client" margins="{top=10, bottom=8}">

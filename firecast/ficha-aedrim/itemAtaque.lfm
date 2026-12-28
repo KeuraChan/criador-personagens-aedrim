@@ -2,15 +2,9 @@
 <!-- Um ataque da aba Combate -->
 <form name="frmAedAtaque" height="106" cacheMode="time">
 	<import file="estilo.xml"/>
-	<template name="aedIcone">
-		<label name="aedIco$(id)" align="right" width="28" text="$(text)" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="$(hint)">
-			<event name="onClick">$(acao)</event>
-		</label>
-	</template>
-
 	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=8}" padding="{left=8, right=8, top=6, bottom=4}">
 		<layout name="aedLinNome" align="top" height="30">
-			<rectangle name="aedRolaAtaque" align="left" width="78" color="#9E1F32" xradius="7" yradius="7" hitTest="true" cursor="handPoint" hint="Clique ataca e rola o dano (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
+			<rectangle name="aedRolaAtaque" align="left" width="78" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="7" yradius="7" hitTest="true" cursor="handPoint" hint="Clique ataca e rola o dano (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
 				<label name="aedRolaAtaqueTexto" align="client" text="Atacar" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
 				<event name="onClick">Aedrim.ataque(sheet, true);</event>
 				<event name="onMenu">Aedrim.ataque(sheet, false);</event>

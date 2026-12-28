@@ -2,6 +2,9 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.3
+- Ficha do Firecast 1.14.2 (1.14.0 a 1.14.2), testada por Keura no Firecast: contorno de botão em tudo que se clica (bônus de resistência e de perícia em caixa vermelha); clique no número da perícia rola o teste; símbolos centralizados e ícones e dados d4 a d100 sem contorno; botão direito na iniciativa escolhe o tipo de rolagem.
+
 ## 1.1.2
 - Página inicial: botão "⬇ Baixar a Ficha de Aedrim para o Firecast", com o mesmo download e passo a passo da aba do topo.
 - Ficha do Firecast 1.13.1: o modelo aparece no Firecast como "Ficha D&D 5e (Custom) -Keura". Pode instalar por cima, porque o identificador é o mesmo.

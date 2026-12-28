@@ -2,26 +2,16 @@
 <!-- Um recurso com usos (contador): dados de vida, fúria, ki... -->
 <form name="frmAedRecurso" height="120" cacheMode="time">
 	<import file="estilo.xml"/>
-	<template name="aedIcone">
-		<label name="aedIco$(id)" align="right" width="28" text="$(text)" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="$(hint)">
-			<event name="onClick">$(acao)</event>
-		</label>
-	</template>
-
 	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=8}" padding="{left=8, right=8, top=6, bottom=4}">
 		<layout name="aedLinNome" align="top" height="30">
 			<aedIcone id="Apagar" text="✕" hint="Apagar" acao="common.askForDelete(sheet);"/>
 			<aedIcone id="Detalhes" text="•••" hint="Descrição, rolagem, cor e valores de recarga" acao="Aedrim.detalhes(self, 'popAedRecurso');"/>
 			<layout name="aedUsos" align="right" width="142">
-				<label name="aedGasta" align="left" width="26" text="−" hint="Gastar um uso" fontSize="20" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-					<event name="onClick">Aedrim.usaRecurso(sheet, -1);</event>
-				</label>
+				<aedMenos nome="aedGasta" width="22" hint="Gastar um uso" acao="Aedrim.usaRecurso(sheet, -1);"/>
 				<aedCaixa id="Atual" align="left" width="38" field="valCur" tipo="number"/>
 				<label name="aedBarraTexto" align="left" width="12" text="/" fontFamily="Source Sans 3" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center"/>
 				<aedCaixa id="Maximo" align="left" width="38" field="valMax" tipo="number"/>
-				<label name="aedDevolve" align="left" width="26" text="+" hint="Recuperar um uso" fontSize="20" fontColor="#6FBF80" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-					<event name="onClick">Aedrim.usaRecurso(sheet, 1);</event>
-				</label>
+				<aedMais nome="aedDevolve" align="left" width="22" hint="Recuperar um uso" acao="Aedrim.usaRecurso(sheet, 1);"/>
 			</layout>
 			<edit name="aedEdtNome" align="client" field="name" transparent="true" textPrompt="Nome do recurso" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=2, right=2}"/>
 		</layout>
