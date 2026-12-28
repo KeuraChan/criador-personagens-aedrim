@@ -180,13 +180,13 @@ faz('clica("Iniciativa")'); confere('iniciativa', ev('LANCES[#LANCES]'), 'rolaIn
 faz('clica("Morte")'); confere('morte com PV', 'só vale com 0 PV' in aviso(), True)
 faz('dispara(form.aedMorte_f1)'); confere('falha marcada', ev('sheet.testesContraMorte.f1'), True); L.execute('sheet.testesContraMorte=nil')
 # itens das listas
-for arq in ('itemAtaque', 'itemDefesa', 'itemMagia', 'itemOpcao', 'itemRecurso', 'itemSecundaria'): m.require(arq + '.lfm.lua')
+for arq in ('itemAtaque', 'itemDefesa', 'itemEfeito', 'itemMagia', 'itemOpcao', 'itemRecurso', 'itemSecundaria'): m.require(arq + '.lfm.lua')
 L.execute('''function item(nome, no) local f=_G[nome].new(); f:setNodeObject(no)
   for _,e in pairs(rrpgObjs.events.eventsOfObjects[f] or {}) do e.funcCallback() end
   for k,c in pairs(f) do if type(k)=="string" and k:find("^aedLink") then dispara(c) end end; return f end''')
 L.execute('A=NDB.getChildNodes(sheet.equipamentos.ataques)[1]; A.propriedades="Leve, Duas Mãos"; fa=item("frmAedAtaque",A)'); lance('fa.aedRolaAtaque', 'rolaAtaque:Adaga')
 confere('propriedade', ev('common.armaTemPropriedade(A,"Duas Mãos")'), True); L.execute('A.propriedades="Acuidade"; dispara(fa.aedLinkProp)'); confere('propriedade tirada', ev('common.armaTemPropriedade(A,"Duas Mãos")'), None)
-L.execute('M=NDB.getChildNodes(sheet.magias.magias.nivel1)[1]; fm=item("frmAedMagia",M)'); L.execute('CH1=Dialogs.choose; Dialogs.choose=function(p,o,cb) cb(true,#o,o[#o]) end'); lance('fm.aedLanca', 'rolaMagia:Névoa'); L.execute('Dialogs.choose=CH1'); confere('círculo', ev('M.nivel'), 1); confere('sem dano', ev('M.damageType'), 'Sem dano')
+L.execute('M=NDB.getChildNodes(sheet.magias.magias.nivel1)[1]; fm=item("frmAedMagia",M)'); L.execute('CH1=Dialogs.choose; Dialogs.choose=function(p,o,cb) cb(true,#o,o[#o]) end'); lance('fm.aedLanca', 'rolaMagia:Névoa'); L.execute('Dialogs.choose=CH1'); confere('círculo', ev('M.nivel'), 1); confere('sem dano', ev('#Aedrim.rolagensDaMagia(M,1)'), 0)
 L.execute('D=NDB.createChildNode(sheet.equipamentos.defesas,"item"); D.nome="Cota"; D.typeEnum="heavyArmor"; D.caBonus="+6"; fd=item("frmAedDefesa",D)')
 faz('dispara(fd.aedEmUso)', 'dispara(fd.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('CA com armadura', ev('math.floor(sheet.CA)'), 16 + ev('math.floor(NDB.getChildNodes(sheet.equipamentos.defesas)[1].caBonus)'))
 L.execute('NDB.deleteNode(D)'); faz('Aedrim.somaDefesas(sheet)', 'dispara(form.aedLinkContas)'); confere('CA de volta', ev('math.floor(sheet.CA)'), 12)
@@ -285,7 +285,7 @@ L.execute("""CZ=NDB.newMemNodeDatabase(); CZ.classeENivel="Bruxo 5"; CZ.magias={
   for n=1,3 do CZ.magias.magias["nivel"..n]={} end
   function magia(n, nome, desc) local m=NDB.createChildNode(CZ.magias.magias["nivel"..n],"item"); m.nome=nome; m.descricao=desc; return m end
   CHAT={}; ACOES={}; MESA.chat.enviarAcao=function(_,t) ACOES[#ACOES+1]=t end; RO=common.onClick; common.onClick=function(n,f,a) f(CZ,"normal",a,MESA.chat) end; common.interpretaX=common.interpreta
-  RD=MESA.chat.rolarDados; DANOS={}; MESA.chat.rolarDados=function(_,d) DANOS[#DANOS+1]=d end
+  RD=MESA.chat.rolarDados; DANOS={}; ROT={}; MESA.chat.rolarDados=function(_,d,t,cb) DANOS[#DANOS+1]=d; ROT[#ROT+1]=t; if cb then cb({resultado=1,ops={{resultados={1}}}}) end end
   Aedrim.preparaPacto(CZ); Aedrim.recalcula(CZ)
   ESC=Dialogs.choose; Dialogs.choose=function(p,o,cb,...) OPC=table.concat(o,"|"); PERG=p; ESC(p,o,cb,...) end; CYN=Dialogs.confirmYesNo; Dialogs.confirmYesNo=function(p,cb) PERG=p; CYN(p,cb) end""")
 def pacto(): return ev('(CZ.magias.pactoTotal or "")..","..(CZ.magias.pactoNivel or "")..","..(CZ.magias.pactoGastos or "0")')
@@ -300,8 +300,8 @@ faz('Aedrim.conjura(BF,true)', resp=[2, 3]); confere('sem gastar em outro círcu
 N = ev('#ACOES'); faz('Aedrim.conjura(BF,true)', resp=[False]); confere('cancelar não conjura', ev('#ACOES'), N)
 L.execute('AE=magia(2,"Arma Espiritual","o dano aumenta em 1d8 para cada dois níveis de espaço acima do 2º.")')
 confere('a cada dois', [ev(f'Aedrim.dadosNoCirculo(AE,{n})') for n in (2, 3, 4, 7)], ['', '', '1d8', '2d8'])
-L.execute('AE.dadosExtra="0"'); confere('zero desliga', ev('Aedrim.dadosNoCirculo(AE,9)'), '')
-L.execute('AE.dadosExtra="1d8 + 2"'); confere('dados e número', ev('Aedrim.dadosNoCirculo(AE,6)'), '2d8+4')
+L.execute('E1=Aedrim.efeitosDaMagia(AE)[1]; E1.extra="0"'); confere('zero desliga', ev('Aedrim.dadosNoCirculo(AE,9)'), '')
+L.execute('E1.extra="1d8 + 2"'); confere('dados e número', ev('Aedrim.dadosNoCirculo(AE,6)'), '2d8+4')
 # concentração ao conjurar
 L.execute('BE=magia(1,"Bênção"); NE=magia(1,"Névoa Obscurecente"); NE.concentra="sim"')
 faz('Aedrim.conjura(BE,true)', resp=[1]); confere('concentra ao conjurar', ev('CZ.concentracao'), 'Bênção')
@@ -315,15 +315,37 @@ N = ev('#ACOES'); faz('Aedrim.conjura(PN,true)'); confere('sem usos', ('Não res
 faz('SC.comEspaco="sim"; Aedrim.conjura(PN,true)', resp=[1]); confere('depois, espaço', ev('CZ.magias.espacosGastos5'), '1')
 faz('dispara(fsc.aedVoltaUsosSec)', 'dispara(fsc.aedLinkSec)'); confere('devolve uso', ev('fsc.aedValUsosSec:getText()'), '1 de 1')
 faz('dispara(fsc.aedGastaUsosSec)', 'dispara(fsc.aedLinkSec)'); confere('gasta uso', ev('fsc.aedValUsosSec:getText()'), '0 de 1')
+# danos e curas em linhas: tipo, modificador, rolagens separadas; ritual
+L.execute("""CZ.atributos={}; CZ.atributos.modsabedoria=3; CZ.atributos.modcarisma=-1; CZ.magias.habilidadeDeConjuracao="sab"; CZ.magias.espacosTotais5="9"
+  FI=magia(1,"Faca de Gelo","O alvo sofre 1d10 de dano perfurante."); FI.damageValue="1d10"; Aedrim.efeitosDaMagia(FI)
+  FL={append=function() if FI.efeitos==nil then FI.efeitos={} end return NDB.createChildNode(FI.efeitos,"item") end}""")
+confere('dano antigo vira linha com tipo', ev('(function() local e=Aedrim.efeitosDaMagia(FI)[1]; return e.dados..e.tipo..tostring(FI.damageValue) end)()'), '1d10perfurantenil')
+L.execute('F2=FL.append(); Aedrim.novoEfeito(F2,false); F2.dados="2d6"; F2.tipo="frio"; F2.extra="1d6"; fe=item("frmAedEfeito",F2)')
+confere('modificador no rótulo', ev('fe.aedMarcaRotEfSoma:getText()'), 'Somar modificador (+3)')
+faz('dispara(fe.aedMarcaEfSoma)', 'dispara(fe.aedLinkEf)'); confere('soma marcada', (ev('F2.soma'), ev('fe.aedMarcaEfSoma:getText()')), (True, '●'))
+L.execute('DANOS={}; ROT={}'); faz('Aedrim.conjura(FI,true)', resp=[1]); confere('rolagens separadas', (ev('table.concat(DANOS,"|")'), ev('table.concat(ROT,"|")')), ('1d10|2d6+4d6+3', 'Dano (perfurante)|Dano (frio)'))
+faz('FI.ataque="Ataque a Distância"', 'DANOS={}', 'Aedrim.conjura(FI,true)', resp=[1]); confere('ataque e depois os danos', ev('#DANOS'), 3); L.execute('FI.ataque=nil')
+faz('dispara(fe.aedMarcaEfCura)', 'dispara(fe.aedLinkEf)'); confere('cura', (ev('F2.cura'), ev('fe.aedMarcaEfCura:getText()'), ev('fe.aedMarcaEfDano:getText()'), ev('fe.aedParteEfTipo:getVisible()'), ev('Aedrim.rolagensDaMagia(FI,1)[2].texto')), (True, '●', '○', False, 'Cura'))
+L.execute('CF=magia(1,"Curar Ferimentos","A criatura recupera pontos de vida."); CF.damageValue="1d8+SAB"'); confere('cura do site antigo', ev('(function() local e=Aedrim.efeitosDaMagia(CF)[1]; return e.dados..tostring(e.soma)..tostring(e.cura).." "..Aedrim.rolagensDaMagia(CF,1)[1].rolagem end)()'), '1d8truetrue 1d8+3')
+faz('SC.habilidade="car"', 'CF.origem=SC.id'); confere('modificador da secundária', ev('Aedrim.rolagensDaMagia(CF,1)[1].rolagem'), '1d8-1')
+L.execute('NDB.deleteNode(Aedrim.efeitosDaMagia(CF)[1])'); confere('linha apagada não volta', ev('#Aedrim.efeitosDaMagia(CF)'), 0)
+L.execute('DM=magia(1,"Detectar Magia"); fdm=item("frmAedMagia",DM); fpn=item("frmAedMagia",PN)'); confere('marcador de ritual', (ev('fdm.aedRitual:getVisible()'), ev('fpn.aedRitual:getVisible()')), (True, False))
+faz('Aedrim.conjura(DM,true)', resp=[2, True]); confere('opção de ritual', ('Como ritual, sem gastar espaço|Sem gastar espaço (item...)' in ev('OPC'), 'como ritual' in ev('ACOES[#ACOES]')), (True, True))
+faz('DM.origem=SC.id; SC.usosGastos="0"', 'Aedrim.conjura(DM,true)', resp=[2]); confere('ritual não gasta uso', (ev('SC.usosGastos'), 'como ritual' in ev('ACOES[#ACOES]')), ('0', True))
+faz('SC.usosGastos="1"; SC.comEspaco="nao"', 'Aedrim.conjura(DM,true)', resp=[True]); confere('sem usos, ainda ritual', 'como ritual' in ev('ACOES[#ACOES]'), True); L.execute('SC.comEspaco="sim"')
+L.execute('POP=form.popAedMagia; POP:setNodeObject(DM); form.sheet=form.sheet; Aedrim.mostraMarcasMagia(POP)')
+confere('círculos do quadro', (ev('form.aedMarcaPopRitual:getText()'), ev('form.aedMarcaPopConc:getText()')), ('●', '●'))
+faz('dispara(form.aedMarcaPopRitual)', 'dispara(form.aedMarcaRotPopConc)'); confere('desmarcar', (ev('DM.ritual'), ev('DM.concentra'), ev('form.aedMarcaPopRitual:getText()'), ev('form.aedMarcaPopConc:getText()')), ('nao', 'nao', '○', '○'))
 # XML e descansos
 L.execute('X3=XX.exporta(CZ); D4=NDB.newMemNodeDatabase(); XX.importa(D4,X3,false); Aedrim.preparaPacto(D4)')
-confere('pacto e usos no XML', (ev('D4.magias.pactoTotal..D4.magias.pactoNivel..D4.magias.pactoGastos'), ev('NDB.getChildNodes(D4.magias.secundarias)[1].usosGastos'), ev('NDB.getChildNodes(D4.magias.secundarias)[1].comEspaco'), ev('NDB.getChildNodes(D4.magias.magias.nivel3)[1].dadosExtra')), ('232', '1', 'sim', '1d6'))
+confere('pacto e usos no XML', (ev('D4.magias.pactoTotal..D4.magias.pactoNivel..D4.magias.pactoGastos'), ev('NDB.getChildNodes(D4.magias.secundarias)[1].usosGastos'), ev('NDB.getChildNodes(D4.magias.secundarias)[1].comEspaco'), ev('Aedrim.efeitosDaMagia(NDB.getChildNodes(D4.magias.magias.nivel3)[1])[1].extra')), ('232', '1', 'sim', '1d6'))
 confere('ida e volta igual', ev('(function() local c=function(x) return x:match("<conjuracao.*</conjuracao>") end; DIF=c(XX.exporta(D4)); return DIF==c(X3) or DIF.." ### "..c(X3) end)()'), True)
 faz('Aedrim.descansoCurto(CZ)'); confere('curto', (pacto(), ev('SC.usosGastos')), ('2,3,0', '1'))
 faz('Aedrim.aplicaDescansoLongo(CZ)'); confere('longo', (ev('SC.usosGastos'), ev('CZ.magias.espacosGastos5')), ('0', '0'))
 L.execute('MC=NDB.newMemNodeDatabase(); MC.classeENivel="Mago 3 / Bruxo 2"; MC.magias={}; MC.magias.espacosTotais2="2"; Aedrim.preparaPacto(MC); NB=NDB.newMemNodeDatabase(); NB.classeENivel="Mago 3"; Aedrim.preparaPacto(NB)')
 confere('multiclasse', (ev('MC.magias.pactoTotal..MC.magias.pactoNivel'), ev('MC.magias.espacosTotais2'), ev('NB.magias')), ('21', '2', None))
 confere('campos do pacto só para Bruxo', ev('(function() local c=sheet.classeENivel; sheet.classeENivel="Bruxo 1"; Aedrim.mostraPacto(sheet,form); local a=form.aedPartePactoTotal:getVisible(); sheet.classeENivel="Mago 5"; Aedrim.mostraPacto(sheet,form); local b=form.aedPartePactoTotal:getVisible(); sheet.classeENivel=c; return tostring(a)..tostring(b) end)()'), 'truefalse')
+confere('sem espaços de pacto, só o total aparece', ev('(function() local c,p=sheet.classeENivel,sheet.magias.pactoTotal; sheet.classeENivel="Bruxo 1"; local r=""; for _,t in ipairs({"0","2"}) do sheet.magias.pactoTotal=t; Aedrim.mostraPacto(sheet,form); for _,x in ipairs({"aedPartePactoTotal","aedParteUsoPacto","aedPartePactoNivel"}) do r=r..(form[x]:getVisible() and 1 or 0) end end; sheet.classeENivel=c; sheet.magias.pactoTotal=p; Aedrim.mostraPacto(sheet,form); return r end)()'), '100111')
 L.execute('common.onClick=RO; MESA.chat.rolarDados=RD; Dialogs.choose=ESC; Dialogs.confirmYesNo=CYN')
 # PV no Combate
 faz('sheet.PV=20', 'clica("Dano2")', resp=['3']); confere('dano pelo Combate', ev('sheet.PV'), 17); confere('campo do Combate', ev('form.aedEdtPV2:getField()') in ('PV', None), True)

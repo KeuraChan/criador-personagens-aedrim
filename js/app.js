@@ -2207,7 +2207,7 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
   // Na Ficha de Aedrim o pacto tem lugar próprio: sai dos espaços comuns do Bruxo.
   const pacto = formato === window.FichaAedrim ? pactoDaFicha(f) : null, espacos = espacosDaFicha(f);
   if (pacto?.puro) espacos[pacto.nivel - 1] = 0;
-  return formato.exportar(f, calc, { magias, dv: dadoVidaFicha(f), espacos, pacto: pacto && { total: pacto.total, nivel: pacto.nivel, gastos: pacto.gastos }, gastos: f.espacosGastos || {}, defesas: defesasDaFicha(f), secundarias, dadosCriador: f });
+  return formato.exportar(f, calc, { magias, dv: dadoVidaFicha(f), espacos, pacto: pacto && { total: pacto.total, nivel: pacto.nivel, gastos: pacto.gastos }, gastos: f.espacosGastos || {}, defesas: defesasDaFicha(f), secundarias, ajustes: f.magiasAjustes, dadosCriador: f });
 }
 /**
  * Converte um XML do Firecast numa ficha do criador.
@@ -2229,8 +2229,20 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   }
   // Magias que o criador não conhece (escritas à mão no Firecast) ficam guardadas com a descrição do arquivo.
   const conhecidasAqui = new Set(listaMagias().map(x => x.nome));
-  const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => ({ nome: m.nome, nivel: m.nivel, texto: m.texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, conc: m.conc, bruta: true }));
+  const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => ({ nome: m.nome, nivel: m.nivel, texto: m.texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, conc: m.conc, ritual: m.ritual, bruta: true }));
   if (novas.length) f.magiasExtras = (f.magiasExtras || []).filter(x => !novas.some(n => n.nome === x.nome)).concat(novas);
+  // Danos, ritual e concentração que o jogador mudou lá: guarda só o que difere do que o site leria na descrição.
+  if (magias.some(m => m.efeitos)) {
+    f.magiasAjustes = {};
+    const porNome = new Map([...listaMagias(), ...arr(f.magiasExtras)].map(x => [x.nome, x]));
+    magias.forEach(m => {
+      const x = porNome.get(m.nome) || m, a = {};
+      if (JSON.stringify(m.efeitos) !== JSON.stringify(window.FichaFirecast.util.efeitosMagia(x.texto))) a.efeitos = m.efeitos;
+      if (m.ritual !== undefined && m.ritual !== !!x.ritual) a.ritual = m.ritual;
+      if (m.conc !== undefined && m.conc !== !!pedeConcentracao(x)) a.conc = m.conc;
+      if (Object.keys(a).length) f.magiasAjustes[m.nome] = a;
+    });
+  }
   // Grimório: as marcadas no Firecast são as preparadas; nomes novos entram como conhecidos.
   const g = grim(f);
   if (magias.length) {

@@ -3,10 +3,11 @@
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
 ## 1.0.16
-- Ficha de Aedrim para o Firecast (pasta `firecast/`): modelo de ficha próprio, com o visual do site em oito abas (versão 1.6.0): troca de personagens com o site, cálculo da CA pelas armaduras, conjurações secundárias, dano, cura, descansos, espaços de magia, teste de concentração, e PV e XP enviados às barras do jogador.
+- Ficha de Aedrim para o Firecast (pasta `firecast/`): modelo de ficha próprio, com o visual do site em oito abas (versão 1.7.0): troca de personagens com o site, cálculo da CA pelas armaduras, conjurações secundárias, dano, cura, descansos, espaços de magia, teste de concentração, e PV e XP enviados às barras do jogador.
 - XML simples da Ficha de Aedrim: "Copiar para o Firecast" e "XML da Ficha de Aedrim" no menu Exportar. O XML da ficha D&D 5e continua disponível.
 - Formato 2 do XML da Ficha de Aedrim (ficha 1.4.0): leva as armaduras, escudos e defesas naturais com o que está em uso, o bônus de cada perícia, as magias de concentração e os talentos e traços que dão magias, com o atributo deles. Tudo volta ao site na importação. Arquivos do formato 1 continuam valendo.
-- XML da Ficha de Aedrim (ficha 1.6.0): Magia de Pacto do Bruxo separada dos espaços comuns, usos das magias de talentos e traços, dados a mais por círculo acima e dados de cura.
+- XML da Ficha de Aedrim (ficha 1.6.0): Magia de Pacto do Bruxo separada dos espaços comuns e usos das magias de talentos e traços.
+- Formato 3 do XML da Ficha de Aedrim (ficha 1.7.0): cada magia leva as linhas de dano e cura (tipo, modificador de conjuração e dados por círculo acima) e a marca de ritual. O que for mudado no Firecast volta na próxima exportação. Os formatos 1 e 2 continuam valendo.
 - LVL UP: quem é só Bruxo não perde mais os espaços de magia ao subir de nível.
 - Ficha: Bruxo multiclasse mostra os espaços de Magia de Pacto no quadro de espaços.
 - Ficha: bônus próprio ao lado de cada perícia e aviso "(concentração)" nas magias.

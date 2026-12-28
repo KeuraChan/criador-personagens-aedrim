@@ -4,7 +4,8 @@
   O formato está descrito em js/ficha-aedrim.js do site. As tabelas abaixo ligam cada nome do XML ao
   campo da ficha e valem para os dois sentidos: para um campo novo, basta uma linha aqui e uma no site.
   A versão 2 do formato acrescentou <armaduras>, <secundaria>, o bônus das perícias e, nas magias, "origem" e "concentra".
-  Arquivos da versão 1 continuam valendo: o que falta neles fica como está na ficha.
+  A versão 3 trocou "dano" por uma linha <efeito> para cada dano ou cura e acrescentou "ritual".
+  Arquivos das versões 1 e 2 continuam valendo: o que falta neles fica como está na ficha.
   A importação só mexe nos campos do XML; o resto da ficha (retrato, aliados, contadores...) fica.
 ]]
 require("firecast.lua");
@@ -35,8 +36,9 @@ local CONJURACAO = {
 local ATAQUE = {{"nome", "nome"}, {"ataque", "ataque"}, {"dano", "dano"}, {"tipo", "tipo"}, {"alcance", "alcance"}, {"propriedades", "propriedades"}};
 local MAGIA = {
 	{"nome", "nome"}, {"tempo", "tempoDeFormulacao"}, {"alcance", "alcance"}, {"componentes", "componentes"}, {"duracao", "duracao"},
-	{"ataque", "ataque"}, {"resistencia", "resistencia"}, {"dano", "damageValue"}
+	{"ataque", "ataque"}, {"resistencia", "resistencia"}
 };
+local EFEITO = {{"dados", "dados"}, {"tipo", "tipo"}, {"porCirculo", "extra"}, {"aCada", "cada"}};
 local SECUNDARIA = {{"id", "id"}, {"nome", "nome"}, {"habilidade", "habilidade"}, {"cdExtra", "cdExtra"}, {"ataqueExtra", "ataqueExtra"}};
 -- ca: a CA da armadura (16), o bônus do escudo e de outras defesas (+2) ou o atributo que soma (CON, SAB)
 -- usos da conjuração secundária: só mudam na ficha quando vêm no arquivo
@@ -183,6 +185,7 @@ function M.importa(sheet, xml, manterJogo)
 	local raiz = SLAXML:dom(xml).root;
 	assert(raiz and raiz.name == "fichaAedrim" and filho(raiz, "personagem"), "O arquivo está incompleto.");
 
+	local versao = int(atr(raiz, "versao") or 1);
 	local personagem, combate, conj = filho(raiz, "personagem"), filho(raiz, "combate"), filho(raiz, "conjuracao");
 	for _, p in ipairs(PERSONAGEM) do grava(sheet, p[2], atr(personagem, p[1])); end;
 	for _, p in ipairs(COMBATE) do grava(sheet, p[2], atr(combate, p[1])); end;
@@ -256,10 +259,23 @@ function M.importa(sheet, xml, manterJogo)
 	for n = 0, 9 do
 		sincroniza(no(no(magias, "magias"), "nivel" .. n), porNivel[n], MAGIA, function(item, el)
 			item.descricao = texto(el);
-			if atr(el, "dadosExtra") then item.dadosExtra = atr(el, "dadosExtra"); item.dadosCada = atr(el, "dadosCada") or "1"; end;
+			-- Ao atualizar, as linhas de dano já montadas aqui ficam; numa importação nova, vale o arquivo.
+			local linhas = NDB.getChildNodes(item.efeitos);
+			if not (manterJogo and item.efeitosProntos == true) then
+				for _, e in ipairs(linhas) do NDB.deleteNode(e); end;
+				item.efeitosProntos = nil; item.damageType = nil;
+				item.damageValue = atr(el, "dano"); item.dadosExtra = atr(el, "dadosExtra"); item.dadosCada = atr(el, "dadosCada"); -- versão 2
+				for _, x in ipairs(filhos(el, "efeito")) do
+					local e = NDB.createChildNode(no(item, "efeitos"), "item");
+					for _, p in ipairs(EFEITO) do grava(e, p[2], atr(x, p[1])); end;
+					e.tipo = e.tipo or "nenhum"; e.cada = e.cada or "1";
+					e.cura = atr(x, "cura") == "1" or nil; e.soma = atr(x, "modificador") == "1" or nil;
+				end;
+				if versao >= 3 then item.efeitosProntos = true; end;
+			end;
+			if atr(el, "ritual") then item.ritual = atr(el, "ritual"); end;
 			if atr(el, "concentra") then item.concentra = atr(el, "concentra"); end;
 			if atr(el, "origem") then item.origem = fontes[atr(el, "origem")] or atr(el, "origem"); end;
-			item.damageType = vazio(item.damageValue) and "Sem dano" or "Dano";
 			if n > 0 then item.marcacao = atr(el, "preparada") == "1"; end;
 		end);
 	end;
@@ -382,9 +398,13 @@ function M.exporta(sheet)
 				table.insert(at, 3, {"preparada", m.marcacao == true and "1" or nil});
 				table.insert(at, {"origem", m.origem});
 				table.insert(at, {"concentra", m.concentra});
-				table.insert(at, {"dadosExtra", m.dadosExtra});
-				table.insert(at, {"dadosCada", not vazio(m.dadosExtra) and m.dadosCada or nil});
-				table.insert(conj, el("magia", at, escapa(m.descricao or "")));
+				table.insert(at, {"ritual", m.ritual or Aedrim.podeRitual(m) and "sim" or nil});
+				local efeitos = {};
+				for i, e in ipairs(Aedrim.efeitosDaMagia(m)) do
+					efeitos[i] = el("efeito", {{"dados", e.dados}, {"tipo", e.tipo ~= "nenhum" and e.cura ~= true and e.tipo or nil}, {"cura", e.cura == true and "1" or nil},
+						{"modificador", e.soma == true and "1" or nil}, {"porCirculo", e.extra}, {"aCada", not vazio(e.extra) and e.cada or nil}});
+				end;
+				table.insert(conj, el("magia", at, table.concat(efeitos) .. escapa(m.descricao or "")));
 			end;
 		end;
 	end;
@@ -394,7 +414,7 @@ function M.exporta(sheet)
 		if not vazio(v) then table.insert(textos, el("texto", {{"nome", p[1]}}, escapa(v))); end;
 	end;
 
-	return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="2">\n  ' .. table.concat({
+	return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="3">\n  ' .. table.concat({
 		el("personagem", personagem), el("combate", combate), el("atributos", atributos),
 		el("salvaguardas", {{"proficientes", table.concat(proficientes, " ")}}), bloco("pericias", pericias), el("moedas", moedas),
 		bloco("armaduras", armaduras), bloco("ataques", ataques), bloco("conjuracao", conj, pares(sheet, CONJURACAO)), bloco("textos", textos),

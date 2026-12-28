@@ -268,6 +268,12 @@ function common.rolaMagia(node, modo, args, chat)
 		chat:enviarAcao(Locale.lang("Dnd5e.messages.saveType") .. common.atributos[args.resistencia] .. ', CD ' .. (args.resistenciaCD or '-') .. ' )');
 	end;
 
+	-- Danos e curas da magia: uma rolagem por linha, cada uma depois da anterior
+	local danos = args.danos or (args.dano ~= "nao" and {{rolagem = args.danoRolagem, texto = Locale.lang("DnD5e.spells.damage")}} or {});
+	local function rolaDanos(i)
+		if danos[i] then chat:rolarDados(danos[i].rolagem, danos[i].texto, function() rolaDanos(i + 1); end); end;
+	end;
+
 	-- Acerto
 	if args.ataque ~= 'nao' then
 		chat:rolarDados(args.acerto, args.text, function(roll)
@@ -293,12 +299,10 @@ function common.rolaMagia(node, modo, args, chat)
 				chat:enviarAcao(Locale.lang("Dnd5e.messages.hit") .. result .. ' )');
 			end;
 
-			if args.dano ~= "nao" then
-				chat:rolarDados(args.danoRolagem, Locale.lang("DnD5e.spells.damage"))
-			end
+			rolaDanos(1);
 		end);
-	elseif args.ataque == 'nao' and args.dano ~= "nao" then
-		chat:rolarDados(args.danoRolagem, Locale.lang("DnD5e.spells.damage"))
+	else
+		rolaDanos(1);
 	end;
 end;
 function common.rolaMagia2(node, modo, args, chat)

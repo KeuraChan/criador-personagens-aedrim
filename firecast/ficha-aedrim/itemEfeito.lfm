@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Um dano ou cura de uma magia. Cada linha é rolada separada. -->
+<form name="frmAedEfeito" height="98" cacheMode="time">
+	<import file="estilo.xml"/>
+	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=6}" padding="{left=8, right=8, top=4, bottom=4}">
+		<layout name="aedLinMarcas" align="top" height="28" margins="{bottom=4}">
+			<aedMarcaTexto id="EfDano" width="68" text="Dano" acao="Aedrim.tipoEfeito(sheet, false);"/>
+			<aedMarcaTexto id="EfCura" width="68" text="Cura" acao="Aedrim.tipoEfeito(sheet, true);"/>
+			<aedMarcaTexto id="EfSoma" width="230" text="Somar modificador" hint="Soma o modificador de conjuração nesta rolagem" acao="Aedrim.alternaCampo(sheet, 'soma');"/>
+			<label name="aedIcoApagar" align="right" width="28" text="✕" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Apagar">
+				<event name="onClick">common.askForDelete(sheet);</event>
+			</label>
+		</layout>
+		<flowLayout name="aedLinCampos" align="top" height="52" autoHeight="true" horzAlign="leading" vertAlign="leading" lineSpacing="0">
+			<aedCampo id="EfDados" text="Dados" field="dados" min="92" max="130" exemplo="8d6"/>
+			<aedOpcoes id="EfTipo" text="Tipo de dano" field="tipo" min="118" max="150" items="{'Sem tipo', 'Ácido', 'Concussão', 'Cortante', 'Elétrico', 'Energia', 'Fogo', 'Frio', 'Necrótico', 'Perfurante', 'Psíquico', 'Radiante', 'Trovejante', 'Veneno'}" values="{'nenhum', 'ácido', 'concussão', 'cortante', 'elétrico', 'energia', 'fogo', 'frio', 'necrótico', 'perfurante', 'psíquico', 'radiante', 'trovejante', 'veneno'}"/>
+			<aedCampo id="EfExtra" text="Por círculo acima" field="extra" min="100" max="130" exemplo="1d6" hint="Dados a mais em círculo superior. 0 para nenhum"/>
+			<aedOpcoes id="EfCada" text="A cada" field="cada" min="96" max="130" items="{'1 círculo', '2 círculos', '3 círculos'}" values="{'1', '2', '3'}"/>
+		</flowLayout>
+	</rectangle>
+	<dataLink name="aedLinkEf" fields="{'cura', 'soma'}">
+		<event name="onChange">Aedrim.mostraEfeito(sheet, self);</event>
+	</dataLink>
+	<event name="onNodeReady">Aedrim.mostraEfeito(sheet, self);</event>
+</form>

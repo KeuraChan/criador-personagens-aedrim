@@ -246,14 +246,52 @@ window.FichaFirecast = (function () {
     const ataque = /ataque (?:de magia )?(?:à|a) distância/i.test(t) ? 'Ataque a Distância' : /ataque (?:de magia )?corpo[- ]a[- ]corpo/i.test(t) ? 'Ataque Corpo-a-Corpo' : 'Sem ataque';
     const r = t.match(/(?:teste de resistência|salvaguarda) de (Força|Destreza|Constituição|Inteligência|Sabedoria|Carisma)/i);
     const d = t.match(/(\d+d\d+(?:\s*\+\s*\d+)?)\s+(?:de\s+)?dano/i) || t.match(/sofre\s+(\d+d\d+)/i);
-    // Efeito escrito por extenso ("recupera pontos de vida iguais a 1d8 + seu modificador...", "dano igual a 1d8 + ..."):
-    // fica à parte porque só a Ficha de Aedrim o usa.
-    const c = t.split(/[.\n]/).filter(x => !/aumenta|acima d/i.test(x))
-      .map(x => x.match(/(?:recuper|cura|dano)[^.]*?(\d+d\d+(?:\s*\+\s*\d+)?)([^.]*modificador de habilidade de conjuração)?/i)).find(Boolean);
-    // "...aumenta em 1d6 para cada dois níveis de espaço acima do 2º": dados a mais e de quantos em quantos círculos
-    const s = t.match(/(\d+d\d+)[^.]*?para cada (dois |três )?[^.]*?acima d/i);
-    return { ataque, efeito: c ? c[1].replace(/\s+/g, '') : '', efeitoMod: !!(c && c[2]),
-      extra: s ? s[1] : '', cada: s ? (/dois/i.test(s[2] || '') ? 2 : s[2] ? 3 : 1) : '', resistencia: r ? r[1][0].toUpperCase() + r[1].slice(1).toLowerCase() : 'Nenhum', dano: d ? d[1].replace(/\s+/g, '') : '' };
+    return { ataque, resistencia: r ? r[1][0].toUpperCase() + r[1].slice(1).toLowerCase() : 'Nenhum', dano: d ? d[1].replace(/\s+/g, '') : '' };
+  }
+
+  /** Tipos de dano como a Ficha de Aedrim os escreve; "contundente" e "concussão" são o mesmo tipo. */
+  const TIPOS_DANO = 'ácido|concussão|contundente|cortante|elétrico|energia|fogo|frio|necrótico|perfurante|psíquico|radiante|trovejante|veneno';
+  const nomeTipo = s => ({ contundente: 'concussão' })[s.toLowerCase()] || s.toLowerCase();
+  /**
+   * Danos e curas que dá para ler na descrição, para a Ficha de Aedrim: uma linha para cada rolagem.
+   * @returns {{dados,tipo,cura,modificador,porCirculo,aCada}[]}
+   */
+  function efeitosMagia(texto) {
+    const t = String(texto || ''), junta = s => s.replace(/\s+/g, '');
+    const frases = t.split(/[.\n]/), semCirculo = frases.filter(x => !/aumenta|acima d/i.test(x)).join('.');
+    const linha = o => ({ dados: '', tipo: '', cura: false, modificador: false, porCirculo: '', aCada: '', ...o });
+    const reDano = new RegExp(`(\\d+d\\d+(?:\\s*\\+\\s*\\d+)?)\\s+(?:pontos )?(?:de )?dano(?: (?:de |do tipo )?(${TIPOS_DANO}))?`, 'gi');
+    const danos = [...semCirculo.matchAll(reDano)].map(m => ({ m, l: linha({ dados: junta(m[1]), tipo: m[2] ? nomeTipo(m[2]) : '' }) }));
+    const r = [];
+    const base = detalhesMagia(t).dano;
+    if (base) {
+      const k = danos.findIndex(x => x.l.dados === base);
+      r.push(k < 0 ? linha({ dados: base }) : danos[k].l);
+      // "2d8 de dano de concussão e 4d6 de dano de frio": causados juntos, cada um com a sua rolagem
+      for (let i = k; k >= 0 && danos[i + 1]; i++) {
+        const fim = danos[i].m.index + danos[i].m[0].length;
+        if (!/^,? e (?:mais )?$/.test(semCirculo.slice(fim, danos[i + 1].m.index))) break;
+        r.push(danos[i + 1].l);
+      }
+    } else {
+      // "recupera pontos de vida iguais a 1d8 + seu modificador de habilidade de conjuração", "dano de energia igual a 1d8 + ..."
+      const c = semCirculo.match(new RegExp(`(recuper|cura|dano(?: (?:de )?(${TIPOS_DANO}))?)[^.]*?(\\d+d\\d+(?:\\s*\\+\\s*\\d+)?)([^.]*modificador de habilidade de conjuração)?`, 'i'));
+      if (c) r.push(linha({ dados: junta(c[3]), tipo: c[2] ? nomeTipo(c[2]) : '', cura: /^(recuper|cura)/i.test(c[1]), modificador: !!c[4] }));
+    }
+    // "o dano de frio aumenta em 1d6 para cada dois níveis de espaço acima do 2º": dados a mais e de quantos em quantos círculos
+    const f = frases.map(x => ({ x, m: x.match(/(\d+d\d+).*?para cada (dois |três )?.*?acima d/i) })).find(y => y.m);
+    if (f) {
+      const tipo = (f.x.match(new RegExp(`dano (?:de )?(${TIPOS_DANO})`, 'i')) || [])[1];
+      let alvo = tipo && r.find(l => l.tipo === nomeTipo(tipo));
+      if (!alvo && tipo) { alvo = danos.map(x => x.l).find(l => l.tipo === nomeTipo(tipo)); if (alvo) r.push(alvo); }
+      if (!alvo) { // sem dano escrito como tal (Sono: "Role 5d8"), valem os primeiros dados do texto
+        const p = frases.filter(x => !/aumenta|acima d/i.test(x)).find(x => /\d+d\d+/.test(x)) || '';
+        alvo = r[0] || linha({ dados: (p.match(/\d+d\d+/) || [''])[0], cura: /recuper|restaur/i.test(p) });
+        if (!r.length) r.push(alvo);
+      }
+      alvo.porCirculo = f.m[1]; alvo.aCada = /dois/i.test(f.m[2] || '') ? '2' : f.m[2] ? '3' : '1';
+    }
+    return r;
   }
 
   /**
@@ -336,5 +374,5 @@ window.FichaFirecast = (function () {
   }
 
   return { exportar, importar, ehFirecast,
-    util: { PER_FC, XP, esc, mod, sinal, br, fmtComp, lerAtaque, textoAtaque, lerClasse, juntaClasse, separaClasse, separaAnotacoes, juntaAnotacoes, juntaHistoria, descricaoMagia, detalhesMagia } };
+    util: { PER_FC, XP, esc, mod, sinal, br, fmtComp, lerAtaque, textoAtaque, lerClasse, juntaClasse, separaClasse, separaAnotacoes, juntaAnotacoes, juntaHistoria, descricaoMagia, detalhesMagia, efeitosMagia } };
 })();

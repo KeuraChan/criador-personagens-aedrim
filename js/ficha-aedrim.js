@@ -6,7 +6,7 @@
  *   ids e o tipo de cada campo. Na nossa ficha quem faz as contas é a própria ficha, então o arquivo só
  *   leva o que define o personagem. Dá para ler e editar à mão:
  *
- *   <fichaAedrim versao="2">
+ *   <fichaAedrim versao="3">
  *     <personagem nome="Morwen" raca="Croaxar" classes="Mago 5 (Evocação)" xp="6500" .../>
  *     <combate ca="12" pv="27" pvMax="27" dadosVida="5d6" deslocamento="9" .../>
  *     <atributos for="8" des="14" con="14" int="17" sab="12" car="10"/>
@@ -20,15 +20,18 @@
  *       <pacto total="2" nivel="3" gastos="1"/>                    (Magia de Pacto do Bruxo, fora dos espaços comuns)
  *       <secundaria id="site-1" nome="Iniciado em Magia" habilidade="sab" usos="1" gastos="0" recarga="longo" comEspaco="nao"/>
  *                                                                  (talento ou traço com atributo e usos próprios)
- *       <magia nome="Névoa" nivel="1" preparada="1" concentra="sim" origem="site-1" dadosExtra="1d6" dadosCada="1" ...>descrição</magia>
+ *       <magia nome="Névoa" nivel="1" preparada="1" concentra="sim" ritual="sim" origem="site-1" ...>
+ *         <efeito dados="8d6" tipo="fogo" porCirculo="1d6" aCada="1"/>        (uma linha por rolagem; cura="1", modificador="1")
+ *         descrição
+ *       </magia>
  *     </conjuracao>
  *     <textos><texto nome="historia">...</texto></textos>
  *     <criador>{json}</criador>   (dados só do site: livro extra, grimório, escolhas da criação)
  *   </fichaAedrim>
  *
  * A versão 2 (ficha 1.4.0) trouxe <armaduras>, <secundaria>, o bônus das perícias, "origem" e "concentra".
- * A ficha 1.6.0 somou <pacto>, os usos de <secundaria> e os dados por círculo acima, tudo opcional.
- * Arquivos da versão 1 continuam entrando.
+ * A ficha 1.6.0 somou <pacto> e os usos de <secundaria>, opcionais.
+ * A versão 3 (ficha 1.7.0) trocou "dano" pelas linhas <efeito> e trouxe "ritual". Arquivos das versões 1 e 2 continuam entrando.
  *
  * O outro lado da conversa é firecast/ficha-aedrim/xml-aedrim.lua. Mudou um nome aqui, mude lá também.
  *
@@ -48,6 +51,9 @@ window.FichaAedrim = (function () {
   /** Texto livre dentro de um elemento: as quebras de linha ficam como estão, para o arquivo ser legível. */
   const txt = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r\n?/g, '\n');
   const bloco = (tag, linhas, atributos = {}) => el(tag, atributos, linhas.length ? '\n    ' + linhas.join('\n    ') + '\n  ' : '');
+
+  /** "sim" para a magia marcada; "nao" só quando o jogador tirou a marca que ela teria. */
+  const marca = (ajuste, padrao) => ajuste === undefined ? (padrao ? 'sim' : '') : ajuste ? 'sim' : 'nao';
 
   /** Mesmos parâmetros de FichaFirecast.exportar. */
   function exportar(f, calc, extra) {
@@ -76,18 +82,18 @@ window.FichaAedrim = (function () {
         ...(extra.secundarias || []).map(s => el('secundaria', { id: s.id, nome: s.nome, habilidade: s.habilidade, cdExtra: s.cdExtra, ataqueExtra: s.ataqueExtra,
           ...(s.usos ? { usos: s.usos, gastos: s.gastos || 0, recarga: s.recarga || 'longo', comEspaco: s.comEspaco || 'nao' } : {}) })),
         ...(extra.magias || []).map(g => {
-          const d = U.detalhesMagia(g.texto), hab = (extra.secundarias || []).find(s => s.id === g.origem)?.habilidade || h;
-          const efeito = d.efeito + (d.efeito && d.efeitoMod && /^(for|des|con|int|sab|car)$/.test(hab) ? '+' + hab.toUpperCase() : ''); // a ficha troca SAB pelo modificador
+          const d = U.detalhesMagia(g.texto), aj = (extra.ajustes || {})[g.nome] || {}; // aj: o que o jogador mudou no Firecast
+          const efeitos = (aj.efeitos || U.efeitosMagia(g.texto)).map(x => el('efeito', { dados: x.dados, tipo: x.tipo, cura: x.cura ? 1 : '',
+            modificador: x.modificador ? 1 : '', porCirculo: x.porCirculo, aCada: x.aCada }));
           return el('magia', { nome: g.nome, nivel: Math.min(9, g.nivel || 0), preparada: g.marcada && g.nivel ? 1 : '', tempo: g.tempo, alcance: g.alcance,
-            componentes: U.fmtComp(g.comp), duracao: g.dur, ataque: d.ataque, resistencia: d.resistencia, dano: d.dano || efeito,
-            dadosExtra: d.extra, dadosCada: d.cada,
-            origem: g.origem, concentra: g.conc ? 'sim' : '' }, txt(U.descricaoMagia(g)));
+            componentes: U.fmtComp(g.comp), duracao: g.dur, ataque: d.ataque, resistencia: d.resistencia, origem: g.origem,
+            concentra: marca(aj.conc, g.conc), ritual: marca(aj.ritual, g.ritual) }, efeitos.join('') + txt(U.descricaoMagia(g)));
         })
       ], h ? { classe: f.classe, habilidade: h, cd: 8 + calc.pb + U.mod(f.atributos[h]), ataque: U.sinal(calc.pb + U.mod(f.atributos[h])) } : {}),
       bloco('textos', Object.entries(textos).filter(([, v]) => v).map(([nome, v]) => el('texto', { nome }, txt(v)))),
       el('criador', {}, txt(JSON.stringify(extra.dadosCriador || {})))
     ];
-    return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="2">\n  ' + partes.join('\n  ') + '\n</fichaAedrim>\n';
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="3">\n  ' + partes.join('\n  ') + '\n</fichaAedrim>\n';
   }
 
   const ehAedrim = doc => doc.documentElement && doc.documentElement.tagName === 'fichaAedrim';
@@ -141,7 +147,10 @@ window.FichaAedrim = (function () {
     if (sec.length || Number(a(r, 'versao')) >= 2) ficha.secundarias = sec;
     const magias = todos(cj, 'magia').map(e => ({ nome: a(e, 'nome').trim(), nivel: num(a(e, 'nivel')), marcada: a(e, 'preparada') === '1', texto: e.textContent,
       tempo: a(e, 'tempo'), alcance: a(e, 'alcance'), comp: a(e, 'componentes'), dur: a(e, 'duracao'),
-      conc: a(e, 'concentra') ? a(e, 'concentra') === 'sim' : undefined, origem: (sec.find(s => s.id === a(e, 'origem')) || {}).nome || '' }));
+      conc: a(e, 'concentra') ? a(e, 'concentra') === 'sim' : undefined,
+      ritual: a(e, 'ritual') ? a(e, 'ritual') === 'sim' : undefined,
+      efeitos: Number(a(r, 'versao')) >= 3 ? todos(e, 'efeito').map(x => ({ dados: a(x, 'dados'), tipo: a(x, 'tipo'), cura: a(x, 'cura') === '1',
+        modificador: a(x, 'modificador') === '1', porCirculo: a(x, 'porCirculo'), aCada: a(x, 'aCada') })) : undefined, origem: (sec.find(s => s.id === a(e, 'origem')) || {}).nome || '' }));
     return { ficha, magias, criador };
   }
 

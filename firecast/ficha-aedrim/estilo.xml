@@ -76,6 +76,16 @@
 		</label>
 	</template>
 
+	<!-- Marcador em círculo com o texto ao lado; os dois respondem ao clique -->
+	<template name="aedMarcaTexto">
+		<layout name="aedCxMarca$(id)" align="left" width="$(width or 120)" margins="{right=6}">
+			<aedMarca nome="aedMarca$(id)" width="24" hint="$(hint or '')" acao="$(acao)"/>
+			<label name="aedMarcaRot$(id)" align="client" text="$(text)" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="$(hint or '')">
+				<event name="onClick"><![CDATA[$(acao)]]></event>
+			</label>
+		</layout>
+	</template>
+
 	<!-- Cartão de texto longo -->
 	<template name="aedTexto">
 		<flowPart name="aedParte$(id)" minWidth="$(min or 300)" maxWidth="$(max or 640)" height="$(height or 300)" margins="{left=6, right=6, top=6, bottom=6}">

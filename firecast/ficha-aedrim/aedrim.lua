@@ -15,6 +15,7 @@ require("dialogs.lua");
 require("system.lua");
 local XMLAedrim = require("xml-aedrim.lua");
 local PEDEM_CONCENTRACAO = require("concentracao.lua");
+local RITUAIS = require("rituais.lua");
 
 Aedrim = {};
 
@@ -498,7 +499,9 @@ function Aedrim.mostraPacto(sheet, form)
 	if sheet == nil then return; end;
 	local total = sheet.magias and int(sheet.magias.pactoTotal) or 0;
 	local mostra = classeBruxo(sheet) ~= nil or total > 0;
-	for _, parte in ipairs({"aedParteUsoPacto", "aedPartePactoTotal", "aedPartePactoNivel"}) do form[parte]:setVisible(mostra); end;
+	form.aedPartePactoTotal:setVisible(mostra); -- com 0 espaços, sobra só o campo para escrever quantos são
+	form.aedParteUsoPacto:setVisible(total > 0);
+	form.aedPartePactoNivel:setVisible(total > 0);
 	form.aedValUsoPacto:setText(total > 0 and math.max(0, total - int(sheet.magias.pactoGastos)) .. " de " .. total or "—");
 end;
 --- delta = 1 gasta um espaço de pacto; delta = -1 devolve.
@@ -724,7 +727,7 @@ local function secundariasDe(ficha) return NDB.getChildNodes(ficha.magias and fi
 function Aedrim.detalhes(item, quadro)
 	local pop = item:findControlByName(quadro);
 	if pop == nil or item.sheet == nil then return; end;
-	if quadro == "popAedMagia" then Aedrim.dadosPorCirculo(item.sheet); end;
+	if quadro == "popAedMagia" then Aedrim.efeitosDaMagia(item.sheet); end;
 	if quadro == "popAedMagia" then -- as opções entram antes da ficha, para a caixa já abrir com a escolhida
 		pop:setNodeObject(nil);
 		local combo, nomes, ids = pop:findControlByName("aedCmbPopMagOrigem"), {"Principal"}, {""};
@@ -734,6 +737,7 @@ function Aedrim.detalhes(item, quadro)
 		if combo then combo:setItems(nomes); combo:setValues(ids); end;
 	end;
 	pop:setNodeObject(item.sheet);
+	if quadro == "popAedMagia" then Aedrim.mostraMarcasMagia(pop); end;
 	if quadro == "popAedAtaque" then
 		local combo = pop:findControlByName("aedCmbPopAtqMun");
 		if combo then combo:setItems(common.getNomeContadores(item.sheet, {""})); end;
@@ -1156,7 +1160,7 @@ function Aedrim.novaMagiaSecundaria(o)
 			if not escolheu then return; end;
 			local magias = subno(subno(NDB.getRoot(o), "magias"), "magias");
 			local m = NDB.createChildNode(subno(magias, "nivel" .. (i - 1)), "item");
-			m.nome = nome; m.origem = o.id; m.damageType = "Sem dano";
+			m.nome = nome; m.origem = o.id;
 			if i > 1 then m.marcacao = true; end; -- não depende de preparar
 			Aedrim.nomeiaOrigem(m);
 		end, 1);
@@ -1169,6 +1173,27 @@ function Aedrim.pedeConcentracao(magia)
 	if magia == nil then return false; end;
 	if not vazio(magia.concentra) then return magia.concentra == "sim"; end;
 	return tostring(magia.duracao or ""):lower():find("concentra", 1, true) ~= nil or PEDEM_CONCENTRACAO[tostring(magia.nome or ""):lower()] == true;
+end;
+--- O mesmo para ritual: a marca do jogador ou, sem ela, o nome e a descrição da magia.
+function Aedrim.podeRitual(magia)
+	if magia == nil then return false; end;
+	if not vazio(magia.ritual) then return magia.ritual == "sim"; end;
+	return RITUAIS[tostring(magia.nome or ""):lower()] == true or tostring(magia.descricao or ""):lower():find("(ritual)", 1, true) ~= nil;
+end;
+--- Os círculos de Concentração e Ritual no quadro de detalhes.
+function Aedrim.mostraMarcasMagia(pop)
+	local magia = pop:getNodeObject();
+	if magia == nil then return; end;
+	pop:findControlByName("aedMarcaPopConc"):setText(Aedrim.pedeConcentracao(magia) and "●" or "○");
+	pop:findControlByName("aedMarcaPopRitual"):setText(Aedrim.podeRitual(magia) and "●" or "○");
+end;
+function Aedrim.alternaMarcaMagia(pop, campo)
+	local magia = pop:getNodeObject();
+	if magia == nil then return; end;
+	local ligada;
+	if campo == "ritual" then ligada = Aedrim.podeRitual(magia); else ligada = Aedrim.pedeConcentracao(magia); end;
+	magia[campo] = ligada and "nao" or "sim";
+	Aedrim.mostraMarcasMagia(pop);
 end;
 --- Começa ou para de se concentrar. Só dá para manter uma magia por vez: a nova toma o lugar da outra.
 function Aedrim.concentra(magia)
@@ -1195,6 +1220,7 @@ function Aedrim.mostraConcentracao(magia, form)
 	if magia == nil then return; end;
 	local pede = Aedrim.pedeConcentracao(magia);
 	if vazio(magia.concentra) and pede then magia.concentra = "sim"; end; -- para o quadro de detalhes já mostrar
+	form.aedRitual:setVisible(Aedrim.podeRitual(magia));
 	form.aedPedeConc:setFontColor(pede and "#D9A441" or "#5F5560");
 	form.aedConcentrar:setVisible(pede or magia.concentrando == true);
 	form.aedConcentrar:setText(magia.concentrando == true and "◉" or "◎");
@@ -1207,34 +1233,118 @@ function Aedrim.nivelDaMagia(magia)
 	local pai = magia and NDB.getParent(magia);
 	return pai and int(tostring(NDB.getNodeName(pai)):match("%d+")) or 0;
 end;
---- Dados a mais por círculo acima do da magia, e de quantos em quantos círculos ("1d8", 2). Sem nada escrito, a ficha
---- procura na descrição: "o dano aumenta em 1d8 para cada dois círculos acima do 2º". Escrever 0 desliga.
-function Aedrim.dadosPorCirculo(magia)
-	if vazio(magia.dadosExtra) then
-		for frase in tostring(magia.descricao or ""):gsub("\r?\n", " "):gmatch("[^%.]+") do
-			local dados, resto = frase:match("(%d+d%d+)(.*)");
-			if dados and resto:find("para cada ", 1, true) and resto:find("acima d", 1, true) then
-				magia.dadosExtra = dados;
-				magia.dadosCada = resto:find("para cada dois ", 1, true) and "2" or resto:find("para cada três ", 1, true) and "3" or "1";
-				break;
-			end;
+--- Danos e curas da magia, uma linha para cada: {dados, tipo, cura, soma, extra, cada}. "soma" junta o modificador
+--- de conjuração; "extra" são os dados a mais a cada tantos círculos acima do da magia.
+--- Magias de antes da 1.7.0 tinham um dano só (damageValue, dadosExtra): viram a primeira linha.
+local TIPOS_DANO = {["ácido"] = 1, ["concussão"] = 1, cortante = 1, ["elétrico"] = 1, energia = 1, fogo = 1, frio = 1, ["necrótico"] = 1,
+	perfurante = 1, ["psíquico"] = 1, radiante = 1, trovejante = 1, veneno = 1};
+--- Procura na descrição "aumenta em 1d8 para cada dois círculos acima do 2º": devolve "1d8", "2".
+local function circulosNaDescricao(magia)
+	for frase in tostring(magia.descricao or ""):gsub("\r?\n", " "):gmatch("[^%.]+") do
+		local dados, resto = frase:match("(%d+d%d+)(.*)");
+		if dados and resto:find("para cada ", 1, true) and resto:find("acima d", 1, true) then
+			return dados, resto:find("para cada dois ", 1, true) and "2" or resto:find("para cada três ", 1, true) and "3" or "1";
 		end;
 	end;
-	return magia.dadosExtra, math.max(1, int(magia.dadosCada));
 end;
---- Os dados que entram a mais no círculo usado: "1d6" três vezes vira "3d6". Vazio quando não há nenhum.
-function Aedrim.dadosNoCirculo(magia, usado)
-	local dados, cada = Aedrim.dadosPorCirculo(magia);
-	local vezes = (usado - Aedrim.nivelDaMagia(magia)) // cada;
-	if vazio(dados) or dados == "0" or vezes <= 0 then return ""; end;
+--- Procura na descrição "8d6 de dano de fogo" para saber o tipo daqueles dados.
+local function tipoNaDescricao(magia, dados)
+	local texto = tostring(magia.descricao or ""):gsub("%s+", " ");
+	local _, fim = texto:find(tostring(dados):gsub("%s", ""), 1, true);
+	if not fim then return "nenhum"; end;
+	local palavra = texto:sub(fim + 1):match("^ de dano de ([^%s%.,;:]+)") or texto:sub(fim + 1):match("^ de dano ([^%s%.,;:]+)") or "";
+	palavra = palavra == "contundente" and "concussão" or palavra;
+	return TIPOS_DANO[palavra] and palavra or "nenhum";
+end;
+function Aedrim.efeitosDaMagia(magia)
+	local lista = NDB.getChildNodes(magia.efeitos);
+	if #lista == 0 and magia.efeitosProntos ~= true then
+		local dados, extra, cada = magia.damageValue, magia.dadosExtra, magia.dadosCada;
+		if magia.damageType == "Sem dano" then dados = nil; end;
+		if vazio(extra) then extra, cada = circulosNaDescricao(magia); end;
+		if vazio(dados) and (vazio(extra) or extra == "0") then return lista; end;
+		local base, atributo = tostring(dados or ""):gsub("%s", ""):match("^(.-)%+(%u%u%u)$"); -- o site mandava "1d8+SAB"
+		local fonte = Aedrim.fonteDaMagia(magia);
+		local minha = fonte and fonte.habilidade or NDB.getRoot(magia).magias.habilidadeDeConjuracao;
+		if base and atributo:lower() ~= minha then base = nil; end;
+		local e = NDB.createChildNode(subno(magia, "efeitos"), "item");
+		e.dados = base or dados; e.soma = base ~= nil or nil; e.extra = extra; e.cada = vazio(cada) and "1" or cada;
+		e.tipo = vazio(e.dados) and "nenhum" or tipoNaDescricao(magia, e.dados);
+		if e.tipo == "nenhum" and tostring(magia.descricao or ""):find("recupera", 1, true) then e.cura = true; end;
+		magia.efeitosProntos = true; magia.damageValue = nil; magia.dadosExtra = nil; magia.dadosCada = nil;
+		lista = NDB.getChildNodes(magia.efeitos);
+	end;
+	local algum = false;
+	for _, e in ipairs(lista) do algum = algum or not vazio(e.extra); end;
+	if lista[1] and not algum then -- escrever 0 em uma linha desliga
+		local extra, cada = circulosNaDescricao(magia);
+		if extra then lista[1].extra = extra; lista[1].cada = cada; end;
+	end;
+	return lista;
+end;
+function Aedrim.novoEfeito(e, cura)
+	if e == nil then return; end;
+	e.cura = cura or nil; e.tipo = "nenhum"; e.cada = "1";
+	local magia = NDB.getParent(NDB.getParent(e));
+	magia.efeitosProntos = true;
+end;
+function Aedrim.tipoEfeito(e, cura)
+	if e then e.cura = cura or nil; end;
+end;
+--- Modificador da conjuração que a magia usa: o da fonte secundária ou o da classe.
+function Aedrim.modificadorDaMagia(magia)
+	local ficha, fonte = NDB.getRoot(magia), Aedrim.fonteDaMagia(magia);
+	local habilidade = fonte and fonte.habilidade or not fonte and ficha.magias and ficha.magias.habilidadeDeConjuracao or "";
+	return ATR_SECUNDARIA[habilidade] and int((ficha.atributos or {})["mod" .. ATR_SECUNDARIA[habilidade]]) or 0;
+end;
+function Aedrim.mostraEfeito(e, form)
+	if e == nil then return; end;
+	if vazio(e.tipo) then e.tipo = "nenhum"; end;
+	if vazio(e.cada) then e.cada = "1"; end;
+	local cura = e.cura == true;
+	form.aedMarcaEfDano:setText(cura and "○" or "●");
+	form.aedMarcaEfCura:setText(cura and "●" or "○");
+	form.aedMarcaEfSoma:setText(e.soma == true and "●" or "○");
+	form.aedMarcaRotEfSoma:setText("Somar modificador (" .. sinal(Aedrim.modificadorDaMagia(NDB.getParent(NDB.getParent(e)))) .. ")");
+	form.aedParteEfTipo:setVisible(not cura);
+end;
+--- Os dados que uma linha ganha no círculo usado: "1d6" três vezes vira "3d6". Vazio quando não há nenhum.
+local function extraDoEfeito(magia, e, usado)
+	local vezes = (usado - Aedrim.nivelDaMagia(magia)) // math.max(1, int(e.cada));
+	if vazio(e.extra) or e.extra == "0" or vezes <= 0 then return ""; end;
 	local partes = {};
-	for parte in tostring(dados):gsub("%s", ""):gmatch("[^%+]+") do
+	for parte in tostring(e.extra):gsub("%s", ""):gmatch("[^%+]+") do
 		local q, faces = parte:match("^(%d*)[dD](%d+)$");
 		if faces then partes[#partes + 1] = (tonumber(q) or 1) * vezes .. "d" .. faces;
 		elseif tonumber(parte) then partes[#partes + 1] = tostring(int(parte) * vezes);
 		else for _ = 1, vezes do partes[#partes + 1] = parte; end; end;
 	end;
 	return table.concat(partes, "+");
+end;
+--- O que a magia inteira ganha no círculo usado, para mostrar na pergunta: "1d6 e 1d8".
+function Aedrim.dadosNoCirculo(magia, usado)
+	local r = {};
+	for _, e in ipairs(Aedrim.efeitosDaMagia(magia)) do
+		local extra = extraDoEfeito(magia, e, usado);
+		if extra ~= "" then r[#r + 1] = extra; end;
+	end;
+	return table.concat(r, " e ");
+end;
+--- As rolagens da magia no círculo usado: {{rolagem, texto}}.
+function Aedrim.rolagensDaMagia(magia, usado)
+	local r = {};
+	for _, e in ipairs(Aedrim.efeitosDaMagia(magia)) do
+		local partes, extra = {}, extraDoEfeito(magia, e, usado);
+		if not vazio(e.dados) then partes[1] = e.dados; end;
+		if extra ~= "" then partes[#partes + 1] = extra; end;
+		if #partes > 0 then
+			local mod = e.soma == true and Aedrim.modificadorDaMagia(magia) or 0;
+			local rolagem = table.concat(partes, "+") .. (mod ~= 0 and sinal(mod) or "");
+			local tipo = not vazio(e.tipo) and e.tipo ~= "nenhum" and " (" .. e.tipo .. ")" or "";
+			r[#r + 1] = {rolagem = common.interpreta(NDB.getRoot(magia), rolagem), texto = e.cura == true and "Cura" or "Dano" .. tipo};
+		end;
+	end;
+	return r;
 end;
 
 --- Formas de pagar pela magia: {texto, nivel, gasta}. gasta() desconta e devolve o que dizer no chat.
@@ -1269,15 +1379,23 @@ end;
 local function escolheForma(ficha, magia, fonte, depois)
 	local base = Aedrim.nivelDaMagia(magia);
 	if base == 0 then depois(0, nil); return; end;
+	local ritual = Aedrim.podeRitual(magia);
+	local function comoRitual() return " como ritual (10 minutos a mais)"; end;
 	local usos = fonte and int(fonte.usosMax) or 0;
 	if usos > 0 then
 		local nome = vazio(fonte.nome) and "conjuração secundária" or fonte.nome;
 		local restam = usos - int(fonte.usosGastos);
 		if restam > 0 then
-			depois(base, function()
+			local function gastaUso()
 				Aedrim.usaSecundaria(fonte, 1);
 				return ", uso " .. (usos - restam + 1) .. " de " .. usos;
-			end);
+			end;
+			if not ritual then depois(base, gastaUso); return; end;
+			Dialogs.choose("Como conjurar " .. (vazio(magia.nome) and "a magia" or magia.nome) .. "?", {"Um uso de " .. nome .. " (" .. restam .. " de " .. usos .. ")", "Como ritual, sem gastar uso"},
+				function(escolheu, i) if escolheu then depois(base, i == 2 and comoRitual or gastaUso); end; end, 1);
+			return;
+		elseif ritual and fonte.comEspaco ~= "sim" then
+			Dialogs.confirmYesNo("Não restam usos de " .. nome .. ". Conjurar como ritual?", function(sim) if sim then depois(base, comoRitual); end; end);
 			return;
 		elseif fonte.comEspaco ~= "sim" then
 			showMessage("Não restam usos de " .. nome .. (fonte.recarga == "nao" and "." or fonte.recarga == "curto" and ". Eles voltam no descanso curto ou longo." or ". Eles voltam no descanso longo."));
@@ -1286,8 +1404,12 @@ local function escolheForma(ficha, magia, fonte, depois)
 	end;
 	local formas, opcoes = formasDeConjurar(ficha, magia), {};
 	for i, f in ipairs(formas) do opcoes[i] = f.texto; end;
-	opcoes[#opcoes + 1] = "Sem gastar espaço (ritual, item...)";
-	local titulo = #formas > 0 and "Como conjurar " or "Não restam espaços. Como conjurar ";
+	if ritual then
+		formas[#formas + 1] = {nivel = base, gasta = comoRitual};
+		opcoes[#opcoes + 1] = "Como ritual, sem gastar espaço";
+	end;
+	opcoes[#opcoes + 1] = ritual and "Sem gastar espaço (item...)" or "Sem gastar espaço (ritual, item...)";
+	local titulo = #opcoes > (ritual and 2 or 1) and "Como conjurar " or "Não restam espaços. Como conjurar ";
 	Dialogs.choose(titulo .. (vazio(magia.nome) and "a magia" or magia.nome) .. "?", opcoes, function(escolheu, i)
 		if not escolheu then return; end;
 		if formas[i] then depois(formas[i].nivel, formas[i].gasta); return; end;
@@ -1312,17 +1434,10 @@ function Aedrim.conjura(magia, direto)
 	local ficha = NDB.getRoot(magia);
 	if not chatDe(ficha) then showMessage("Abra o personagem dentro de uma mesa para rolar os dados."); return; end;
 	magia.nivel = Aedrim.nivelDaMagia(magia);
-	if magia.damageType == nil then magia.damageType = vazio(magia.damageValue) and "Sem dano" or "Dano"; end;
-	if vazio(magia.damageValue) then magia.damageType = "Sem dano"; end;
 	local fonte = Aedrim.fonteDaMagia(magia);
 	escolheForma(ficha, magia, fonte, function(nivel, gasta) confirmaConcentracao(ficha, magia, function()
-		local args = {magia = magia, nivel = nivel, gastaEspacoDeMagia = "nao"};
+		local args = {magia = magia, nivel = nivel, gastaEspacoDeMagia = "nao", dano = "nao", danos = Aedrim.rolagensDaMagia(magia, nivel)};
 		if fonte then args.fonte = fonte.nome; args.bonusAtaque = fonte.ataqueSTR or "+0"; args.cdDaMagia = fonte.cd and int(fonte.cd) or "-"; end;
-		local extra = Aedrim.dadosNoCirculo(magia, nivel);
-		if extra ~= "" then
-			args.dano = "sim";
-			args.danoRolagem = common.interpreta(ficha, (vazio(magia.damageValue) and "" or magia.damageValue .. "+") .. extra);
-		end;
 		args.aoConjurar = function()
 			local texto = gasta and gasta() or nivel > int(magia.nivel) and " no " .. nivel .. "º círculo" or "";
 			if Aedrim.pedeConcentracao(magia) then
@@ -1342,9 +1457,15 @@ function Aedrim.magiaNoChat(magia)
 	if not chat then showMessage("Abra o personagem dentro de uma mesa para usar o chat."); return; end;
 	local linhas = {vazio(magia.nome) and "Magia" or magia.nome};
 	for _, par in ipairs({{"Conjuração", "tempoDeFormulacao"}, {"Alcance", "alcance"}, {"Componentes", "componentes"}, {"Duração", "duracao"},
-		{"Resistência", "resistencia"}, {"Dados", "damageValue"}, {"Dados por círculo acima", "dadosExtra"}}) do
+		{"Resistência", "resistencia"}}) do
 		local v = magia[par[2]];
 		if not vazio(v) and v ~= "Nenhum" then linhas[#linhas + 1] = par[1] .. ": " .. v; end;
+	end;
+	if Aedrim.podeRitual(magia) then linhas[#linhas + 1] = "Pode ser conjurada como ritual"; end;
+	for _, e in ipairs(Aedrim.efeitosDaMagia(magia)) do
+		local tipo = e.cura ~= true and not vazio(e.tipo) and e.tipo ~= "nenhum" and " (" .. e.tipo .. ")" or "";
+		linhas[#linhas + 1] = (e.cura == true and "Cura" or "Dano") .. tipo .. ": " .. (vazio(e.dados) and "-" or e.dados) .. (e.soma == true and " + modificador" or "")
+			.. (not vazio(e.extra) and e.extra ~= "0" and ", +" .. e.extra .. " por círculo acima" or "");
 	end;
 	if not vazio(magia.descricao) then linhas[#linhas + 1] = magia.descricao; end;
 	chat:enviarMensagem("\n" .. table.concat(linhas, "\n"));
