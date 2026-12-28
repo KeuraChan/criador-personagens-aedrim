@@ -1610,8 +1610,9 @@ function telaFicha() {
       <details class="menu" id="menu-exp"><summary class="btn pri">Exportar ▾</summary>
         <div class="menu-itens" role="menu">
           <button type="button" class="btn" role="menuitem" id="exp-pdf">PDF</button>
-          <button type="button" class="btn" role="menuitem" id="exp-xml" title="Use Importar na ficha D&amp;D 5e do Firecast">XML do Firecast</button>
-          <button type="button" class="btn" role="menuitem" id="ver-xml">Copiar XML</button>
+          <button type="button" class="btn" role="menuitem" id="ver-xml" title="Na Ficha de Aedrim do Firecast, use Colar do site">Copiar para o Firecast</button>
+          <button type="button" class="btn" role="menuitem" id="exp-aedrim" title="Use Importar arquivo na Ficha de Aedrim do Firecast">XML da Ficha de Aedrim</button>
+          <button type="button" class="btn" role="menuitem" id="exp-xml" title="Use Importar na ficha D&amp;D 5e do Firecast">XML da ficha D&amp;D 5e</button>
         </div></details>
       <button type="button" class="btn" data-ir="detalhes">Voltar ao assistente</button>
       <button type="button" class="btn" id="nova">Nova ficha</button>
@@ -2093,8 +2094,9 @@ function importarTexto(txt) {
   try {
     const doc = new DOMParser().parseFromString(txt, 'application/xml');
     if (doc.querySelector('parsererror')) throw new Error('O arquivo não é um XML válido.');
-    // XML do Firecast (<database>) ou o formato antigo do criador (<personagemAedrim>).
-    const f = window.FichaFirecast.ehFirecast(doc) ? fichaDeFirecast(doc) : window.FichaXML.importar(txt);
+    // XML da Ficha de Aedrim (<fichaAedrim>), da ficha D&D 5e do Firecast (<database>) ou o formato antigo do criador (<personagemAedrim>).
+    const f = window.FichaAedrim.ehAedrim(doc) ? fichaDeFirecast(doc, window.FichaAedrim)
+      : window.FichaFirecast.ehFirecast(doc) ? fichaDeFirecast(doc) : window.FichaXML.importar(txt);
     const base = construirVazia();
     E = novoEstado();
     E.ficha = Object.assign(base, f, { moedas: Object.assign(base.moedas, f.moedas || {}), atributos: Object.assign(base.atributos, f.atributos || {}), pericias: Object.assign(base.pericias, f.pericias || {}), salvaguardas: Object.assign(base.salvaguardas, f.salvaguardas || {}) });
@@ -2111,7 +2113,7 @@ function importarTexto(txt) {
  * firecast.js, que cuida apenas do formato. A ficha inteira vai junto em "dadosCriador" para que a
  * reimportação aqui recupere grimório, livro extra e ids de criação.
  */
-function xmlFirecast(f) {
+function xmlFirecast(f, formato = window.FichaFirecast) {
   const calc = calcFicha(f);
   let magias = [];
   if (temMagias(f)) {
@@ -2123,7 +2125,7 @@ function xmlFirecast(f) {
     magias = lista.map(x => ({ nome: x.nome, nivel: x.nivel, escola: x.escola, ritual: x.ritual, bruta: x.bruta, tempo: x.tempo, alcance: x.alcance, comp: x.comp, dur: x.dur, texto: x.texto,
       marcada: d.prep.has(x.nome) || d.sempre.has(x.nome) }));
   }
-  return window.FichaFirecast.exportar(f, calc, { magias, dv: dadoVidaFicha(f), espacos: espacosDaFicha(f), gastos: f.espacosGastos || {}, dadosCriador: f });
+  return formato.exportar(f, calc, { magias, dv: dadoVidaFicha(f), espacos: espacosDaFicha(f), gastos: f.espacosGastos || {}, dadosCriador: f });
 }
 /**
  * Converte um XML do Firecast numa ficha do criador.
@@ -2131,8 +2133,8 @@ function xmlFirecast(f) {
  * costumam mudar durante o jogo no Firecast (PV, XP, dinheiro, atributos...). Assim o que foi editado no
  * Firecast vale, e o que o Firecast não conhece (grimório, livro extra) não se perde.
  */
-function fichaDeFirecast(doc) {
-  const { ficha, magias, criador } = window.FichaFirecast.importar(doc);
+function fichaDeFirecast(doc, formato = window.FichaFirecast) {
+  const { ficha, magias, criador } = formato.importar(doc);
   const JOGO = ['espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
     'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
@@ -2635,9 +2637,10 @@ document.addEventListener('click', ev => {
   else if (t.id === 'pt-reset') ATR.forEach(a => E.pontos[a.id] = 8);
   else if (t.id === 'pt-padrao') { const c = classe(); const ordem = ordemSugerida(c); [15, 14, 13, 12, 10, 8].forEach((v, i) => E.pontos[ordem[i]] = v); }
   else if (t.id === 'exp-xml') return baixar(nomeArquivo('xml'), xmlFirecast(E.ficha), 'application/xml');
+  else if (t.id === 'exp-aedrim') return baixar(nomeArquivo('xml'), xmlFirecast(E.ficha, window.FichaAedrim), 'application/xml');
   else if (t.id === 'ver-xml') {
-    const x = xmlFirecast(E.ficha);
-    modal('XML da ficha', `<p class="nota">Copie este texto e salve como arquivo .xml para importar depois.</p><textarea id="xml-saida" style="min-height:260px" readonly>${esc(x)}</textarea><button type="button" class="btn pri" id="copiar" style="margin-top:8px">Copiar</button> <span class="nota" id="copiado"></span>`);
+    const x = xmlFirecast(E.ficha, window.FichaAedrim);
+    modal('Copiar para o Firecast', `<p class="nota">Copie este texto e, na aba Aedrim da Ficha de Aedrim do Firecast, clique em "Colar do site".</p><textarea id="xml-saida" style="min-height:260px" readonly>${esc(x)}</textarea><button type="button" class="btn pri" id="copiar" style="margin-top:8px">Copiar</button> <span class="nota" id="copiado"></span>`);
     return;
   }
   else if (t.id === 'copiar') {

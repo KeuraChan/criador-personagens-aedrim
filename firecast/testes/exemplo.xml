@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fichaAedrim versao="1">
+  <personagem nome="Teste &amp; Cia" jogador="J" raca="Croaxar" classes="Mago 5 (Evocação)" antecedente="Sábio" xp="6500"/>
+  <combate ca="12" pv="27" pvMax="27" dadosVida="5d6" iniciativa="+2" proficiencia="+3" percepcaoPassiva="11"/>
+  <atributos for="8" des="14" con="14" int="17" sab="12" car="10"/>
+  <salvaguardas proficientes="int sab"/>
+  <pericias>
+    <pericia id="arcanismo" nivel="1"/>
+  </pericias>
+  <moedas po="10"/>
+  <ataques>
+    <ataque nome="Adaga" ataque="+5" dano="1d4+2" tipo="perfurante" propriedades="Acuidade" alcance="Corpo-a-corpo"/>
+  </ataques>
+  <conjuracao classe="Mago" habilidade="int" cd="14" ataque="+6">
+    <espacos circulo="1" total="4" gastos="1"/>
+    <espacos circulo="2" total="3" gastos="0"/>
+    <espacos circulo="3" total="2" gastos="0"/>
+    <magia nome="Névoa" nivel="1" preparada="1" ataque="Sem ataque" resistencia="Nenhum">NÉVOA
+1° nível de conjuração
+x</magia>
+  </conjuracao>
+  <textos>
+    <texto nome="idiomas">Comum</texto>
+    <texto nome="raca">r</texto>
+    <texto nome="classe">°PROFICIÊNCIAS°
+p
+
+°CARACTERÍSTICAS DE CLASSE°
+c</texto>
+    <texto nome="anotacoes">linha 1
+linha "2"</texto>
+  </textos>
+  <criador>{"nome":"Teste &amp; Cia","jogador":"J","raca":"Croaxar","classe":"Mago","nivel":5,"subclasse":"Evocação","antecedente":"Sábio","atributos":{"for":8,"des":14,"con":14,"int":17,"sab":12,"car":10},"ca":12,"pvAtual":27,"pvMax":27,"dadosVida":"5d6","xp":6500,"habConjuracao":"int","idiomas":"Comum","ataques":"Adaga: +5 para acertar, 1d4 perfurante +2 — Acuidade","caracRaca":"r","caracClasse":"c","proficiencias":"p","notas":"linha 1\nlinha \"2\"","moedas":{"po":10},"espacosGastos":{"1":1}}</criador>
+</fichaAedrim>

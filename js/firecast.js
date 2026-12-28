@@ -21,7 +21,8 @@
  *   guarda nós desconhecidos sem mexer neles, então ao reimportar aqui nada se perde.
  *   Uma ficha feita direto no Firecast (sem esse nó) também é aceita: os campos são lidos um a um.
  *
- * Exposto como window.FichaFirecast = { exportar, importar, ehFirecast }.
+ * Exposto como window.FichaFirecast = { exportar, importar, ehFirecast, util }. "util" são as conversões
+ * que ficha-aedrim.js (o XML simples da Ficha de Aedrim) também usa.
  */
 window.FichaFirecast = (function () {
   /** Atributo do criador → nome do campo no Firecast. */
@@ -81,13 +82,18 @@ window.FichaFirecast = (function () {
 
   /**
    * Lê "Rapieira: +6 para acertar, 1d8 perfurante +3 — Acuidade" (texto que o criador gera em Ataques)
-   * e devolve os campos de ataque do Firecast. Linhas que não seguem o padrão viram só o nome.
+   * e devolve os campos de ataque do Firecast. Aceita também o que textoAtaque escreve, com o bônus já no
+   * dano ("1d8+3 perfurante"). Linhas que não seguem nenhum dos dois padrões viram só o nome.
    */
   function lerAtaque(linha) {
     const m = linha.match(/^(.+?):\s*([+-]\d+) para acertar,\s*(\S+)\s+(\S+)\s+([+-]\d+)(?:\s*\(verifique a proficiência\))?(?:\s*—\s*(.*))?$/);
-    if (!m) return { nome: linha.trim() };
-    const dist = /distância|munição|arremesso/i.test(m[6] || '');
-    return { nome: m[1].trim(), ataque: m[2], dano: m[3] + (Number(m[5]) ? m[5] : ''), tipo: m[4], propriedades: m[6] || '', alcance: dist ? 'Distância' : 'Corpo-a-corpo' };
+    const alcance = props => /distância|munição|arremesso/i.test(props || '') ? 'Distância' : 'Corpo-a-corpo';
+    if (!m) {
+      const s = linha.match(/^(.+?):\s*(?:([+-]?\d+) para acertar)?(?:,\s*)?(\d\S*)?\s*(.*?)(?:\s*—\s*(.*))?$/);
+      if (!s || !(s[2] || s[3])) return { nome: linha.trim() };
+      return { nome: s[1].trim(), ataque: s[2] || '', dano: s[3] || '', tipo: s[4], propriedades: s[5] || '', alcance: alcance(s[5]) };
+    }
+    return { nome: m[1].trim(), ataque: m[2], dano: m[3] + (Number(m[5]) ? m[5] : ''), tipo: m[4], propriedades: m[6] || '', alcance: alcance(m[6]) };
   }
 
   /**
@@ -108,6 +114,10 @@ window.FichaFirecast = (function () {
     return { proficiencias: null, caracClasse: c ? c[1] : String(t || '') };
   }
 
+  /** História e aparência num texto só. */
+  const juntaHistoria = f => [f.historia, f.aparencia && 'Aparência: ' + f.aparencia].filter(Boolean).join('\n\n');
+  /** Recursos da classe e notas num texto só, com os marcadores que separaAnotacoes lê de volta. */
+  const juntaAnotacoes = f => [f.magias && '°RECURSOS DA CLASSE°\n' + f.magias, f.notas && (f.magias ? '°NOTAS°\n' : '') + f.notas].filter(Boolean).join('\n\n');
   /** Desfaz o texto das anotações: "°RECURSOS DA CLASSE°" volta para o campo de recursos e "°NOTAS°" para as notas. */
   function separaAnotacoes(t) {
     const m = String(t || '').match(/^°RECURSOS DA CLASSE°\n([\s\S]*?)(?:\n\n°NOTAS°\n([\s\S]*))?$/);
@@ -195,14 +205,14 @@ window.FichaFirecast = (function () {
         tracosPersonalidade: S(f.tracosPersonalidade), ideais: S(f.ideais), vinculos: S(f.vinculos), fraquezas: S(f.defeitos),
         idade: S(f.idade), altura: S(f.altura), peso: S(f.peso)
       }),
-      no('historia', { texto: S([f.historia, f.aparencia && 'Aparência: ' + f.aparencia].filter(Boolean).join('\n\n')) }),
+      no('historia', { texto: S(juntaHistoria(f)) }),
       no('equipamento', { outros: S(f.equipamento) }, [no('dinheiro', { pc: S(m.pc), pp: S(m.pp), pe: S(m.pe), po: S(m.po), pl: S(m.pl) })]),
       no('equipamentos', {}, [defesas, ataques]),
       magias,
       no('experiencia', { valor: S(`${Number(f.xp) || 0}/${XP[Math.min(19, nivel)] ?? ''}`) }),
       // Recursos da classe ficam fora da lista de magias: vão para as anotações, antes das notas do jogador.
       // Com marcadores °...° (o mesmo estilo das fichas da mesa) para a importação separar os dois campos de novo.
-      no('outros', { anotacoes: S([f.magias && '°RECURSOS DA CLASSE°\n' + f.magias, f.notas && (f.magias ? '°NOTAS°\n' : '') + f.notas].filter(Boolean).join('\n\n')) }),
+      no('outros', { anotacoes: S(juntaAnotacoes(f)) }),
       contadores,
       no('criadorAedrim', { versao: S('1'), dados: S(JSON.stringify(extra.dadosCriador || {})) })
     ]);
@@ -239,6 +249,24 @@ window.FichaFirecast = (function () {
     return { ataque, resistencia: r ? r[1][0].toUpperCase() + r[1].slice(1).toLowerCase() : 'Nenhum', dano: d ? d[1].replace(/\s+/g, '') : '' };
   }
 
+  /**
+   * "Guerreiro 3 (Mestre de Batalha)" → classe, nível, subclasse.
+   * Sem número (ex.: só "Guerreiro"), o nível vem da quantidade de dados de vida ("3d10" → 3).
+   */
+  function lerClasse(texto, dadosVida) {
+    if (texto.includes('/')) { // multiclasse "Guerreiro 3 / Mago 2 (Evocação)": o nível do personagem é a soma
+      const partes = texto.split('/').map(p => lerClasse(p.trim(), ''));
+      return { ...partes[0], nivel: partes.reduce((t, p) => t + p.nivel, 0) };
+    }
+    const m = texto.match(/^(.*?)\s*(\d+)?\s*(?:\((.*)\))?\s*$/) || [];
+    return { classe: (m[1] || texto).trim(), nivel: Number(m[2]) || Number(String(dadosVida).split('d')[0]) || 1, subclasse: m[3] || '' };
+  }
+  /** Inverso de lerAtaque: monta a linha de ataque da ficha a partir dos campos separados. */
+  function textoAtaque(nome, ataque, dano, tipo, propriedades) {
+    const golpe = [ataque && ataque + ' para acertar', [dano, tipo].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    return nome + (golpe && ': ' + golpe) + (propriedades ? ' — ' + propriedades : '');
+  }
+
   /** Verdadeiro se o texto for um XML do Firecast (raiz <database>). */
   const ehFirecast = doc => doc.documentElement && doc.documentElement.tagName === 'database';
 
@@ -265,12 +293,10 @@ window.FichaFirecast = (function () {
     Object.entries(ATR_FC).forEach(([id, fc]) => { atributos[id] = num(a(atr, fc)) || 10; salvaguardas[id] = num(a(res, fc)) === 1; });
     Object.entries(PER_FC).forEach(([nome, fc]) => { pericias[nome] = NIVEL_DE_FC[num(a(per, fc))] ?? 0; });
 
-    // "Guerreiro 3 (Mestre de Batalha)" → classe, nível, subclasse
     const cn = a(r, 'classeENivel');
-    const mc = cn.match(/^(.*?)\s*(\d+)?\s*(?:\((.*)\))?\s*$/) || [];
     const xp = a(filho(r, 'experiencia'), 'valor').split('/')[0];
     const ataques = [...(filho(filho(r, 'equipamentos'), 'ataques')?.children || [])].filter(i => i.tagName === 'item')
-      .map(i => `${a(i, 'nome')}: ${[a(i, 'ataque') && a(i, 'ataque') + ' para acertar', [a(i, 'dano'), a(i, 'tipo')].filter(Boolean).join(' ')].filter(Boolean).join(', ')}`).join('\n');
+      .map(i => textoAtaque(a(i, 'nome'), a(i, 'ataque'), a(i, 'dano'), a(i, 'tipo'), a(i, 'propriedades'))).join('\n');
 
     const mag = filho(r, 'magias'), listas = filho(mag, 'magias');
     const magias = [];
@@ -284,8 +310,7 @@ window.FichaFirecast = (function () {
     const cl = separaClasse(a(car, 'caracteristicasClasse'));
     const ficha = {
       nome: a(r, 'nome'), jogador: a(r, 'nomeDoJogador'), raca: a(r, 'raca'), antecedente: a(r, 'antecedentes'), alinhamento: a(r, 'tendencia'),
-      // Sem número em "classeENivel" (ex.: só "Guerreiro"), o nível vem da quantidade de dados de vida ("3d10" → 3).
-      classe: (mc[1] || cn).trim(), nivel: Number(mc[2]) || Number(a(r, 'DadosDeVida').split('d')[0]) || 1, subclasse: mc[3] || '', xp: num(xp),
+      ...lerClasse(cn, a(r, 'DadosDeVida')), xp: num(xp),
       atributos, salvaguardas, pericias,
       ca: num(a(r, 'CA')) || 10, deslocamento: a(r, 'deslocamento') ? a(r, 'deslocamento').replace('.', ',') + ' m' : '',
       pvMax: num(a(r, 'PVMax')), pvAtual: num(a(r, 'PV')), pvTemp: num(a(r, 'PVTemporario')), dadosVida: a(r, 'DadosDeVida'),
@@ -303,5 +328,6 @@ window.FichaFirecast = (function () {
     return { ficha, magias, criador };
   }
 
-  return { exportar, importar, ehFirecast };
+  return { exportar, importar, ehFirecast,
+    util: { PER_FC, XP, esc, mod, sinal, br, fmtComp, lerAtaque, textoAtaque, lerClasse, juntaClasse, separaClasse, separaAnotacoes, juntaAnotacoes, juntaHistoria, descricaoMagia, detalhesMagia } };
 })();

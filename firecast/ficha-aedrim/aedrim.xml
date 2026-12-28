@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aba "Aedrim": troca de ficha com o site e processos de mesa. A lógica fica em aedrim.lua. -->
+<rectangle name="aedFundo" align="client" color="#40000000" xradius="10" yradius="10">
+	<template name="aedTitulo">
+		<label name="aedTit$(id)" align="top" height="30" text="$(text)" fontColor="#E0B050" fontSize="16" fontStyle="bold" horzTextAlign="center" vertTextAlign="center"/>
+	</template>
+	<template name="aedBotao">
+		<button name="aedBtn$(id)" align="top" height="34" text="$(text)" hint="$(hint)" fontSize="14" margins="{left=12, right=12, top=4, bottom=4}">
+			<event name="onClick">Aedrim.$(acao);</event>
+		</button>
+	</template>
+	<template name="aedCampo">
+		<layout name="aedLin$(id)" align="top" height="32" margins="{left=12, right=12, top=2, bottom=2}">
+			<label name="aedRot$(id)" align="left" width="130" text="$(text)" fontColor="#D0D0D0" fontSize="13" vertTextAlign="center"/>
+			<edit name="aedEdt$(id)" align="client" field="$(field)" fontColor="white" fontSize="15" vertTextAlign="center" horzTextAlign="center"/>
+		</layout>
+	</template>
+	<template name="aedCirculo">
+		<layout name="aedLinEsp$(n)" align="top" height="32" margins="{left=12, right=12, top=2, bottom=2}">
+			<label name="aedRotEsp$(n)" align="left" width="90" text="$(n)º círculo" fontColor="#D0D0D0" fontSize="13" vertTextAlign="center"/>
+			<button name="aedVoltaEsp$(n)" align="right" width="80" text="Devolver" fontSize="13" margins="{left=4}">
+				<event name="onClick">Aedrim.espaco(sheet, $(n), -1);</event>
+			</button>
+			<button name="aedGastaEsp$(n)" align="right" width="70" text="Gastar" fontSize="13">
+				<event name="onClick">Aedrim.espaco(sheet, $(n), 1);</event>
+			</button>
+			<label name="aedValEsp$(n)" align="client" text="—" fontColor="white" fontSize="15" vertTextAlign="center" horzTextAlign="center"/>
+		</layout>
+		<dataLink name="aedLinkEsp$(n)" fields="{'magias.espacosTotais$(n)', 'magias.espacosGastos$(n)'}">
+			<event name="onChange">self.aedValEsp$(n):setText(Aedrim.textoEspacos(sheet, $(n)));</event>
+		</dataLink>
+	</template>
+
+	<scrollBox name="aedRolagem" align="client">
+		<flowLayout name="aedColunas" align="top" height="500" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="6" margins="{left=10, right=10, top=10}">
+
+			<flowPart name="aedColSite" minWidth="300" maxWidth="420" height="420" vertAlign="leading" margins="{left=6, right=6, top=6, bottom=6}">
+				<rectangle name="aedCaixaSite" align="client" color="#60000000" xradius="8" yradius="8">
+					<aedTitulo id="Site" text="Site de Aedrim"/>
+					<aedBotao id="Importar" text="Importar arquivo XML" hint="Abre o XML exportado pelo site" acao="importarArquivo(sheet, self)"/>
+					<aedBotao id="Colar" text="Colar do site" hint="Usa o XML copiado no site, sem arquivo" acao="colarDoSite(sheet, self)"/>
+					<aedBotao id="Desfazer" text="Desfazer importação" hint="Volta ao que era antes da última importação" acao="desfazer(sheet, self)"/>
+					<aedBotao id="Copiar" text="Copiar para o site" hint="Copia o XML para colar no site" acao="copiarParaSite(sheet)"/>
+					<aedBotao id="Exportar" text="Exportar arquivo XML" hint="Salva a ficha para abrir no site" acao="exportarArquivo(sheet)"/>
+					<label name="aedAjuda" align="client" margins="{left=14, right=14, top=6, bottom=6}" wordWrap="true" textTrimming="none" vertTextAlign="leading" fontColor="#D0D0D0" fontSize="12" text="Atualizar mantém PV, espaços gastos e contadores da sessão. Retrato, aliados e anotações ricas do Firecast nunca se perdem ao importar."/>
+				</rectangle>
+			</flowPart>
+
+			<flowPart name="aedColMesa" minWidth="300" maxWidth="420" height="420" vertAlign="leading" margins="{left=6, right=6, top=6, bottom=6}">
+				<rectangle name="aedCaixaMesa" align="client" color="#60000000" xradius="8" yradius="8">
+					<aedTitulo id="Mesa" text="Na mesa"/>
+					<layout name="aedLinPV" align="top" height="32" margins="{left=12, right=12, top=2, bottom=2}">
+						<label name="aedRotPV" align="left" width="130" text="PV / máximo" fontColor="#D0D0D0" fontSize="13" vertTextAlign="center"/>
+						<edit name="aedEdtPVMax" align="right" width="70" field="PVMax" fontColor="white" fontSize="15" vertTextAlign="center" horzTextAlign="center" margins="{left=4}"/>
+						<edit name="aedEdtPV" align="client" field="PV" fontColor="white" fontSize="15" vertTextAlign="center" horzTextAlign="center"/>
+					</layout>
+					<aedCampo id="Temp" text="PV temporários" field="PVTemporario"/>
+					<aedCampo id="Conc" text="Concentração em" field="concentracao"/>
+					<layout name="aedLinDano" align="top" height="34" margins="{left=12, right=12, top=4, bottom=4}">
+						<button name="aedBtnDano" align="left" width="85" text="Dano" fontSize="14">
+							<event name="onClick">Aedrim.dano(sheet);</event>
+						</button>
+						<button name="aedBtnTemp" align="right" width="95" text="Temporários" fontSize="14">
+							<event name="onClick">Aedrim.temporarios(sheet);</event>
+						</button>
+						<button name="aedBtnCura" align="client" text="Cura" fontSize="14" margins="{left=4, right=4}">
+							<event name="onClick">Aedrim.cura(sheet);</event>
+						</button>
+					</layout>
+					<aedBotao id="Curto" text="Descanso curto" hint="Gasta dados de vida e recarrega os contadores" acao="descansoCurto(sheet)"/>
+					<aedBotao id="Longo" text="Descanso longo" hint="Recupera PV, espaços de magia, dados de vida e contadores" acao="descansoLongo(sheet)"/>
+					<aedBotao id="XP" text="Ganhar XP" hint="Soma o XP e avisa quando dá para subir de nível" acao="ganharXP(sheet)"/>
+					<aedBotao id="Resumo" text="Enviar resumo ao chat" hint="PV, CA, espaços de magia e concentração" acao="resumo(sheet)"/>
+				</rectangle>
+			</flowPart>
+
+			<flowPart name="aedColMagia" minWidth="300" maxWidth="420" height="420" vertAlign="leading" margins="{left=6, right=6, top=6, bottom=6}">
+				<rectangle name="aedCaixaMagia" align="client" color="#60000000" xradius="8" yradius="8">
+					<aedTitulo id="Magia" text="Espaços de magia"/>
+					<aedCirculo n="1"/>
+					<aedCirculo n="2"/>
+					<aedCirculo n="3"/>
+					<aedCirculo n="4"/>
+					<aedCirculo n="5"/>
+					<aedCirculo n="6"/>
+					<aedCirculo n="7"/>
+					<aedCirculo n="8"/>
+					<aedCirculo n="9"/>
+				</rectangle>
+			</flowPart>
+		</flowLayout>
+	</scrollBox>
+</rectangle>

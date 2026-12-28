@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form dataType="br.com.aedrim.ficha5e" formType="sheetTemplate" title="Ficha de Aedrim" description="Ficha de Aedrim (D&amp;D 5e)" name="frmAedrim" theme="dark" cacheMode="time">
+	<import file="styles.xml"/>
+	<import file="templates.xml"/>
+	
+	<tabControl align="client" name="pgcPrincipal">
+		<tab title="Aedrim" name="aedTab">
+			<import file="aedrim.xml"/>
+		</tab>
+
+		<tab title="@@DnD5e.tabControl.tab.front">
+			<import file="frente.xml"/>
+		</tab>
+		
+		<tab title="@@DnD5e.tabControl.tab.feature">
+			<import file="caracteristicas.xml"/>
+		</tab>
+		
+		<tab title="@@DnD5e.tabControl.tab.equipment">
+			<import file="equipamento.xml"/>
+		</tab>
+
+		<tab title="@@DnD5e.tabControl.tab.spells">
+			<import file="magias.xml"/>
+		</tab>
+
+		<tab title="@@DnD5e.tabControl.tab.counter">
+			<import file="contadores.xml"/>
+		</tab>
+
+		<tab title="@@DnD5e.tabControl.tab.annotations">
+						<rectangle class="fundo">
+				<checkBox align="right" width="15" field="outros.anotacoes_melhorado">
+					<event name="onChange">
+						if sheet then
+							self.anotacoesFancy:setVisible(sheet.outros.anotacoes_melhorado);
+							self.anotacoesOld:setVisible(not (sheet.outros.anotacoes_melhorado));
+						end;
+					</event>
+				</checkBox>
+				<richEdit name="anotacoesFancy" align="client" backgroundColor="#333333" defaultFontColor="white" field="outros.anotacoes2" hideSelection="false" defaultFontSize="15" animateImages="true" margins="{left=2, right=2, top=2, bottom=2}" visible="false"/>
+				<textEditor name="anotacoesOld" align="client" field="outros.anotacoes" class="transparente"  margins="{left=2, right=2, top=2, bottom=2}" visible="true"/>
+			</rectangle>
+		</tab>
+
+	</tabControl>
+</form>

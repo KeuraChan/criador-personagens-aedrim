@@ -1,0 +1,6 @@
+Ficha de Aedrim
+Obra derivada da ficha "D&D 5e" do Firecast (https://github.com/rrpgfirecast/firecast, Plugins/Sheets/DnD5e),
+distribuída sob a licença Apache 2.0 (ver LICENSE).
+
+Arquivos alterados: fichaDnD5.lfm (agora fichaAedrim.lfm: aba Aedrim incluída, aba Outros removida) e module.xml.
+Arquivos novos: aedrim.xml, aedrim.lua, xml-aedrim.lua.

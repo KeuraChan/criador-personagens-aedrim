@@ -10,6 +10,7 @@ Abra `index.html` no navegador (funciona offline; o gerador de PDF está em `js/
 - `css/style.css` — visual (tema claro/escuro automático).
 - `js/app.js` — lógica (veja o cabeçalho do arquivo para o mapa das seções). Fluxo: Início (novo/importar) → Raça → Classe → Atributos (compra de 27 pontos) → Antecedente → Perícias e idiomas → Riqueza → Detalhes → Ficha editável.
 - `js/firecast.js` — exporta/importa a ficha no XML do Firecast (ficha D&D 5e): o arquivo pode ser importado no Firecast pelo botão Importar da ficha, e fichas exportadas do Firecast podem ser abertas aqui.
+- `js/ficha-aedrim.js` — exporta/importa o XML simples da Ficha de Aedrim, o nosso modelo para o Firecast (ver `firecast/README.md`).
 - `js/xml.js` — formato antigo do criador (`<personagemAedrim>`), mantido só para importar fichas salvas antes.
 - `js/pdf.js` — gera a ficha em PDF (jsPDF).
 - `js/data/races.js` — raças e sub-raças de Aedrim.

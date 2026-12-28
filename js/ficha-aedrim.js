@@ -1,0 +1,121 @@
+/**
+ * ficha-aedrim.js — XML simples da "Ficha de Aedrim", o nosso modelo de ficha para o Firecast (pasta firecast/).
+ *
+ * POR QUE UM FORMATO PRÓPRIO
+ *   O XML da ficha D&D 5e (firecast.js) é uma cópia do banco interno do Firecast: ícones, bônus já somados,
+ *   ids e o tipo de cada campo. Na nossa ficha quem faz as contas é a própria ficha, então o arquivo só
+ *   leva o que define o personagem. Dá para ler e editar à mão:
+ *
+ *   <fichaAedrim versao="1">
+ *     <personagem nome="Morwen" raca="Croaxar" classes="Mago 5 (Evocação)" xp="6500" .../>
+ *     <combate ca="12" pv="27" pvMax="27" dadosVida="5d6" deslocamento="9" .../>
+ *     <atributos for="8" des="14" con="14" int="17" sab="12" car="10"/>
+ *     <salvaguardas proficientes="int sab"/>
+ *     <pericias><pericia id="arcanismo" nivel="1"/></pericias>          (0.5 meia, 1 proficiente, 2 especialista)
+ *     <moedas po="10"/>
+ *     <ataques><ataque nome="Adaga" ataque="+5" dano="1d4+2" tipo="perfurante"/></ataques>
+ *     <conjuracao classe="Mago" habilidade="int" cd="14" ataque="+6">
+ *       <espacos circulo="1" total="4" gastos="1"/>
+ *       <magia nome="Névoa" nivel="1" preparada="1" ...>descrição</magia>
+ *     </conjuracao>
+ *     <textos><texto nome="historia">...</texto></textos>
+ *     <criador>{json}</criador>   (dados só do site: livro extra, grimório, escolhas da criação)
+ *   </fichaAedrim>
+ *
+ * O outro lado da conversa é firecast/ficha-aedrim/aedrim.lua. Mudou um nome aqui, mude lá também.
+ *
+ * Exposto como window.FichaAedrim = { exportar, importar, ehAedrim }, com a mesma assinatura de FichaFirecast.
+ */
+window.FichaAedrim = (function () {
+  const U = window.FichaFirecast.util;
+  const ATRIBUTOS = ['for', 'des', 'con', 'int', 'sab', 'car'];
+
+  /** Elemento com atributos (os vazios são omitidos) e conteúdo já pronto. */
+  function el(tag, atributos, conteudo = '') {
+    const a = Object.entries(atributos).filter(([, v]) => v !== '' && v !== undefined && v !== null).map(([k, v]) => ` ${k}="${U.esc(v)}"`).join('');
+    return `<${tag}${a}${conteudo ? `>${conteudo}</${tag}>` : '/>'}`;
+  }
+  /** Texto livre dentro de um elemento: as quebras de linha ficam como estão, para o arquivo ser legível. */
+  const txt = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r\n?/g, '\n');
+  const bloco = (tag, linhas, atributos = {}) => el(tag, atributos, linhas.length ? '\n    ' + linhas.join('\n    ') + '\n  ' : '');
+
+  /** Mesmos parâmetros de FichaFirecast.exportar. */
+  function exportar(f, calc, extra) {
+    const nivel = Number(f.nivel) || 1, h = f.habConjuracao, m = f.moedas || {};
+    const textos = {
+      idiomas: f.idiomas, equipamento: f.equipamento, raca: f.caracRaca, classe: U.juntaClasse(f), talentos: f.caracTalentos, tracos: f.caracteristicas,
+      personalidade: f.tracosPersonalidade, ideais: f.ideais, vinculos: f.vinculos, fraquezas: f.defeitos, historia: U.juntaHistoria(f), anotacoes: U.juntaAnotacoes(f)
+    };
+    const partes = [
+      el('personagem', { nome: f.nome, jogador: f.jogador, raca: f.raca,
+        classes: (window.textoClasses && window.textoClasses(f)) || `${f.classe} ${nivel}${f.subclasse ? ' (' + f.subclasse + ')' : ''}`,
+        antecedente: f.antecedente, alinhamento: f.alinhamento, xp: Number(f.xp) || 0, idade: f.idade, altura: f.altura, peso: f.peso }),
+      el('combate', { ca: Number(f.ca) || 10, pv: f.pvAtual, pvMax: f.pvMax, pvTemp: f.pvTemp, dadosVida: f.dadosVida,
+        deslocamento: U.br(String(f.deslocamento || '').replace(/\s*m$/, '')), iniciativa: calc.iniciativa, proficiencia: calc.profTxt,
+        percepcaoPassiva: calc.percepcaoPassiva, inspiracao: f.inspiracao ? 1 : '' }),
+      el('atributos', Object.fromEntries(ATRIBUTOS.map(a => [a, Number(f.atributos[a]) || 10]))),
+      el('salvaguardas', { proficientes: calc.salvaguardas.filter(s => s.prof).map(s => s.id).join(' ') }),
+      bloco('pericias', calc.pericias.filter(p => p.nivel && U.PER_FC[p.nome]).map(p => el('pericia', { id: U.PER_FC[p.nome], nivel: p.nivel }))),
+      el('moedas', { pc: m.pc, pp: m.pp, pe: m.pe, po: m.po, pl: m.pl }),
+      bloco('ataques', String(f.ataques || '').split('\n').filter(l => l.trim()).map(l => el('ataque', U.lerAtaque(l)))),
+      bloco('conjuracao', [
+        ...(extra.espacos || []).map((q, i) => q ? el('espacos', { circulo: i + 1, total: q, gastos: (extra.gastos || {})[i + 1] || 0 }) : '').filter(Boolean),
+        ...(extra.magias || []).map(g => {
+          const d = U.detalhesMagia(g.texto);
+          return el('magia', { nome: g.nome, nivel: Math.min(9, g.nivel || 0), preparada: g.marcada && g.nivel ? 1 : '', tempo: g.tempo, alcance: g.alcance,
+            componentes: U.fmtComp(g.comp), duracao: g.dur, ataque: d.ataque, resistencia: d.resistencia, dano: d.dano }, txt(U.descricaoMagia(g)));
+        })
+      ], h ? { classe: f.classe, habilidade: h, cd: 8 + calc.pb + U.mod(f.atributos[h]), ataque: U.sinal(calc.pb + U.mod(f.atributos[h])) } : {}),
+      bloco('textos', Object.entries(textos).filter(([, v]) => v).map(([nome, v]) => el('texto', { nome }, txt(v)))),
+      el('criador', {}, txt(JSON.stringify(extra.dadosCriador || {})))
+    ];
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="1">\n  ' + partes.join('\n  ') + '\n</fichaAedrim>\n';
+  }
+
+  const ehAedrim = doc => doc.documentElement && doc.documentElement.tagName === 'fichaAedrim';
+
+  /** Devolve { ficha, magias, criador }, como FichaFirecast.importar. */
+  function importar(doc) {
+    const r = doc.documentElement;
+    const um = (pai, tag) => pai ? [...pai.children].find(c => c.tagName === tag) || null : null;
+    const todos = (pai, tag) => pai ? [...pai.children].filter(c => c.tagName === tag) : [];
+    const a = (e, k) => e ? (e.getAttribute(k) ?? '') : '';
+    const num = v => Number(String(v).replace(',', '.')) || 0;
+
+    let criador = null;
+    try { const c = um(r, 'criador'); if (c) criador = JSON.parse(c.textContent); } catch (e) { criador = null; }
+    if (criador && !Object.keys(criador).length) criador = null; // ficha feita direto no Firecast
+
+    const p = um(r, 'personagem'), c = um(r, 'combate'), cj = um(r, 'conjuracao'), mo = um(r, 'moedas');
+    const profs = a(um(r, 'salvaguardas'), 'proficientes').split(/\s+/);
+    const niveis = Object.fromEntries(todos(um(r, 'pericias'), 'pericia').map(e => [a(e, 'id'), num(a(e, 'nivel'))]));
+    const t = Object.fromEntries(todos(um(r, 'textos'), 'texto').map(e => [a(e, 'nome'), e.textContent]));
+    const cl = U.separaClasse(t.classe);
+    const ficha = {
+      nome: a(p, 'nome'), jogador: a(p, 'jogador'), raca: a(p, 'raca'), antecedente: a(p, 'antecedente'), alinhamento: a(p, 'alinhamento'),
+      ...U.lerClasse(a(p, 'classes'), a(c, 'dadosVida')), xp: num(a(p, 'xp')),
+      idade: a(p, 'idade'), altura: a(p, 'altura'), peso: a(p, 'peso'),
+      atributos: Object.fromEntries(ATRIBUTOS.map(k => [k, num(a(um(r, 'atributos'), k)) || 10])),
+      salvaguardas: Object.fromEntries(ATRIBUTOS.map(k => [k, profs.includes(k)])),
+      pericias: Object.fromEntries(Object.entries(U.PER_FC).map(([nome, id]) => [nome, niveis[id] || 0])),
+      ca: num(a(c, 'ca')) || 10, deslocamento: a(c, 'deslocamento') ? a(c, 'deslocamento').replace('.', ',') + ' m' : '',
+      pvAtual: num(a(c, 'pv')), pvMax: num(a(c, 'pvMax')), pvTemp: num(a(c, 'pvTemp')), dadosVida: a(c, 'dadosVida'), inspiracao: a(c, 'inspiracao') === '1',
+      habConjuracao: a(cj, 'habilidade'), moedas: Object.fromEntries(['pc', 'pp', 'pe', 'po', 'pl'].map(k => [k, num(a(mo, k))])),
+      ataques: todos(um(r, 'ataques'), 'ataque').map(e => U.textoAtaque(a(e, 'nome'), a(e, 'ataque'), a(e, 'dano'), a(e, 'tipo'), a(e, 'propriedades'))).join('\n'),
+      idiomas: t.idiomas || '', equipamento: t.equipamento || '', caracRaca: t.raca || '', caracClasse: cl.caracClasse, caracTalentos: t.talentos || '',
+      caracteristicas: t.tracos || '', ...(cl.proficiencias !== null ? { proficiencias: cl.proficiencias } : {}),
+      tracosPersonalidade: t.personalidade || '', ideais: t.ideais || '', vinculos: t.vinculos || '', defeitos: t.fraquezas || '',
+      historia: t.historia || '', ...U.separaAnotacoes(t.anotacoes)
+    };
+    const esp = todos(cj, 'espacos');
+    if (esp.length) {
+      ficha.espacos = Array(9).fill(0); ficha.espacosGastos = {};
+      esp.forEach(e => { const n = num(a(e, 'circulo')); if (n < 1 || n > 9) return; ficha.espacos[n - 1] = num(a(e, 'total')); const g = num(a(e, 'gastos')); if (g) ficha.espacosGastos[n] = g; });
+    }
+    const magias = todos(cj, 'magia').map(e => ({ nome: a(e, 'nome').trim(), nivel: num(a(e, 'nivel')), marcada: a(e, 'preparada') === '1', texto: e.textContent,
+      tempo: a(e, 'tempo'), alcance: a(e, 'alcance'), comp: a(e, 'componentes'), dur: a(e, 'duracao') }));
+    return { ficha, magias, criador };
+  }
+
+  return { exportar, importar, ehAedrim };
+})();
