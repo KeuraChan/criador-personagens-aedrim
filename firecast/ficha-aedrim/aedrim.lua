@@ -563,20 +563,20 @@ function Aedrim.preparaPacto(sheet)
 	end;
 	m.pactoTotal = tostring(total); m.pactoNivel = tostring(circulo); m.pactoAuto = nivel;
 end;
---- O campo "Espaços de pacto" fica sempre à vista, com qualquer classe; o contador e o nível, só com espaços.
+--- O bloco do pacto fica sempre à vista, com qualquer classe e mesmo sem espaços; aqui só se escreve o contador.
 function Aedrim.mostraPacto(sheet, form)
 	if sheet == nil then return; end;
 	local total = sheet.magias and int(sheet.magias.pactoTotal) or 0;
-	form.aedParteUsoPacto:setVisible(total > 0);
-	form.aedPartePactoNivel:setVisible(total > 0);
+	if sheet.magias and vazio(sheet.magias.pactoNivel) then sheet.magias.pactoNivel = "1"; end; -- senão a lista ficaria em branco
 	form.aedValUsoPacto:setText(total > 0 and math.max(0, total - int(sheet.magias.pactoGastos)) .. " de " .. total or "—");
 end;
 --- delta = 1 gasta um espaço de pacto; delta = -1 devolve.
 function Aedrim.pacto(sheet, delta)
 	local total = sheet.magias and int(sheet.magias.pactoTotal) or 0;
-	local gastos = (total > 0 and int(sheet.magias.pactoGastos) or 0) + delta;
+	local gastos = total > 0 and int(sheet.magias.pactoGastos) + delta or 0;
+	if total <= 0 then showMessage("Escreva em Espaços de pacto quantos espaços o personagem tem."); return; end;
 	if gastos > total then showMessage("Não restam espaços de Magia de Pacto."); return; end;
-	if total > 0 then sheet.magias.pactoGastos = tostring(math.max(0, gastos)); end;
+	sheet.magias.pactoGastos = tostring(math.max(0, gastos));
 end;
 
 --- Usos de uma conjuração secundária: delta = 1 gasta, delta = -1 devolve.
@@ -1512,7 +1512,7 @@ local function formasDeConjurar(ficha, magia)
 			end);
 		end;
 	end;
-	local total, circulo = int(m.pactoTotal), math.max(1, int(m.pactoNivel)); -- nível vazio vale 1, como o exemplo do campo
+	local total, circulo = int(m.pactoTotal), math.max(1, int(m.pactoNivel)); -- nível vazio vale 1
 	local restam = total - int(m.pactoGastos);
 	if restam > 0 and circulo >= base then
 		forma("Magia de Pacto, " .. circulo .. "º círculo (" .. restam .. " de " .. total .. ")", circulo, function()
