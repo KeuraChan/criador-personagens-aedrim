@@ -2,6 +2,13 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.1
+- Ficha criada já em um nível tem pelo menos o XP daquele nível (nível 3 = 900 XP), e o LVL UP completa o XP do nível novo. Um XP maior que o do nível não diminui.
+- Magias: bolinha "Preparada" em toda magia de 1º círculo ou mais, em qualquer classe (também nas de talentos e traços). Dá para marcar com a ficha travada. O limite de preparadas continua só nas classes que preparam.
+- Espaços de pacto em qualquer classe: o site guarda e mostra o pacto que vem da Ficha de Aedrim mesmo sem Bruxo.
+- XML da Ficha de Aedrim: tesouros e carga voltam para o Firecast como vieram.
+- Ficha do Firecast 1.13.0: espaços de pacto para qualquer classe, do 1º ao 9º círculo; "Editor Avançado"; "Pontos / Ki" saiu da aba Magias e virou recurso; "+ Outro" só com desvantagem em furtividade; carga leve e máxima ajustáveis; tesouro junto das moedas; opções de ataque marcáveis no card, cada uma podendo gastar um recurso; dados de d4 a d100 embaixo da aba Combate.
+
 ## 1.1
 Troca de versão (pedido de Keura): o site passa a exportar para um formato novo, o da Ficha de Aedrim, e a ficha do Firecast agora faz parte do site.
 - Aba "⬇ Ficha do Firecast" no topo: baixa o plugin da Ficha de Aedrim (`downloads/Ficha-de-Aedrim.rpk`) e mostra, com imagens, como instalar (Configurações → Plugins → Instalar um plugin → escolher o arquivo → Abrir).
