@@ -5,4 +5,4 @@
  * Depois da 1.1, cada envio soma 1 ao último número de novo (1.1.1, 1.1.2...).
  * Ao fazer o merge na main: aumente este número e acrescente a versão no topo do CHANGELOG.md.
  */
-window.VERSAO = '1.1.1';
+window.VERSAO = '1.1.2';

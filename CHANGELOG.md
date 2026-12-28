@@ -2,6 +2,10 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.2
+- Página inicial: botão "⬇ Baixar a Ficha de Aedrim para o Firecast", com o mesmo download e passo a passo da aba do topo.
+- Ficha do Firecast 1.13.1: o modelo aparece no Firecast como "Ficha D&D 5e (Custom) -Keura". Pode instalar por cima, porque o identificador é o mesmo.
+
 ## 1.1.1
 - Ficha criada já em um nível tem pelo menos o XP daquele nível (nível 3 = 900 XP), e o LVL UP completa o XP do nível novo. Um XP maior que o do nível não diminui.
 - Magias: bolinha "Preparada" em toda magia de 1º círculo ou mais, em qualquer classe (também nas de talentos e traços). Dá para marcar com a ficha travada. O limite de preparadas continua só nas classes que preparam.

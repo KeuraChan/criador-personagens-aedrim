@@ -214,13 +214,13 @@ def monta_module(oficial, nome):
     info = re.search(r'<info lang="pt-BR">(.*?)\n    </info>', x, re.S).group(1).replace('\n        ', '\n    ')
     desc = 'Ficha de D&amp;D 5e, com importar e exportar'
     return troca(x, '</module>', f'''    <dataTypes>
-        <dataType title="Ficha de D&amp;D 5e" name="frmAedrim" lfmFile="fichaAedrim.lfm">br.com.aedrim.ficha5e</dataType>
+        <dataType title="Ficha D&amp;D 5e (Custom) -Keura" name="frmAedrim" lfmFile="fichaAedrim.lfm">br.com.aedrim.ficha5e</dataType>
     </dataTypes>
     <assembledFeatures>
         <dataTypes>
             <dataType id="br.com.aedrim.ficha5e" formType="sheetTemplate" lfmFile="fichaAedrim.lfm" formName="frmAedrim">
-                <info lang="pt" title="Ficha de D&amp;D 5e" formDescription="{desc}"/>
-                <info lang="en" title="Ficha de D&amp;D 5e" formDescription="{desc}"/>
+                <info lang="pt" title="Ficha D&amp;D 5e (Custom) -Keura" formDescription="{desc}"/>
+                <info lang="en" title="Ficha D&amp;D 5e (Custom) -Keura" formDescription="{desc}"/>
             </dataType>
         </dataTypes>
     </assembledFeatures>{info}
