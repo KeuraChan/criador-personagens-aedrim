@@ -2,12 +2,6 @@
 <!-- Uma opção de ataque, no quadro de detalhes -->
 <form name="frmAedOpcao" height="116" cacheMode="time">
 	<import file="estilo.xml"/>
-	<template name="aedIcone">
-		<label name="aedIco$(id)" align="right" width="28" text="$(text)" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="$(hint)">
-			<event name="onClick">$(acao)</event>
-		</label>
-	</template>
-
 	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=6}" padding="{left=6, right=4, top=2, bottom=4}">
 		<aedMarca nome="aedLigada" width="28" hint="Usar esta opção na próxima rolagem" acao="Aedrim.alternaCampo(sheet, 'habilitado');"/>
 		<aedIcone id="Apagar" text="✕" hint="Apagar" acao="common.askForDelete(sheet);"/>

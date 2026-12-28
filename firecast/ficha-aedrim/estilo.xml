@@ -4,6 +4,8 @@
   Cores: fundo #141017 · cartão #1E1823 · peça #2A2230 · linha #3A3040 · texto #EFE6D8 · apagado #B3A8A6 ·
   carmim #9E1F32 (botões) e #D2384F (destaques).
   Os botões são retângulos clicáveis: o conteúdo leva hitTest="false" para o clique chegar ao retângulo.
+  Tudo que se clica tem contorno: caixa vermelha (#9E1F32, contorno #E5566B) para rolagens e dano; caixa cinza (#3A2F42, contorno
+  #7A6884) faz o resto. Valor só de leitura não leva contorno, e campo de digitar é escuro com linha discreta.
 -->
 <group>
 	<!-- Título de cartão -->
@@ -16,16 +18,37 @@
 
 	<!-- Botão de largura toda. cor="#9E1F32" para a ação principal. -->
 	<template name="aedBotao">
-		<rectangle name="aedBtn$(id)" align="$(align or 'top')" width="$(width or 100)" height="$(height or 34)" color="$(cor or '#2A2230')" strokeColor="$(borda or '#4A3E52')" strokeSize="1" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="$(hint or '')" margins="$(margins or '{top=3, bottom=3}')">
+		<rectangle name="aedBtn$(id)" align="$(align or 'top')" width="$(width or 100)" height="$(height or 34)" color="$(cor or '#2A2230')" strokeColor="$(borda or '#7A6884')" strokeSize="1" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="$(hint or '')" margins="$(margins or '{top=3, bottom=3}')">
 			<label name="aedBtnTexto$(id)" align="client" text="$(text)" fontFamily="Source Sans 3" fontStyle="bold" fontSize="$(fontSize or 14)" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
 			<event name="onClick"><![CDATA[$(acao)]]></event>
 		</rectangle>
 	</template>
 
+	<!-- Botão pequeno com um símbolo ou poucas letras. O texto fica em <nome>Texto, para quem precisa trocá-lo. -->
+	<template name="aedToque">
+		<rectangle name="$(nome)" align="$(align or 'right')" width="$(width or 24)" color="$(fundo or '#3A2F42')" strokeColor="$(borda or '#7A6884')" strokeSize="1" xradius="6" yradius="6" margins="$(margins or '{left=2, right=2, top=3, bottom=3}')" hitTest="true" cursor="handPoint" hint="$(hint or '')" visible="$(visible or 'true')">
+			<label name="$(nome)Texto" align="client" text="$(text)" fontFamily="$(fontFamily or 'Segoe UI')" fontStyle="$(fontStyle or '')" fontSize="$(fontSize or 14)" fontColor="$(cor or '#EFE6D8')" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
+			<event name="onClick"><![CDATA[$(acao)]]></event>
+		</rectangle>
+	</template>
+
+	<!-- Os sinais de gastar (−, contorno vermelho) e devolver (+, contorno verde) -->
+	<template name="aedMenos">
+		<aedToque nome="$(nome)" align="left" width="$(width or 24)" text="−" fontSize="$(fontSize or 18)" cor="#FF8A98" borda="#D2384F" margins="$(margins or '{left=2, right=2, top=3, bottom=3}')" hint="$(hint)" acao="$(acao)"/>
+	</template>
+	<template name="aedMais">
+		<aedToque nome="$(nome)" align="$(align or 'right')" width="$(width or 24)" text="+" fontSize="$(fontSize or 18)" cor="#8FD69E" borda="#4E9A60" margins="$(margins or '{left=2, right=2, top=3, bottom=3}')" hint="$(hint)" acao="$(acao)"/>
+	</template>
+
+	<!-- Ícone de apagar (✕) ou abrir detalhes (•••) de um item de lista -->
+	<template name="aedIcone">
+		<aedToque nome="aedIco$(id)" text="$(text)" fontSize="13" hint="$(hint)" acao="$(acao)"/>
+	</template>
+
 	<!-- Botão dentro de uma linha que se divide por igual -->
 	<template name="aedBotaoFlex">
 		<flowPart name="aedFlex$(id)" minWidth="$(min or 80)" maxWidth="600" height="$(altura or 38)" margins="{left=2, right=2}">
-			<aedBotao id="$(id)" align="client" text="$(text)" hint="$(hint or '')" cor="$(cor or '#2A2230')" borda="$(borda or '#4A3E52')" acao="$(acao)"/>
+			<aedBotao id="$(id)" align="client" text="$(text)" hint="$(hint or '')" cor="$(cor or '#2A2230')" borda="$(borda or '#7A6884')" acao="$(acao)"/>
 		</flowPart>
 	</template>
 

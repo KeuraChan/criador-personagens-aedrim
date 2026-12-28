@@ -4,7 +4,7 @@
 	<flowLayout name="aedFluPersonagem" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
 		<template name="aedAtributo">
 			<layout name="aedAtr$(field)" align="top" height="84" margins="{bottom=6}">
-				<rectangle name="aedRola$(field)" align="left" width="70" color="#9E1F32" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="Clique rola um teste (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
+				<rectangle name="aedRola$(field)" align="left" width="70" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="Clique rola um teste (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
 					<label name="aedMod$(field)" align="client" field="atributos.mod$(field)str" fontFamily="Cinzel" fontStyle="bold" fontSize="28" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" hitTest="false"/>
 					<event name="onClick">Aedrim.teste(sheet, 'attr', '$(field)', true);</event>
 					<event name="onMenu">Aedrim.teste(sheet, 'attr', '$(field)', false);</event>
@@ -12,9 +12,11 @@
 				<rectangle name="aedSalva$(field)" align="right" width="113" color="#2A2230" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="Clique rola a resistência. Botão direito escolhe o tipo.">
 					<label name="aedRotSalva$(field)" align="top" height="20" margins="{top=8}" text="Resistência" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" hitTest="false"/>
 					<layout name="aedLinSalva$(field)" align="top" height="40" hitTest="false">
-						<aedMarca nome="aedProfSalva_$(field)" width="30" hint="Marca ou desmarca a proficiência" acao="Aedrim.trocaResistencia(sheet, '$(field)');"/>
-						<aedCaixa id="ExtraSalva$(field)" align="right" width="42" field="resistencias.extra$(field)" fontSize="14" exemplo="+0" hint="Bônus só desta resistência" margins="{top=7, bottom=6, right=5}"/>
-						<label name="aedValSalva$(field)" align="client" field="resistencias.bonus$(field)str" fontFamily="Source Sans 3" fontStyle="bold" fontSize="18" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" hitTest="false"/>
+						<aedMarca nome="aedProfSalva_$(field)" width="26" hint="Marca ou desmarca a proficiência" acao="Aedrim.trocaResistencia(sheet, '$(field)');"/>
+						<aedCaixa id="ExtraSalva$(field)" align="right" width="38" field="resistencias.extra$(field)" fontSize="14" exemplo="+0" hint="Bônus só desta resistência" margins="{top=7, bottom=6, right=5}"/>
+						<rectangle name="aedCxValSalva$(field)" align="client" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="6" yradius="6" margins="{top=4, bottom=3, right=3}" hitTest="false">
+							<label name="aedValSalva$(field)" align="client" field="resistencias.bonus$(field)str" fontFamily="Source Sans 3" fontStyle="bold" fontSize="18" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" hitTest="false"/>
+						</rectangle>
 					</layout>
 					<event name="onClick">Aedrim.teste(sheet, 'per', 'resistencias.$(field)', true);</event>
 					<event name="onMenu">Aedrim.teste(sheet, 'per', 'resistencias.$(field)', false);</event>
@@ -28,12 +30,14 @@
 		<template name="aedPericia">
 			<layout name="aedPer$(field)" align="top" height="27">
 				<aedMarca nome="aedProf_$(field)" width="28" hint="○ sem proficiência · ● proficiente · ★ especialização · ◐ metade" acao="Aedrim.trocaPericia(sheet, '$(field)');"/>
-				<label name="aedValPer$(field)" align="left" width="38" field="pericias.bonus$(field)str" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center"/>
-				<label name="aedAtrPer$(field)" align="right" width="36" text="$(atr)" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" hitTest="true" cursor="handPoint" hint="Clique para usar outro atributo ou um valor mínimo no d20">
-					<event name="onClick">Aedrim.opcoesPericia(sheet, '$(field)');</event>
-				</label>
+				<rectangle name="aedRolaPer$(field)" align="left" width="38" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="6" yradius="6" margins="{top=1, bottom=2}" hitTest="true" cursor="handPoint" hint="Clique rola (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
+					<label name="aedValPer$(field)" align="client" field="pericias.bonus$(field)str" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" hitTest="false"/>
+					<event name="onClick">Aedrim.teste(sheet, 'per', 'pericias.$(field)', true);</event>
+					<event name="onMenu">Aedrim.teste(sheet, 'per', 'pericias.$(field)', false);</event>
+				</rectangle>
+				<aedToque nome="aedAtrPer$(field)" width="36" text="$(atr)" fontFamily="Source Sans 3" fontSize="12" margins="{left=4, top=1, bottom=2}" hint="Clique para usar outro atributo ou um valor mínimo no d20" acao="Aedrim.opcoesPericia(sheet, '$(field)');"/>
 				<aedCaixa id="ExtraPer$(field)" align="right" width="42" field="pericias.extra$(field)" fontSize="14" exemplo="+0" hint="Bônus só desta perícia" margins="{top=1, bottom=2}"/>
-				<label name="aedNomePer$(field)" align="client" margins="{left=6}" text="$(text)" fontFamily="Source Sans 3" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Clique rola (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
+				<label name="aedNomePer$(field)" align="client" margins="{left=8}" text="$(text)" fontFamily="Source Sans 3" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Clique rola (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
 					<event name="onClick">Aedrim.teste(sheet, 'per', 'pericias.$(field)', true);</event>
 					<event name="onMenu">Aedrim.teste(sheet, 'per', 'pericias.$(field)', false);</event>
 				</label>
@@ -48,16 +52,12 @@
 		<template name="aedDadoVida">
 			<flowPart name="aedParteDV$(id)" minWidth="128" maxWidth="600" height="38" margins="{left=3, right=3, bottom=4}">
 				<rectangle name="aedCxDV$(id)" align="client" color="#2A2230" xradius="8" yradius="8">
-					<rectangle name="aedBtnRolaDV$(id)" align="left" width="58" color="#9E1F32" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="Gasta um dado de vida: rola, soma a Constituição e recupera os PV">
+					<rectangle name="aedBtnRolaDV$(id)" align="left" width="58" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="Gasta um dado de vida: rola, soma a Constituição e recupera os PV">
 						<label name="aedRolaDV$(id)" align="client" text="🎲 d8" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
 						<event name="onClick">Aedrim.rolaDadoDeVida(sheet, $(id));</event>
 					</rectangle>
-					<label name="aedGastaDV$(id)" align="left" width="18" margins="{left=3}" text="−" hint="Gastar um sem rolar" fontSize="18" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-						<event name="onClick">Aedrim.dadoDeVida(sheet, $(id), 1);</event>
-					</label>
-					<label name="aedVoltaDV$(id)" align="right" width="18" margins="{right=3}" text="+" hint="Devolver um" fontSize="18" fontColor="#6FBF80" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-						<event name="onClick">Aedrim.dadoDeVida(sheet, $(id), -1);</event>
-					</label>
+					<aedMenos nome="aedGastaDV$(id)" width="18" fontSize="16" margins="{left=3, right=3, top=9, bottom=9}" hint="Gastar um sem rolar" acao="Aedrim.dadoDeVida(sheet, $(id), 1);"/>
+					<aedMais nome="aedVoltaDV$(id)" align="right" width="18" fontSize="16" margins="{left=3, right=3, top=9, bottom=9}" hint="Devolver um" acao="Aedrim.dadoDeVida(sheet, $(id), -1);"/>
 					<label name="aedValDV$(id)" align="client" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
 				</rectangle>
 			</flowPart>
@@ -94,7 +94,7 @@
 					<aedCampo id="Desl" text="Deslocamento" field="deslocamento" min="84" altura="66" fontSize="20"/>
 					<flowPart name="aedParteIni" minWidth="84" maxWidth="600" height="66" margins="{left=3, right=3, bottom=4}">
 						<aedRotulo id="Ini" text="Iniciativa"/>
-						<aedBotao id="Iniciativa" align="right" width="34" text="🎲" hint="Clique rola a iniciativa. Botão direito escolhe o tipo." cor="#9E1F32" borda="#9E1F32" margins="{left=3}" acao="Aedrim.iniciativa(sheet, true);"/>
+						<aedBotao id="Iniciativa" align="right" width="34" text="🎲" hint="Clique rola a iniciativa. Botão direito escolhe o tipo." cor="#9E1F32" borda="#E5566B" margins="{left=3}" acao="Aedrim.iniciativa(sheet, true);"/>
 						<aedCaixa id="Ini" field="iniciativa" fontSize="20"/>
 					</flowPart>
 				</flowLayout>
@@ -113,8 +113,8 @@
 				</layout>
 				<progressBar name="aedBarraPV" align="top" height="10" color="#D2384F" min="0" max="1" margins="{top=2, bottom=6}"/>
 				<flowLayout name="aedLinDano" align="top" height="38" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
-					<aedBotaoFlex id="Dano" text="Dano" hint="Tira dos temporários primeiro e testa a concentração" cor="#9E1F32" borda="#9E1F32" acao="Aedrim.dano(sheet);"/>
-					<aedBotaoFlex id="Cura" text="Cura" hint="Recupera PV até o máximo" cor="#2F6B3C" borda="#2F6B3C" acao="Aedrim.cura(sheet);"/>
+					<aedBotaoFlex id="Dano" text="Dano" hint="Tira dos temporários primeiro e testa a concentração" cor="#9E1F32" borda="#E5566B" acao="Aedrim.dano(sheet);"/>
+					<aedBotaoFlex id="Cura" text="Cura" hint="Recupera PV até o máximo" cor="#2F6B3C" borda="#6FBF80" acao="Aedrim.cura(sheet);"/>
 					<aedBotaoFlex id="Temp" text="Temporários" hint="Não acumulam: fica o maior valor" acao="Aedrim.temporarios(sheet);"/>
 				</flowLayout>
 				<flowLayout name="aedLinVida" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=6}">

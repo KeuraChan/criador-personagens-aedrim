@@ -47,13 +47,9 @@
 						<layout name="aedLinEsp$(n)" align="top" height="34" margins="{bottom=6}">
 							<aedCaixa id="EspTotal$(n)" align="right" width="44" field="magias.espacosTotais$(n)" exemplo="0" hint="Total de espaços" margins="{left=4, top=2, bottom=2}"/>
 							<label name="aedRotEsp$(n)" align="right" width="38" text="Total" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
-							<label name="aedGastaEsp$(n)" align="left" width="30" text="−" hint="Gastar um espaço" fontSize="20" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-								<event name="onClick">Aedrim.espaco(sheet, $(n), 1);</event>
-							</label>
+							<aedMenos nome="aedGastaEsp$(n)" width="26" hint="Gastar um espaço" acao="Aedrim.espaco(sheet, $(n), 1);"/>
 							<label name="aedValEsp$(n)" align="left" width="76" text="—" hint="Espaços que restam" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
-							<label name="aedVoltaEsp$(n)" align="left" width="30" text="+" hint="Devolver um espaço" fontSize="20" fontColor="#6FBF80" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-								<event name="onClick">Aedrim.espaco(sheet, $(n), -1);</event>
-							</label>
+							<aedMais nome="aedVoltaEsp$(n)" align="left" width="26" hint="Devolver um espaço" acao="Aedrim.espaco(sheet, $(n), -1);"/>
 							<dataLink name="aedLinkEsp$(n)" fields="{'magias.espacosTotais$(n)', 'magias.espacosGastos$(n)'}">
 								<event name="onChange">self.aedValEsp$(n):setText(Aedrim.textoEspacos(sheet, $(n)));</event>
 							</dataLink>
@@ -78,12 +74,8 @@
 				<flowPart name="aedParteUsoPacto" minWidth="120" maxWidth="180" height="48" margins="{left=3, right=3, bottom=4}">
 					<aedRotulo id="UsoPacto" text="Restam do pacto"/>
 					<rectangle name="aedCxUsoPacto" align="client" color="#2A2230" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
-					<label name="aedGastaUsoPacto" align="left" width="28" text="−" hint="Gastar um" fontSize="20" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-						<event name="onClick">Aedrim.pacto(sheet, 1); Aedrim.mostraPacto(sheet, self);</event>
-					</label>
-					<label name="aedVoltaUsoPacto" align="right" width="28" text="+" hint="Devolver um" fontSize="20" fontColor="#6FBF80" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-						<event name="onClick">Aedrim.pacto(sheet, -1); Aedrim.mostraPacto(sheet, self);</event>
-					</label>
+					<aedMenos nome="aedGastaUsoPacto" width="24" hint="Gastar um" acao="Aedrim.pacto(sheet, 1); Aedrim.mostraPacto(sheet, self);"/>
+					<aedMais nome="aedVoltaUsoPacto" align="right" width="24" hint="Devolver um" acao="Aedrim.pacto(sheet, -1); Aedrim.mostraPacto(sheet, self);"/>
 					<label name="aedValUsoPacto" align="client" text="—" hint="O que resta" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
 					</rectangle>
 				</flowPart>
