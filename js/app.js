@@ -1587,7 +1587,7 @@ function construirFicha() {
   const nomeSub = sc ? (sc.id === 'outra' ? E.subclasseOutra : sc.nome.replace(' (Aedrim)', '') + (sc.livro ? ' — ' + sc.livro : '')) : '';
   return {
     nome: d.nome, jogador: d.jogador, classe: c.nome, subclasse: nomeSub, nivel: E.nivel, raca: r.nome + (s ? ' — ' + s.nome : ''),
-    antecedente: a.nome, alinhamento: d.alinhamento, divindade: d.divindade || '', xp: 0, livroExtra: E.livroExtra,
+    antecedente: a.nome, alinhamento: d.alinhamento, divindade: d.divindade || '', xp: xpDoNivel(E.nivel), livroExtra: E.livroExtra,
     atributos: at, salvaguardas: salv, pericias,
     ca: ca.ca, deslocamento: m(deslocamento()), deslocamentoBonus: bonusDeslocCriacao().total, pvMax: calcularPV(at), pvAtual: calcularPV(at), pvTemp: 0, dadosVida: E.nivel + 'd' + c.dv,
     inspiracao: false, habConjuracao: hab || (mongeElemCriacao() ? 'sab' : ''), // Quatro Elementos: CD de ki = CD de magia com Sabedoria
@@ -1825,7 +1825,8 @@ const pactoSoBruxo = f => { const l = classesDaFicha(f).filter(x => conjuradorTi
  */
 function pactoDaFicha(f) {
   const l = classesDaFicha(f), b = l.find(x => x.c.id === 'bruxo');
-  if (!b) return null;
+  // Sem Bruxo: vale o pacto que veio da Ficha de Aedrim (lá qualquer classe pode ter "Espaços de pacto", pedido de Keura).
+  if (!b) { const p = f.pacto; return p && Number(p.total) > 0 ? { total: Number(p.total), nivel: Math.max(1, Number(p.nivel) || 1), gastos: Number(p.gastos) || 0, puro: false } : null; }
   const t = infoNivel(b.c, b.sc, b.nivel), puro = pactoSoBruxo(f);
   if (puro) {
     const e = espacosDaFicha(f), nivel = e[t.maxCirculo - 1] ? t.maxCirculo : e.reduce((m, q, i) => q ? i + 1 : m, 0);
@@ -1932,6 +1933,8 @@ const conjuraPelaClasse = f => !!(f.habConjuracao || f.listaMagias);
 const temMagias = f => conjuraPelaClasse(f) || grim(f).conhecidas.length > 0 || arr(f.grimorio.extras).length > 0;
 /**
  * HTML do bloco de magias da ficha: contadores, lista por círculo com "Preparada", e seletor para adicionar.
+ * Pedido de Keura (28/12): toda magia de 1º círculo ou mais tem a bolinha "Preparada", em qualquer classe e também nas de
+ * talentos e traços. Só Clérigo, Druida, Paladino, Artífice e Mago contam o limite de preparadas.
  * Pedido de Keura: com a ficha destravada, qualquer personagem pode adicionar magias, mesmo sem conjurar pela classe.
  */
 function seletorMagias(f) {
@@ -1947,7 +1950,7 @@ function seletorMagias(f) {
   const linha = x => {
     const sem = d.sempre.has(x.nome), p = sem || d.prep.has(x.nome);
     return `<div class="it mag"><span class="mn"><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span>${x.ritual ? ' <span class="a">(ritual)</span>' : ''}${pedeConcentracao(x) ? ' <span class="a">(concentração)</span>' : ''}${sem ? ' <span class="a">(sempre preparada)</span>' : ''}${x.extra ? ` <span class="a">(${esc(x.extra)})</span>` : ''}</span>
-      ${prepara && x.nivel > 0 && !x.extra ? `<label class="mp"><input type="checkbox" data-mag-prep="${esc(x.nome)}" ${p ? 'checked' : ''} ${sem ? 'disabled' : ''}> Preparada</label>` : ''}
+      ${x.nivel > 0 ? `<label class="mp" data-livre><input type="checkbox" data-mag-prep="${esc(x.nome)}" ${p ? 'checked' : ''} ${sem ? 'disabled' : ''}> Preparada</label>` : ''}
       ${x.avulsa ? '' : `<span data-livre><button type="button" class="btn mini ver" data-mag-ver="${esc(x.nome)}" aria-label="Ver ${esc(x.nome)}">Ver</button></span>`}
       ${x.auto ? '' : `<button type="button" class="btn mini" data-mag-rem="${esc(x.nome)}" aria-label="Remover ${esc(x.nome)}">Remover</button>`}</div>`;
   };
@@ -2383,7 +2386,7 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
 function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   const { ficha, magias, criador, versao } = formato.importar(doc);
   const recursos = ficha.recursos; delete ficha.recursos; // guardados abaixo, com a classe já definida
-  const JOGO = ['pacto', 'periciasBonus', 'salvaguardasBonus', 'dadosVidaGastos', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvMaxAjuste', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
+  const JOGO = ['tesouros', 'carga', 'pacto', 'periciasBonus', 'salvaguardasBonus', 'dadosVidaGastos', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvMaxAjuste', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
     'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
@@ -2430,6 +2433,10 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
 }
 
 // ===================== subir de nível =====================
+/** XP mínimo de cada nível (Livro do Jogador, cap. 1). Índice 0 = nível 1. */
+const XP_NIVEL = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
+/** Pedido de Keura (28/12): a ficha tem sempre pelo menos o XP do nível, na criação e no LVL UP, para já sair certa na exportação. */
+const xpDoNivel = n => XP_NIVEL[Math.min(20, Math.max(1, Number(n) || 1)) - 1];
 /** Níveis em que a classe ganha Aumento no Valor de Habilidade (Guerreiro e Ladino têm extras). */
 const NIVEIS_ASI = { padrao: [4, 8, 12, 16, 19], guerreiro: [4, 6, 8, 12, 14, 16, 19], ladino: [4, 8, 10, 12, 16, 19] };
 /** Dado de vida da ficha: pela classe ou, em fichas importadas sem classe conhecida, lendo "3d10". */
@@ -2764,6 +2771,7 @@ function aplicarLevelUp(f) {
   if (s?.pvMetadeNivel) ganho += Math.ceil(n / 2) - Math.ceil((n - 1) / 2);
   f.pvMax = (Number(f.pvMax) || 0) + ganho; f.pvAtual = (Number(f.pvAtual) || 0) + ganho;
   f.nivel = n; if (entrada) entrada.nivel = k;
+  f.xp = Math.max(Number(f.xp) || 0, xpDoNivel(n)); // pedido de Keura: sobe com o XP mínimo do nível; o que já passa dele fica
   f.dadosVida = textoDadosVida(f);
   // 4. características novas
   const ganhos = ganhosClasse(f, c, k, sc, novaSub);
@@ -2779,7 +2787,7 @@ function aplicarLevelUp(f) {
   // 6. magias: troca as linhas geradas e mantém as anotações do jogador; espaços pela regra de multiclasse
   const notas = String(f.magias || '').split('\n').filter(l => l.trim() && !magiasAntes.has(l) && !l.startsWith('Espaços de magia'));
   f.magias = linhasMagiasGeradas(f).concat(notas).join('\n');
-  delete f.pacto; // o pacto da multiclasse também volta à tabela
+  if (classesDaFicha(f).some(x => x.c.id === 'bruxo')) delete f.pacto; // o pacto da multiclasse volta à tabela; sem Bruxo, o pacto da ficha fica
   f.espacos = espacosCalculados(f); // subir de nível volta à tabela da classe (multiclasse incluída)
   const cp = classeDaFicha(f); f.maxCirculo = cp ? infoNivel(cp, subDaFicha(f, cp), nivelPrincipal(f)).maxCirculo : f.maxCirculo;
   const hab = c.conjuracao || (sc?.conjuracao && k >= c.nivelSub ? sc.conjuracao : '');

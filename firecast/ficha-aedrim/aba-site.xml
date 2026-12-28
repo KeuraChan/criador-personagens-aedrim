@@ -41,7 +41,7 @@
 				<label name="aedSub2" align="top" height="22" text="Substituir" fontFamily="Source Sans 3" fontStyle="bold" fontSize="15" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
 				<label name="aedAjuda2" align="top" height="44" margins="{bottom=8}" text="Usa os valores do arquivo, como num personagem novo." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
 				<label name="aedSub3" align="top" height="22" text="O que nunca se perde" fontFamily="Source Sans 3" fontStyle="bold" fontSize="15" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
-				<label name="aedAjuda3" align="top" height="44" margins="{bottom=8}" text="Retrato, aliados e os textos do editor rico, que só existem no Firecast." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+				<label name="aedAjuda3" align="top" height="44" margins="{bottom=8}" text="Retrato, aliados e os textos do Editor Avançado, que só existem no Firecast." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
 			</rectangle>
 		</flowPart>
 	</flowLayout>

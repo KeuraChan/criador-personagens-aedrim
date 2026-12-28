@@ -39,6 +39,8 @@
  * A versão 4 (ficha 1.8.0) trouxe <recursos>, dadosVidaGastos, o bônus das salvaguardas e "nota" nos efeitos. Num truque, porCirculo
  * são os dados que entram no 5º, no 11º e no 17º nível do personagem; aCada="3,5,7" lista os círculos em que os dados mudam.
  *
+ * A ficha 1.12.0 somou <tesouros> e <carga>, opcionais e ainda na versão 4. O site só guarda e devolve.
+ *
  * O outro lado da conversa é firecast/ficha-aedrim/xml-aedrim.lua. Mudou um nome aqui, mude lá também.
  *
  * Exposto como window.FichaAedrim = { exportar, importar, ehAedrim }, com a mesma assinatura de FichaFirecast.
@@ -80,6 +82,10 @@ window.FichaAedrim = (function () {
         calc.salvaguardas.filter(s => s.bonus !== undefined).map(s => el('salvaguarda', { id: s.id, bonus: s.bonus })).join('')),
       bloco('pericias', calc.pericias.filter(p => (p.nivel || p.bonus !== undefined) && U.PER_FC[p.nome]).map(p => el('pericia', { id: U.PER_FC[p.nome], nivel: p.nivel, bonus: p.bonus }))),
       el('moedas', { pc: m.pc, pp: m.pp, pe: m.pe, po: m.po, pl: m.pl }),
+      // Tesouros e carga (ficha 1.12.0): o site não usa, só devolve os textos como vieram. Sem dados, os blocos ficam de fora,
+      // e a ficha do Firecast mantém o que tem.
+      ...(Array.isArray(f.tesouros) ? [bloco('tesouros', f.tesouros.map(q => el('tesouro', { nome: q.nome, quantidade: q.quantidade, valor: q.valor })))] : []),
+      ...(f.carga && typeof f.carga === 'object' ? [el('carga', { peso: f.carga.peso, leve: f.carga.leve, maxima: f.carga.maxima, extra: f.carga.extra, tamanho: f.carga.tamanho })] : []),
       bloco('armaduras', (extra.defesas || []).map(d => el('defesa', { nome: d.nome, tipo: d.tipo, ca: d.ca, peso: d.peso, emUso: d.emUso ? 1 : '',
         semArmadura: d.semArmadura ? 1 : '', furtividade: d.furtDesv ? 'desvantagem' : '' }))),
       bloco('ataques', String(f.ataques || '').split('\n').filter(l => l.trim()).map(l => el('ataque', U.lerAtaque(l)))),
@@ -158,6 +164,10 @@ window.FichaAedrim = (function () {
       ficha.dadosVidaGastos = U.lerDados(a(c, 'dadosVidaGastos'));
       ficha.recursos = todos(um(r, 'recursos'), 'recurso').map(e => ({ nome: a(e, 'nome').trim(), max: num(a(e, 'max')), gastos: num(a(e, 'gastos')), curto: a(e, 'curto'), longo: a(e, 'longo'), dado: a(e, 'rolar'), proprio: a(e, 'proprio') === '1', texto: e.textContent }));
     }
+    // Tesouros e carga: textos livres ("5 pp", "12,5"), guardados sem conversão para voltar iguais.
+    const ts = um(r, 'tesouros'), cg = um(r, 'carga');
+    if (ts) ficha.tesouros = todos(ts, 'tesouro').map(e => ({ nome: a(e, 'nome'), quantidade: a(e, 'quantidade'), valor: a(e, 'valor') }));
+    if (cg) ficha.carga = Object.fromEntries(['peso', 'leve', 'maxima', 'extra', 'tamanho'].map(k => [k, a(cg, k)]));
     const pc = um(cj, 'pacto');
     if (pc) ficha.pacto = { total: num(a(pc, 'total')), nivel: num(a(pc, 'nivel')), gastos: num(a(pc, 'gastos')) };
     const sec = todos(cj, 'secundaria').map(e => Object.fromEntries(['id', 'nome', 'habilidade', 'cdExtra', 'ataqueExtra', 'usos', 'gastos', 'recarga', 'comEspaco'].map(k => [k, a(e, k)])));

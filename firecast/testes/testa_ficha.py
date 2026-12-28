@@ -193,7 +193,7 @@ faz('clica("Iniciativa")'); confere('iniciativa', ev('LANCES[#LANCES]'), 'rolaIn
 faz('clica("Morte")'); confere('morte com PV', 'só vale com 0 PV' in aviso(), True)
 faz('dispara(form.aedMorte_f1)'); confere('falha marcada', ev('sheet.testesContraMorte.f1'), True); L.execute('sheet.testesContraMorte=nil')
 # itens das listas
-for arq in ('itemAtaque', 'itemDefesa', 'itemEfeito', 'itemMagia', 'itemOpcao', 'itemRecurso', 'itemSecundaria'): m.require(arq + '.lfm.lua')
+for arq in ('itemAtaque', 'itemDefesa', 'itemEfeito', 'itemMagia', 'itemOpcao', 'itemOpcaoRapida', 'itemTesouro', 'itemRecurso', 'itemSecundaria'): m.require(arq + '.lfm.lua')
 L.execute('''function item(nome, no) local f=_G[nome].new(); f:setNodeObject(no)
   for _,e in pairs(rrpgObjs.events.eventsOfObjects[f] or {}) do e.funcCallback() end
   for k,c in pairs(f) do if type(k)=="string" and k:find("^aedLink") then dispara(c) end end; return f end''')
@@ -235,7 +235,10 @@ faz('Aedrim.usaDefesa(defesa("Armadura Arcana"))', 'dispara(form.aedLinkContas)'
 faz('Aedrim.novaOutraDefesa(sheet, LISTA)', resp=[1]); L.execute('AN=NDB.getChildNodes(sheet.equipamentos.defesas); AN=AN[#AN]; LIGADO=AN.active; AN.nome="Anel"; AN.caBonus="+1"; fa2=item("frmAedDefesa",AN)')
 confere('em branco já entra em uso', ev('LIGADO'), True)
 faz('dispara(fa2.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('anel soma com tudo', ca(), 20)
-faz('dispara(fa2.aedMarcaDef)', 'dispara(form.aedLinkContas)'); confere('marcado sem armadura, substitui', ca(), 17); confere('marca', ev('AN.semArmadura'), True)
+confere('Outro só tem furtividade', ev('fa2.aedMarcaDef:getText()'), 'Desv. furtividade'); faz('dispara(fa2.aedMarcaDef)', 'dispara(form.aedLinkContas)'); confere('marcar furtividade não muda a CA', (ca(), ev('AN.penalidade'), ev('AN.semArmadura')), (20, True, None))
+faz('AN.caBonus="13"', 'dispara(fa2.aedAvisaCA)', 'dispara(fa2.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('13 em Outro vale no lugar da armadura', (ca(), ev('defesa("Armadura Arcana").active')), (19, False))
+faz('AN.caBonus="+12"', 'dispara(fa2.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('+12 em Outro continua bônus', ca(), 28); faz('AN.caBonus="13"', 'dispara(fa2.aedLinkCA)')
+faz('Aedrim.usaDefesa(defesa("Cota de malha"))', 'dispara(form.aedLinkContas)'); confere('armadura desliga o 13', (ca(), ev('AN.active')), (18, False))
 faz('sheet.atributos.constituicao=14', 'dispara(form.aedLinkContas)')
 L.execute('for _,d in ipairs(NDB.getChildNodes(sheet.equipamentos.defesas)) do if d.nome=="Defesa calculada no criador" then d.active=true else NDB.deleteNode(d) end end; Aedrim.somaDefesas(sheet)'); poe_des(14); confere('CA do site de volta', ca(), 12)
 L.execute('CH0=#CHAT; R=NDB.createChildNode(sheet.contadores,"item"); Aedrim.novoRecurso(R); R.name="Sorte"; R.valMax=3; common.getMesa().activeChat.enviarAcao=function(_,t) CHAT[#CHAT+1]=t end; fr=item("frmAedRecurso",R)')
@@ -243,6 +246,48 @@ confere('nome repetido', ev('R.name ~= "Sorte" or NDB.getChildNodes(sheet.contad
 faz('dispara(fr.aedDevolve)', 'dispara(fr.aedLinkUsos)'); confere('recuperou', ev('CHAT[#CHAT]').startswith('recuperou 1'), True)
 faz('dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedLinkUsos)'); confere('gastou', ev('CHAT[#CHAT]').startswith('gastou 2'), True); confere('não passa de zero', ev('R.valCur'), 0)
 L.execute('NDB.deleteNode(R)')
+# sobrepeso: limites calculados pela Força ou escritos à mão
+L.execute('CG=NDB.newMemNodeDatabase(); CG.atributos={}; CG.atributos.forca=15; function carga(p,l,m,x) CG.weight=p; CG.cargaLeve=l; CG.cargaMaxima=m; CG.weightAdd=x; Aedrim.recalcula(CG, form); return CG.cargaEstado:match("^[^:.]+").."|"..form.aedRotCargaLeve:getText():gsub("^Carga leve:? ?","").."|"..form.aedRotCargaMaxima:getText():gsub("^Máxima:? ?","") end')
+for args, quer in (('nil', 'Sem sobrepeso|37,5|75'), ('"37,5"', 'Sem sobrepeso|37,5|75'), ('"38"', 'Sobrecarga|37,5|75'), ('75.5', 'Acima da carga máxima|37,5|75'), ('"60", "50", "55"', 'Acima da carga máxima||'),
+                   ('"60", "62"', 'Sem sobrepeso||75'), ('"60", "", ""', 'Sobrecarga|37,5|75'), ('"80", nil, nil, "10"', 'Sobrecarga|47,5|85')):
+    confere('carga ' + args, ev(f'carga({args})'), quer)
+confere('digitar carga refaz a conta', all(c in open(os.path.join(pasta, 'fichaAedrim.lfm'), encoding='utf-8').read().split('aedLinkContas')[1].split('</dataLink>')[0] for c in ("'weight'", "'cargaLeve'", "'cargaMaxima'")), True)
+# tesouro
+L.execute('TS=NDB.newMemNodeDatabase(); TS.equipamento={}; TS.equipamento.tesouros={}; function tesouro(n,q,v) local t=NDB.createChildNode(TS.equipamento.tesouros,"item"); t.nome=n; t.quantidade=q; t.valor=v; local f=item("frmAedTesouro",t); dispara(f.aedLinkTesouro); return TS.equipamento.tesouroTotal end')
+for args, quer in (('"Rubi", "3", "50"', '150'), ('"Quadro", nil, "1.500 po"', '1650'), ('"Anel", "2", "5 pp"', '1651'), ('"Estátua", "1", "12,5"', '1663,5'), ('"Carta", nil, nil', '1663,5')):
+    confere('tesouro ' + args, ev(f'tesouro({args})'), f'Tesouro: {quer} po')
+L.execute('XX=require("xml-aedrim.lua"); TS.classeENivel="Mago 1"; TS.weight="12,5"; TS.cargaMaxima="90"; TX=XX.exporta(TS); T2=NDB.newMemNodeDatabase(); XX.importa(T2,TX,false)')
+confere('tesouro e carga no XML', (ev('T2.equipamento.tesouroTotal'), ev('T2.weight'), ev('T2.cargaMaxima'), ev('T2.cargaLeve')), ('Tesouro: 1663,5 po', '12,5', '90', None))
+L.execute('NDB.createChildNode(T2.equipamento.tesouros,"item").nome="Achado na sessão"; T2.weight="20"; XX.importa(T2,TX,true)'); confere('atualizar não apaga tesouro', ev('#NDB.getChildNodes(T2.equipamento.tesouros)'), 6)
+L.execute('SEM=TX:gsub("<tesouros.-</tesouros>",""):gsub("<carga[^>]*>",""); T2.weight="33"; XX.importa(T2,SEM,false)'); confere('XML sem tesouro nem carga não mexe', (ev('#NDB.getChildNodes(T2.equipamento.tesouros)'), ev('T2.weight')), (6, '33'))
+L.execute('XX.importa(T2,TX,false)'); confere('substituir usa o do arquivo', (ev('#NDB.getChildNodes(T2.equipamento.tesouros)'), ev('T2.weight')), (5, '12,5'))
+# opções na linha do ataque
+L.execute('AO=NDB.createChildNode(sheet.equipamentos.ataques,"item"); AO.nome="Espadão"; AO.optsAttack={}; fao=item("frmAedAtaque",AO); H0=_obj_getProp(fao.handle,"FormHeight"); OA=NDB.createChildNode(AO.optsAttack,"item"); OA.nome="Ataque Poderoso"; OA.ataque="-5"; OA.dano="+10"; NDB.createChildNode(AO.optsAttack,"item"); dispara(fao)')
+confere('linha cresce com as opções', (ev('H0'), ev('_obj_getProp(fao.handle,"FormHeight")')), (106, 166))
+L.execute('fop=item("frmAedOpcaoRapida",OA)'); confere('opção na linha', (ev('fop.aedOpNome:getText()'), ev('fop.aedOpConta:getText()'), ev('fop.aedLigada:getText()')), ('Ataque Poderoso', '-5 acerto · +10 dano', '○'))
+faz('dispara(fop.aedPeca)', 'dispara(fop.aedLinkOpcao)'); confere('um clique liga', (ev('OA.habilitado'), ev('fop.aedLigada:getText()')), (True, '●'))
+faz('dispara(fop.aedPeca)', 'dispara(fop.aedLinkOpcao)'); confere('outro desliga', (ev('OA.habilitado == true'), ev('fop.aedLigada:getText()')), (False, '○')); L.execute('NDB.deleteNode(AO)')
+# recurso gasto pelo ataque e por cada opção marcada
+L.execute('''RG=NDB.newMemNodeDatabase(); RG.contadores={}; function rec(n,v) local c=NDB.createChildNode(RG.contadores,"item"); c.name=n; c.valCur=v; c.valMax=9; return c end
+  R1=rec("Flechas",5); R2=rec("Superioridade",1); RG.equipamentos={}; RG.equipamentos.ataques={}; AR=NDB.createChildNode(RG.equipamentos.ataques,"item"); AR.nome="Arco"; AR.ataque="+5"; AR.dano="1d8"; AR.municao="Flechas"
+  AR.optsAttack={}; function opc(n,d,r,q) local o=NDB.createChildNode(AR.optsAttack,"item"); o.nome=n; o.dano=d; o.municao=r; o.qtMunicao=q; o.habilitado=true; return o end
+  O1=opc("Flecha dupla","1d8","Flechas","2"); O2=opc("Manobra","1d6","Superioridade"); O3=opc("Desligada","1d4","Flechas","1"); O3.habilitado=false
+  function atira() local n=#ROLAGENS; DADOS={}; for i=1,9 do DADOS[i]={resultado=10, ops={}} end; pcall(common.rolaAtaque, AR, "normal", {item=AR}, MESA.chat); return R1.valCur.."|"..R2.valCur end''')
+confere('ataque e opções gastam, vazio gasta 1', ev('atira()'), '2|0')
+L.execute('NA=#AVISOS'); confere('sem uso, a opção fica fora e o resto gasta', (ev('R1.valCur'), ev('(function() R1.valCur=5; return atira() end)()'), ev('#AVISOS - NA')), (2, '2|0', 1))
+L.execute('O2.municao="Apagado"; R1.valCur=5; NA=#AVISOS; atira()'); confere('recurso apagado avisa', (ev('#AVISOS - NA'), 'não tem o recurso "Apagado"' in aviso()), (1, True))
+L.execute('fo2=item("frmAedOpcao",O2); IT=fo2.aedCmbOpRecurso:getItems()'); confere('caixa com os recursos e o que sumiu', (ev('table.concat(IT,"|")'), ev('O2.municao')), ('|Flechas|Superioridade|Apagado', 'Apagado'))
+L.execute('fo1=item("frmAedOpcaoRapida",O1)'); confere('card mostra o gasto', ev('fo1.aedOpNome:getText()'), 'Flecha dupla · gasta 2 Flechas'); L.execute('DADOS={}')
+# dados soltos
+for d in (4, 6, 8, 10, 12, 20, 100):
+    L.execute('local es,i=rrpgObjs.events.eventsOfObjects[form.aedDado%d],nil; for k in pairs(es) do i=math.min(i or k,k) end; DADOS={5}; es[i].funcCallback()' % d); confere(f'd{d}', ev('ROLAGENS[#ROLAGENS]').startswith(f'1d{d} | '), True)
+faz('Aedrim.rolaDado(sheet, 6, false)', resp=['3 + 2'], dados=[12]); confere('3d6+2', ev('ROLAGENS[#ROLAGENS]').startswith('3d6+2 | '), True)
+faz('Aedrim.rolaDado(sheet, 6, false)', resp=['muitos']); confere('rolagem inválida avisa', 'Escreva algo como' in aviso(), True)
+# "Pontos / Ki" da aba Magias (até a 1.10.7) vira recurso, sem perder nem repetir
+L.execute('function PK(classe, valor, ja) local s=NDB.newMemNodeDatabase(); s.classeENivel=classe; s.magias={}; s.magias.spKi=valor; if ja then s.contadores={}; NDB.createChildNode(s.contadores,"item").name=ja end; Aedrim.migraPontos(s); Aedrim.migraPontos(s); local r=tostring(s.magias.spKi); for _,c in ipairs(NDB.getChildNodes(s.contadores)) do r=r.."|"..tostring(c.name).." "..tostring(c.valCur).."/"..tostring(c.valMax).." "..tostring(c["resetsDescanso Curto"]) end; return r end')
+for args, quer in ((('"Monge 5", "5"'), 'nil|Pontos de Chi 5/5 Completa'), ('"Feiticeiro 7", "3/7"', 'nil|Pontos de Feitiçaria 3/7 Não Muda'), ('"Mago 3", 4', 'nil|Pontos / Ki 4/4 Não Muda'),
+                   ('"Monge 5", "5", "Pontos de Chi"', '5|Pontos de Chi nil/nil nil'), ('"Mago 3", "0"', '0'), ('"Mago 3", nil', 'nil')):
+    confere('pontos ' + args, ev(f'PK({args})'), quer)
 L.execute('O=NDB.createChildNode(A,"x"); fo=item("frmAedOpcao",O)'); faz('dispara(fo.aedLigada)', 'dispara(fo.aedLinkLigada)'); confere('opção ligada', ev('fo.aedLigada:getText()'), '●'); L.execute('NDB.deleteNode(O)')
 # conjurações secundárias: atributo próprio, magia ligada à fonte e ida e volta pelo XML
 L.execute('LEVES={}; common.onClick=function(no,f,args) LEVES[#LEVES+1]=args end; subs=function(n) if sheet.magias[n]==nil then sheet.magias[n]={} end return sheet.magias[n] end; S=NDB.createChildNode(subs("secundarias"),"item"); Aedrim.novaSecundaria(S); S.nome="Iniciado"; fs=item("frmAedSecundaria",S)')
@@ -359,8 +404,20 @@ faz('Aedrim.descansoCurto(CZ)'); confere('curto', (pacto(), ev('SC.usosGastos'))
 faz('Aedrim.aplicaDescansoLongo(CZ)'); confere('longo', (ev('SC.usosGastos'), ev('CZ.magias.espacosGastos5')), ('0', '0'))
 L.execute('MC=NDB.newMemNodeDatabase(); MC.classeENivel="Mago 3 / Bruxo 2"; MC.magias={}; MC.magias.espacosTotais2="2"; Aedrim.preparaPacto(MC); NB=NDB.newMemNodeDatabase(); NB.classeENivel="Mago 3"; Aedrim.preparaPacto(NB)')
 confere('multiclasse', (ev('MC.magias.pactoTotal..MC.magias.pactoNivel'), ev('MC.magias.espacosTotais2'), ev('NB.magias')), ('21', '2', None))
-confere('campos do pacto só para Bruxo', ev('(function() local c=sheet.classeENivel; sheet.classeENivel="Bruxo 1"; Aedrim.mostraPacto(sheet,form); local a=form.aedPartePactoTotal:getVisible(); sheet.classeENivel="Mago 5"; Aedrim.mostraPacto(sheet,form); local b=form.aedPartePactoTotal:getVisible(); sheet.classeENivel=c; return tostring(a)..tostring(b) end)()'), 'truefalse')
-confere('sem espaços de pacto, só o total aparece', ev('(function() local c,p=sheet.classeENivel,sheet.magias.pactoTotal; sheet.classeENivel="Bruxo 1"; local r=""; for _,t in ipairs({"0","2"}) do sheet.magias.pactoTotal=t; Aedrim.mostraPacto(sheet,form); for _,x in ipairs({"aedPartePactoTotal","aedParteUsoPacto","aedPartePactoNivel"}) do r=r..(form[x]:getVisible() and 1 or 0) end end; sheet.classeENivel=c; sheet.magias.pactoTotal=p; Aedrim.mostraPacto(sheet,form); return r end)()'), '100111')
+confere('espaços de pacto à vista com qualquer classe', ev('(function() local c=sheet.classeENivel; sheet.classeENivel="Bruxo 1"; Aedrim.mostraPacto(sheet,form); local a=form.aedPartePactoTotal:getVisible(); sheet.classeENivel="Mago 5"; Aedrim.mostraPacto(sheet,form); local b=form.aedPartePactoTotal:getVisible(); sheet.classeENivel=c; return tostring(a~=false)..tostring(b~=false) end)()'), 'truetrue')
+confere('outra classe com pacto, nível vazio vale 1', ev('(function() local c,m=sheet.classeENivel,sheet.magias; local p,n=m.pactoTotal,m.pactoNivel; sheet.classeENivel="Mago 5"; local r=""; for _,t in ipairs({"0","2"}) do m.pactoTotal=t; m.pactoNivel=nil; Aedrim.preparaPacto(sheet); dispara(form.aedLinkPacto); r=r..(m.pactoNivel or "-"); for _,x in ipairs({"aedPartePactoTotal","aedParteUsoPacto","aedPartePactoNivel"}) do r=r..(form[x]:getVisible() ~= false and 1 or 0) end end; sheet.classeENivel=c; m.pactoTotal=p; m.pactoNivel=n; Aedrim.mostraPacto(sheet,form); return r end)()'), '-1001111')
+L.execute('MP=NDB.newMemNodeDatabase(); MP.classeENivel="Mago 5"; MP.magias={}; MP.magias.pactoTotal="2"; MP.magias.magias={}; MP.magias.magias.nivel1={}; MM=NDB.createChildNode(MP.magias.magias.nivel1,"item"); MM.nome="Escudo Arcano"')
+faz('Aedrim.conjura(MM,true)', resp=[1]); confere('Mago gasta espaço de pacto', (ev('OPC'), ev('MP.magias.pactoGastos')), ('Magia de Pacto, 1º círculo (2 de 2)|Sem gastar espaço (ritual, item...)', '1'))
+confere('pacto de outra classe no XML', ev('XX.exporta(MP):match("<pacto[^>]*>")'), '<pacto total="2" nivel="1" gastos="1"/>')
+faz('MP.magias.pactoNivel="9"', 'Aedrim.conjura(MM,true)', resp=[1]); confere('pacto de 9º círculo', (ev('OPC'), 'Magia de Pacto de 9º círculo' in ev('ACOES[#ACOES]')), ('Magia de Pacto, 9º círculo (1 de 2)|Sem gastar espaço (ritual, item...)', True))
+L.execute('MQ=NDB.newMemNodeDatabase(); XX.importa(MQ,XX.exporta(MP),false); Aedrim.preparaPacto(MQ)'); confere('9º círculo na ida e volta', ev('MQ.magias.pactoTotal..MQ.magias.pactoNivel..MQ.magias.pactoGastos'), '292')
+confere('sem espaços de pacto, só o total aparece', ev('(function() local c,p=sheet.classeENivel,sheet.magias.pactoTotal; sheet.classeENivel="Bruxo 1"; local r=""; for _,t in ipairs({"0","2"}) do sheet.magias.pactoTotal=t; Aedrim.mostraPacto(sheet,form); for _,x in ipairs({"aedPartePactoTotal","aedParteUsoPacto","aedPartePactoNivel"}) do r=r..(form[x]:getVisible() ~= false and 1 or 0) end end; sheet.classeENivel=c; sheet.magias.pactoTotal=p; Aedrim.mostraPacto(sheet,form); return r end)()'), '100111')
+L.execute('NR=0; rrpgGUI_nr=require("rrpgGUI.lua").FlowLayout.needRealign; require("rrpgGUI.lua").FlowLayout.needRealign=function(f) NR=NR+1; return rrpgGUI_nr(f) end')
+confere('pacto some e volta, refazendo o layout', ev('(function() local m=sheet.magias; local p,r=m.pactoTotal,""; for _,t in ipairs({"5","","3","0","1",false}) do m.pactoTotal=t or nil; NR=0; dispara(form.aedLinkPacto); r=r..(form.aedPartePactoNivel:getVisible() and form.aedParteUsoPacto:getVisible() and "S" or "-")..NR end; m.pactoTotal=p; dispara(form.aedLinkPacto); return r end)()'), 'S2-2S2-2S2-2')
+L.execute('require("rrpgGUI.lua").FlowLayout.needRealign=rrpgGUI_nr')
+faz('PT=sheet.magias.pactoTotal; sheet.magias.pactoTotal="0"', 'Aedrim.pacto(sheet, 1)'); confere('gastar sem espaços avisa', 'Escreva em Espaços de pacto' in aviso(), True)
+faz('sheet.magias.pactoTotal="2"', 'dispara(form.aedLinkPacto)', 'dispara(form.aedGastaUsoPacto)'); confere('gasta pelo botão', ev('form.aedValUsoPacto:getText()'), '1 de 2')
+faz('dispara(form.aedVoltaUsoPacto)'); confere('devolve pelo botão', ev('form.aedValUsoPacto:getText()'), '2 de 2'); L.execute('sheet.magias.pactoTotal=PT; sheet.magias.pactoGastos=nil')
 # 1.8.0: dados que crescem no truque pelo nível, círculos em lista, valor fixo, só o modificador e a nota
 L.execute("""CZ.magias.magias.nivel0={}; CZ.classeENivel="Mago 4"; NDB.deleteNode(CZ.magias.secundarias); CZ.magias.habilidadeDeConjuracao="sab"
   function linha(m,t) if m.efeitos==nil then m.efeitos={} end local e=NDB.createChildNode(m.efeitos,"item"); for k,v in pairs(t) do e[k]=v end; m.efeitosProntos=true; return e end
