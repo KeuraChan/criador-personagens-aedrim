@@ -104,6 +104,7 @@ textarea{min-height:110px;resize:vertical}
 .lista .it .a{color:var(--mut);font-size:13px}
 .lista .it .per-bonus{width:44px;min-height:30px;padding:2px 4px;margin-left:auto;flex:none;font-size:14px;text-align:center}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.trio.quatro{grid-template-columns:repeat(4,minmax(0,1fr))}
 .caixinha{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:var(--bg)}
 .caixinha label{text-align:center}
 .caixinha input{text-align:center;font-size:20px;font-weight:700}

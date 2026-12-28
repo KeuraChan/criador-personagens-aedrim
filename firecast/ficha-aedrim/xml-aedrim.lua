@@ -21,7 +21,7 @@ local PERSONAGEM = {
 	{"alinhamento", "tendencia"}, {"idade", {"caracteristicas", "idade"}}, {"altura", {"caracteristicas", "altura"}}, {"peso", {"caracteristicas", "peso"}}
 };
 local COMBATE = {
-	{"pv", "PV"}, {"pvMax", "PVMax"}, {"pvTemp", "PVTemporario"}, {"dadosVida", "DadosDeVida"}, {"deslocamento", "deslocamento"},
+	{"pv", "PV"}, {"pvMax", "PVMax"}, {"pvMaxAjuste", "PVMaxAjuste"}, {"pvTemp", "PVTemporario"}, {"dadosVida", "DadosDeVida"}, {"deslocamento", "deslocamento"},
 	{"iniciativa", "iniciativa"}, {"proficiencia", "bonusProficiencia"}, {"percepcaoPassiva", "sabedoriaPassiva"}
 };
 local TEXTOS = {

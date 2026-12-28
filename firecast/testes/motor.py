@@ -72,6 +72,7 @@ class Motor:
         o = self.h[h]; o.__dict__.setdefault('props', {})[k] = v
     def f_getprop(self, h, k, *a):
         if k in ('Padding', 'Margins'): return self.lua.table(left=0, top=0, right=0, bottom=0)
+        if k == 'ChildFormCount': return 0  # as linhas das listas são criadas à parte pelos testes
         return self.h[h].__dict__.setdefault('props', {}).get(k)
     def f_getatr(self, h, k): return self.h[h].at.get(k)
     def f_setatr(self, h, k, v=None):

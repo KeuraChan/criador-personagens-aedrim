@@ -3,7 +3,7 @@
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
 ## 1.0.16
-- Ficha de Aedrim para o Firecast (pasta `firecast/`): modelo de ficha próprio, com o visual do site em oito abas (versão 1.8.0): troca de personagens com o site, cálculo da CA pelas armaduras, conjurações secundárias, dano, cura, dados de vida, descansos, espaços de magia, teste de concentração, e PV e XP enviados às barras do jogador.
+- Ficha de Aedrim para o Firecast (pasta `firecast/`): modelo de ficha próprio, com o visual do site em oito abas (versão 1.9.0): troca de personagens com o site, cálculo da CA pelas armaduras, conjurações secundárias, dano, cura, dados de vida, descansos, espaços de magia, teste de concentração, e PV e XP enviados às barras do jogador.
 - XML simples da Ficha de Aedrim: "Copiar para o Firecast" e "XML da Ficha de Aedrim" no menu Exportar. O XML da ficha D&D 5e continua disponível.
 - Formato 2 do XML da Ficha de Aedrim (ficha 1.4.0): leva as armaduras, escudos e defesas naturais com o que está em uso, o bônus de cada perícia, as magias de concentração e os talentos e traços que dão magias, com o atributo deles. Tudo volta ao site na importação. Arquivos do formato 1 continuam valendo.
 - XML da Ficha de Aedrim (ficha 1.6.0): Magia de Pacto do Bruxo separada dos espaços comuns e usos das magias de talentos e traços.
@@ -12,6 +12,7 @@ Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação 
 - Magias: a descrição de toda magia de dano ou cura termina com a linha "Dados: ...", com o tipo, o modificador de conjuração e o que muda por círculo (ou por nível, nos truques). Os mesmos dados vão nos dois XML.
 - Ficha: bônus próprio em cada teste de resistência.
 - Formato 4 do XML da Ficha de Aedrim (ficha 1.8.0): dados de vida gastos por tipo, recursos de classe e bônus de cada resistência. Os formatos 1, 2 e 3 continuam valendo. No XML da ficha D&D 5e, os dados de vida e os recursos vão como contadores e também voltam ao site.
+- Ficha: ajuste do PV máximo para magias e efeitos (+5, -10 ou =40), que vai e volta nos dois XML. Apagar o ajuste traz de volta o máximo original.
 - LVL UP: quem é só Bruxo não perde mais os espaços de magia ao subir de nível.
 - Ficha: Bruxo multiclasse mostra os espaços de Magia de Pacto no quadro de espaços.
 - Ficha: bônus próprio ao lado de cada perícia e aviso "(concentração)" nas magias.

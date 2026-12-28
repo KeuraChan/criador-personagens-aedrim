@@ -9,7 +9,7 @@
 					<event name="onClick">Aedrim.teste(sheet, 'attr', '$(field)', true);</event>
 					<event name="onMenu">Aedrim.teste(sheet, 'attr', '$(field)', false);</event>
 				</rectangle>
-				<rectangle name="aedSalva$(field)" align="right" width="118" color="#2A2230" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="Clique rola a resistência. Botão direito escolhe o tipo.">
+				<rectangle name="aedSalva$(field)" align="right" width="113" color="#2A2230" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="Clique rola a resistência. Botão direito escolhe o tipo.">
 					<label name="aedRotSalva$(field)" align="top" height="20" margins="{top=8}" text="Resistência" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" hitTest="false"/>
 					<layout name="aedLinSalva$(field)" align="top" height="40" hitTest="false">
 						<aedMarca nome="aedProfSalva_$(field)" width="30" hint="Marca ou desmarca a proficiência" acao="Aedrim.trocaResistencia(sheet, '$(field)');"/>
@@ -100,13 +100,15 @@
 				</flowLayout>
 				<rectangle name="aedFioPV" align="top" height="1" color="#3A3040" margins="{top=4, bottom=8}"/>
 				<layout name="aedLinPV" align="top" height="58">
-					<aedCaixa id="PVTemp" align="right" width="66" field="PVTemporario" fontSize="20" exemplo="0" hint="PV temporários" margins="{left=8, top=16}"/>
-					<aedCaixa id="PVMax" align="right" width="66" field="PVMax" fontSize="20" hint="PV máximos" margins="{left=8, top=16}"/>
+					<aedCaixa id="PVTemp" align="right" width="60" field="PVTemporario" fontSize="20" exemplo="0" hint="PV temporários" margins="{left=6, top=16}"/>
+					<aedCaixa id="PVAjuste" align="right" width="60" field="PVMaxAjuste" fontSize="20" exemplo="+0" hint="Magias e efeitos que mudam o PV máximo: +5, -10 ou =40 (vale no lugar do máximo). Apague para voltar ao original." margins="{left=6, top=16}"/>
+					<aedCaixa id="PVMax" align="right" width="60" field="PVMax" fontSize="20" hint="PV máximos, sem o ajuste" margins="{left=6, top=16}"/>
 					<aedCaixa id="PV" field="PV" fontSize="32" hint="PV atuais"/>
 				</layout>
 				<layout name="aedLinRotPV" align="top" height="18">
-					<label name="aedRotPVTemp" align="right" width="74" text="Temporários" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
-					<label name="aedRotPVMax" align="right" width="74" text="Máximo" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
+					<label name="aedRotPVTemp" align="right" width="66" text="Temp." fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
+					<label name="aedRotPVAjuste" align="right" width="66" text="Ajuste" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
+					<label name="aedRotPVMax" align="right" width="66" text="Máximo" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
 					<label name="aedRotPV" align="client" text="Pontos de vida" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
 				</layout>
 				<progressBar name="aedBarraPV" align="top" height="10" color="#D2384F" min="0" max="1" margins="{top=2, bottom=6}"/>

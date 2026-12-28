@@ -1646,9 +1646,10 @@ function telaFicha() {
             <div class="caixinha"><label>Iniciativa</label><b data-k="ini" style="font-size:20px">${k.iniciativa}</b></div>
             <div class="caixinha"><label for="f-deslocamento">Deslocamento</label><input id="f-deslocamento" data-f="deslocamento" value="${esc(f.deslocamento)}"></div>
           </div>
-          <div class="trio">
+          <div class="trio quatro">
             <div class="caixinha"><label for="f-pvMax">PV máx.</label><input id="f-pvMax" data-f="pvMax" value="${esc(f.pvMax)}"></div>
-            <div class="caixinha"><label for="f-pvAtual">PV atuais</label><input id="f-pvAtual" data-f="pvAtual" value="${esc(f.pvAtual)}"></div>
+            <div class="caixinha"><label for="f-pvMaxAjuste">Ajuste</label><input id="f-pvMaxAjuste" data-f="pvMaxAjuste" value="${esc(f.pvMaxAjuste || '')}" placeholder="+0" title="Magias e efeitos que mudam o PV máximo: +5, -10 ou =40 (vale no lugar do máximo). Apague para voltar ao original."></div>
+            <div class="caixinha"><label for="f-pvAtual" data-k="rotPV">${rotuloPV(f)}</label><input id="f-pvAtual" data-f="pvAtual" value="${esc(f.pvAtual)}"></div>
             <div class="caixinha"><label for="f-pvTemp">PV temp.</label><input id="f-pvTemp" data-f="pvTemp" value="${esc(f.pvTemp)}"></div>
           </div>
           <div class="trio">
@@ -1830,7 +1831,14 @@ function recursosDaFicha(f) {
   return daClasse.concat(arr(f.recursosProprios).filter(q => !daClasse.some(x => mesmoNome(x.nome, q.nome))).map(q => ({ ...q, proprio: true })))
     .map(q => ({ ...q, gastos: Math.min(q.max, Number(gastos[q.nome]) || 0) }));
 }
-const mesmoNome = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+/** Mesmo recurso, apesar de acentos, artigos ou da tradução: "Recuperar Fôlego" e "Retomar o Fôlego". */
+const mesmoNome = (a, b) => { const n = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\brecuperar\b/, 'retomar').split(/[^a-z0-9]+/).filter(p => p && !/^(o|a|os|as|de|do|da|dos|das)$/.test(p)).join(' '); return n(a) === n(b); };
+/** PV máximo em uso: "+5" ou "-10" soma ao máximo; "=40" vale no lugar dele. O pvMax original não muda (igual ao pvMaximo da ficha do Firecast). */
+function pvMaximo(f) {
+  const t = String(f.pvMaxAjuste || '').replace(/−/g, '-').replace(/\s/g, ''), base = Number(f.pvMax) || 0, exato = t.match(/^=(\d+)/), delta = t.match(/^[+-]?\d+/);
+  return exato ? Number(exato[1]) : Math.max(0, base + (delta ? Number(delta[0]) : 0));
+}
+const rotuloPV = f => { const m = pvMaximo(f); return m !== (Number(f.pvMax) || 0) ? `PV (máx. ${m})` : 'PV atuais'; };
 /** Guarda os recursos que vieram do Firecast. "proprio" só existe no XML da nossa ficha; no antigo não dá para saber. */
 function guardaRecursos(f, lista) {
   const daClasse = recursosCalculados(f), temClasse = classesDaFicha(f).length > 0;
@@ -1857,7 +1865,7 @@ function descansar(f, qual) {
   if (f.pacto) f.pacto.gastos = 0;
   arr(f.secundarias).forEach(s => { if (s.recarga === 'curto' || (longo && s.recarga !== 'nao')) s.gastos = 0; });
   if (!longo) { if (pactoSoBruxo(f)) f.espacosGastos = {}; return; } // só Bruxo: todos os espaços são de pacto
-  f.espacosGastos = {}; f.pvAtual = Number(f.pvMax) || 0; f.pvTemp = 0;
+  f.espacosGastos = {}; f.pvAtual = pvMaximo(f); f.pvTemp = 0;
   // Livro do Jogador: volta metade do total de dados de vida (no mínimo 1), aqui começando pelos maiores.
   const dv = dadosVidaDaFicha(f); let volta = Math.max(1, Math.floor(dv.reduce((t, x) => t + x.total, 0) / 2));
   f.dadosVidaGastos = {};
@@ -2062,7 +2070,7 @@ function atualizarCalculos() {
   k.salvaguardas.forEach(s => { const el = app.querySelector(`[data-st="${s.id}"]`); if (el) el.textContent = s.totalTxt; });
   k.pericias.forEach(p => { const el = app.querySelector(`[data-sk="${CSS.escape(p.nome)}"]`); if (el) el.textContent = p.totalTxt; });
   const set = (sel, v) => { const el = app.querySelector(sel); if (el) el.textContent = v; };
-  set('[data-k="pp"]', k.percepcaoPassiva); set('[data-k="ini"]', k.iniciativa); set('[data-k="pb"]', k.profTxt); set('[data-k="cd"]', k.cdMagia); set('[data-k="atkm"]', k.ataqueMagia);
+  set('[data-k="rotPV"]', rotuloPV(E.ficha)); set('[data-k="pp"]', k.percepcaoPassiva); set('[data-k="ini"]', k.iniciativa); set('[data-k="pb"]', k.profTxt); set('[data-k="cd"]', k.cdMagia); set('[data-k="atkm"]', k.ataqueMagia);
 }
 
 // ===================== exportação =====================
@@ -2291,7 +2299,7 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
 function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   const { ficha, magias, criador, versao } = formato.importar(doc);
   const recursos = ficha.recursos; delete ficha.recursos; // guardados abaixo, com a classe já definida
-  const JOGO = ['pacto', 'periciasBonus', 'salvaguardasBonus', 'dadosVidaGastos', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
+  const JOGO = ['pacto', 'periciasBonus', 'salvaguardasBonus', 'dadosVidaGastos', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvMaxAjuste', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
     'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
@@ -2379,6 +2387,7 @@ function faltaRequisito(f, cid) {
     .map(g => g.map(a => ATR_NOME[a]).join(' ou ') + ' 13').join(' e ');
 }
 /** "Guerreiro 3 / Mago 2" (ou só o nome da classe principal, sem multiclasse). Usado na ficha, PDF e Firecast. */
+window.pvMaximo = pvMaximo; // usado no PDF
 window.textoClasses = f => mcs(f).length ? [`${f.classe} ${nivelPrincipal(f)}`, ...mcs(f).map(m => `${m.nome} ${m.nivel}${m.subclasse ? ' (' + m.subclasse + ')' : ''}`)].join(' / ') : '';
 /** Dados de vida somados por tipo: "5d10 + 2d6". */
 function textoDadosVida(f) {
@@ -2824,7 +2833,7 @@ document.addEventListener('click', ev => {
   else if (t.id === 'exp-aedrim') return baixar(nomeArquivo('xml'), xmlFirecast(E.ficha, window.FichaAedrim), 'application/xml');
   else if (t.id === 'ver-xml') {
     const x = xmlFirecast(E.ficha, window.FichaAedrim);
-    modal('Copiar para o Firecast', `<p class="nota">Copie este texto e, na aba Site da Ficha de Aedrim do Firecast, clique em "Colar do site".</p><textarea id="xml-saida" style="min-height:260px" readonly>${esc(x)}</textarea><button type="button" class="btn pri" id="copiar" style="margin-top:8px">Copiar</button> <span class="nota" id="copiado"></span>`);
+    modal('Copiar para o Firecast', `<p class="nota">Copie este texto e, na aba Exportar/Importar da ficha do Firecast, clique em "Colar do site".</p><textarea id="xml-saida" style="min-height:260px" readonly>${esc(x)}</textarea><button type="button" class="btn pri" id="copiar" style="margin-top:8px">Copiar</button> <span class="nota" id="copiado"></span>`);
     return;
   }
   else if (t.id === 'copiar') {
@@ -2873,6 +2882,12 @@ function ordemSugerida(c) {
  * Listener único de "change" (selects, checkboxes, arquivos). Campos de texto são tratados no "input"
  * e ignorados aqui: se o change também redesenhasse a tela, o clique seguinte (ex.: em "Continuar") se perderia.
  */
+// Ajuste do PV máximo: os PV que passam do novo máximo se perdem, como na ficha do Firecast (só ao sair do campo, não a cada tecla).
+document.addEventListener('change', e => {
+  if (e.target.id !== 'f-pvMaxAjuste' || !E.ficha) return;
+  const max = pvMaximo(E.ficha), f = E.ficha;
+  if (Number(f.pvMax) > 0 && Number(f.pvAtual) > max) { f.pvAtual = max; const c = document.getElementById('f-pvAtual'); if (c) c.value = max; salvar(); }
+});
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
   // Janela LVL UP: cada escolha re-desenha a janela (muda o dado, a subclasse, as opções de atributo...).

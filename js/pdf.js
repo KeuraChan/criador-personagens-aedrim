@@ -89,7 +89,7 @@ window.FichaPDF = (function () {
     y += 24;
 
     // Linha de caixas de combate (oito valores rápidos de consulta na mesa).
-    const caixas = [['CA', f.ca], ['Iniciativa', calc.iniciativa], ['Deslocamento', f.deslocamento], ['PV máx.', f.pvMax], ['PV atuais', f.pvAtual], ['Dados de vida', f.dadosVida], ['Proficiência', calc.profTxt], ['Percepção passiva', calc.percepcaoPassiva]];
+    const caixas = [['CA', f.ca], ['Iniciativa', calc.iniciativa], ['Deslocamento', f.deslocamento], ['PV máx.', window.pvMaximo ? window.pvMaximo(f) : f.pvMax], ['PV atuais', f.pvAtual], ['Dados de vida', f.dadosVida], ['Proficiência', calc.profTxt], ['Percepção passiva', calc.percepcaoPassiva]];
     const cw = (W - 2 * M - 7 * 2) / 8;
     caixas.forEach(([n, v], i) => {
       const x = M + i * (cw + 2);

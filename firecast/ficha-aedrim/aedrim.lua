@@ -34,6 +34,15 @@ end;
 local function sinal(n)
 	return (n >= 0 and "+" or "-") .. math.abs(n);
 end;
+--- PV máximo em uso: o máximo da ficha com o ajuste de magias e efeitos. "+5" ou "-10" soma; "=40" vale no lugar dele.
+--- O campo PVMax nunca muda, por isso apagar o ajuste traz de volta o valor original.
+local function pvMaximo(sheet, ajuste)
+	local base = int(sheet.PVMax);
+	local t = tostring(ajuste or sheet.PVMaxAjuste or ""):gsub("−", "-"):gsub("%s", "");
+	local exato, delta = t:match("^=(%d+)"), t:match("^([+-]?%d+)");
+	return exato and int(exato) or math.max(0, base + int(delta));
+end;
+Aedrim.pvMaximo = pvMaximo;
 --- Lê o número digitado numa pergunta. Devolve nil (e avisa) se não for um inteiro positivo.
 local function positivo(texto)
 	local n = tonumber(texto);
@@ -167,7 +176,8 @@ end;
 
 --- Recoloca o estado da sessão: PV, espaços gastos, testes contra a morte e contadores.
 local function devolveEstadoDeJogo(sheet, antes)
-	if not vazio(antes.PV) then sheet.PV = math.min(int(antes.PV), int(sheet.PVMax)); end;
+	sheet.PVMaxAjuste = antes.PVMaxAjuste;
+	if not vazio(antes.PV) then sheet.PV = math.min(int(antes.PV), pvMaximo(sheet)); end;
 	sheet.PVTemporario = antes.PVTemporario;
 	sheet.concentracao = antes.concentracao;
 	if antes.testesContraMorte ~= nil then sheet.testesContraMorte = antes.testesContraMorte; end;
@@ -383,7 +393,7 @@ local function gravaBarra(sheet, barra, atual, maximo)
 	if not ok then Log.i("Ficha de Aedrim", "barra do personagem: " .. tostring(erro)); end;
 	if emUso(sheet, dono) then dono:requestSetBarValue(barra, atual, maximo); end;
 end;
-local function lePV(sheet) return int(sheet.PV), not vazio(sheet.PVMax) and int(sheet.PVMax) or nil; end;
+local function lePV(sheet) return int(sheet.PV), not vazio(sheet.PVMax) and pvMaximo(sheet) or nil; end;
 --- "6500/14000" → 6500, 14000. Sem o segundo número, vale o XP do próximo nível.
 local function leXP(sheet)
 	local texto = tostring(sheet.experiencia and sheet.experiencia.valor or ""):gsub("%.", "");
@@ -444,6 +454,19 @@ end;
 function Aedrim.pvMaxMudou(sheet, form)
 	quandoParar(form, "_aedVezPVMax", function() mandaPV(sheet, false); end);
 end;
+--- Mudou o ajuste do máximo: a barra acompanha, e o que passar de um máximo que diminuiu se perde (não conta como dano).
+function Aedrim.ajusteMudou(sheet, form, antigo)
+	if rawget(form, "_aedAjusteAntes") == nil then rawset(form, "_aedAjusteAntes", tostring(antigo or "")); end;
+	quandoParar(form, "_aedVezAjuste", function()
+		local antes, agora = pvMaximo(sheet, rawget(form, "_aedAjusteAntes")), pvMaximo(sheet);
+		rawset(form, "_aedAjusteAntes", nil);
+		if agora < antes and int(sheet.PVMax) > 0 and int(sheet.PV) > agora then
+			pvResolvido = agora;
+			sheet.PV = agora; -- o aviso de mudança do PV manda o /hp
+		end;
+		mandaPV(sheet, false);
+	end);
+end;
 --- O PV mudou por esta pessoa, digitando ou por um botão: atualiza a barra e, se foi dano, testa a concentração.
 function Aedrim.pvMudou(sheet, form, antigo)
 	if rawget(form, "_aedPVAntes") == nil then rawset(form, "_aedPVAntes", int(antigo)); end;
@@ -464,7 +487,7 @@ end;
 
 function Aedrim.aplicaCura(sheet, cura)
 	if int(sheet.PV) == 0 then sheet.testesContraMorte = nil; end; -- voltou a si: zera os testes
-	sheet.PV = math.min(math.max(int(sheet.PVMax), int(sheet.PV)), int(sheet.PV) + cura);
+	sheet.PV = math.min(math.max(pvMaximo(sheet), int(sheet.PV)), int(sheet.PV) + cura);
 end;
 
 --- Pergunta um número e chama acao(sheet, n).
@@ -623,7 +646,7 @@ function Aedrim.rolaDadoDeVida(sheet, i)
 	local x = sheet and dadosVida(sheet)[i];
 	if not x then return; end;
 	if x.gastos >= x.total then showMessage("Não restam dados de vida d" .. x.dado .. "."); return; end;
-	if int(sheet.PVMax) > 0 and int(sheet.PV) >= int(sheet.PVMax) then showMessage("Os PV já estão no máximo. O dado de vida não foi gasto."); return; end;
+	if int(sheet.PVMax) > 0 and int(sheet.PV) >= pvMaximo(sheet) then showMessage("Os PV já estão no máximo. O dado de vida não foi gasto."); return; end;
 	local con = int(sheet.atributos and sheet.atributos.modconstituicao);
 	rola(sheet, "1d" .. x.dado .. (con ~= 0 and sinal(con) or ""), "Dado de vida", function(total)
 		poeGastos(sheet, x.dado, x.gastos + 1);
@@ -700,7 +723,7 @@ local function devolveDadosVida(sheet)
 end;
 
 function Aedrim.aplicaDescansoLongo(sheet)
-	sheet.PV = int(sheet.PVMax);
+	sheet.PV = pvMaximo(sheet);
 	sheet.PVTemporario = 0;
 	sheet.testesContraMorte = nil;
 	sheet.concentracao = nil;
@@ -754,7 +777,7 @@ function Aedrim.resumo(sheet)
 		if t ~= "—" then espacos[#espacos + 1] = n .. "º: " .. t; end;
 	end;
 	local linhas = {"(" .. (sheet.raca or "?") .. ", " .. (sheet.classeENivel or "?") .. ")",
-		"PV " .. int(sheet.PV) .. "/" .. int(sheet.PVMax) .. (int(sheet.PVTemporario) > 0 and " +" .. int(sheet.PVTemporario) .. " temporários" or "") .. " · CA " .. int(sheet.CA)};
+		"PV " .. int(sheet.PV) .. "/" .. pvMaximo(sheet) .. (int(sheet.PVTemporario) > 0 and " +" .. int(sheet.PVTemporario) .. " temporários" or "") .. " · CA " .. int(sheet.CA)};
 	if #espacos > 0 then linhas[#linhas + 1] = "Espaços de magia: " .. table.concat(espacos, " · "); end;
 	if not vazio(sheet.concentracao) then linhas[#linhas + 1] = "Concentrado em " .. sheet.concentracao; end;
 	avisaChat(sheet, table.concat(linhas, "\n"));
@@ -779,8 +802,12 @@ function Aedrim.cabecalho(sheet, form)
 	if not vazio(sheet.raca) then partes[#partes + 1] = sheet.raca; end;
 	if not vazio(sheet.classeENivel) then partes[#partes + 1] = sheet.classeENivel; end;
 	form.aedCabSub:setText(#partes > 0 and table.concat(partes, "  ·  ") or "Importe um personagem ou preencha à mão");
-	local pv, max, temp = int(sheet.PV), int(sheet.PVMax), int(sheet.PVTemporario);
+	local pv, max, temp = int(sheet.PV), pvMaximo(sheet), int(sheet.PVTemporario);
 	form.aedValMedPV:setText(pv .. "/" .. max .. (temp > 0 and " +" .. temp or ""));
+	-- Com ajuste, o rótulo do PV mostra o máximo que está valendo.
+	local rotulo = max ~= int(sheet.PVMax) and " (máx. " .. max .. ")" or "";
+	form.aedRotPV:setText((rotulo == "" and "Pontos de vida" or "PV") .. rotulo);
+	form.aedRotPV2:setText((rotulo == "" and "Atuais" or "PV") .. rotulo);
 	form.aedValMedCA:setText(vazio(sheet.CA) and "—" or tostring(int(sheet.CA)));
 	for _, barra in ipairs({form.aedBarraPV, form.aedBarraPV2}) do -- a da aba Personagem e a do Combate
 		barra:setMax(math.max(1, max));

@@ -8,7 +8,7 @@
  *
  *   <fichaAedrim versao="4">
  *     <personagem nome="Morwen" raca="Croaxar" classes="Mago 5 (Evocação)" xp="6500" .../>
- *     <combate ca="12" pv="27" pvMax="27" dadosVida="5d6" dadosVidaGastos="2d6" deslocamento="9" .../>
+ *     <combate ca="12" pv="27" pvMax="27" pvMaxAjuste="+5" dadosVida="5d6" dadosVidaGastos="2d6" deslocamento="9" .../>
  *     <atributos for="8" des="14" con="14" int="17" sab="12" car="10"/>
  *     <salvaguardas proficientes="int sab"><salvaguarda id="con" bonus="1"/></salvaguardas>   (bonus só dela)
  *     <pericias><pericia id="arcanismo" nivel="1" bonus="2"/></pericias>   (0.5 meia, 1 proficiente, 2 especialista; bonus só dela)
@@ -72,7 +72,7 @@ window.FichaAedrim = (function () {
       el('personagem', { nome: f.nome, jogador: f.jogador, raca: f.raca,
         classes: (window.textoClasses && window.textoClasses(f)) || `${f.classe} ${nivel}${f.subclasse ? ' (' + f.subclasse + ')' : ''}`,
         antecedente: f.antecedente, alinhamento: f.alinhamento, xp: Number(f.xp) || 0, idade: f.idade, altura: f.altura, peso: f.peso }),
-      el('combate', { ca: Number(f.ca) || 10, pv: f.pvAtual, pvMax: f.pvMax, pvTemp: f.pvTemp, dadosVida: f.dadosVida, dadosVidaGastos: U.textoDados(extra.dadosVidaGastos) || '0',
+      el('combate', { ca: Number(f.ca) || 10, pv: f.pvAtual, pvMax: f.pvMax, pvMaxAjuste: f.pvMaxAjuste || '', pvTemp: f.pvTemp, dadosVida: f.dadosVida, dadosVidaGastos: U.textoDados(extra.dadosVidaGastos) || '0',
         deslocamento: U.br(String(f.deslocamento || '').replace(/\s*m$/, '')), iniciativa: calc.iniciativa, proficiencia: calc.profTxt,
         percepcaoPassiva: calc.percepcaoPassiva, inspiracao: f.inspiracao ? 1 : '' }),
       el('atributos', Object.fromEntries(ATRIBUTOS.map(a => [a, Number(f.atributos[a]) || 10]))),
@@ -139,7 +139,7 @@ window.FichaAedrim = (function () {
       pericias: Object.fromEntries(Object.entries(U.PER_FC).map(([nome, id]) => [nome, niveis[id] || 0])),
       ...(Object.keys(bonus).length ? { periciasBonus: Object.fromEntries(Object.entries(U.PER_FC).filter(([, id]) => bonus[id]).map(([nome, id]) => [nome, bonus[id]])) } : {}),
       ca: num(a(c, 'ca')) || 10, deslocamento: a(c, 'deslocamento') ? a(c, 'deslocamento').replace('.', ',') + ' m' : '',
-      pvAtual: num(a(c, 'pv')), pvMax: num(a(c, 'pvMax')), pvTemp: num(a(c, 'pvTemp')), dadosVida: a(c, 'dadosVida'), inspiracao: a(c, 'inspiracao') === '1',
+      pvAtual: num(a(c, 'pv')), pvMax: num(a(c, 'pvMax')), pvMaxAjuste: a(c, 'pvMaxAjuste') || null, pvTemp: num(a(c, 'pvTemp')), dadosVida: a(c, 'dadosVida'), inspiracao: a(c, 'inspiracao') === '1',
       habConjuracao: a(cj, 'habilidade'), moedas: Object.fromEntries(['pc', 'pp', 'pe', 'po', 'pl'].map(k => [k, num(a(mo, k))])),
       ataques: todos(um(r, 'ataques'), 'ataque').map(e => U.textoAtaque(a(e, 'nome'), a(e, 'ataque'), a(e, 'dano'), a(e, 'tipo'), a(e, 'propriedades'))).join('\n'),
       idiomas: t.idiomas || '', equipamento: t.equipamento || '', caracRaca: t.raca || '', caracClasse: cl.caracClasse, caracTalentos: t.talentos || '',
