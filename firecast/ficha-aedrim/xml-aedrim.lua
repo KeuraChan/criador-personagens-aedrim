@@ -50,6 +50,9 @@ local USOS = {{"usos", "usosMax"}, {"gastos", "usosGastos"}, {"recarga", "recarg
 local DEFESA = {{"nome", "nome"}, {"ca", "caBonus"}, {"peso", "peso"}};
 local TIPO_DEFESA = {leve = "lightArmor", media = "mediumArmor", pesada = "heavyArmor", escudo = "shield", outro = "other"};
 local MOEDAS = {"pc", "pp", "pe", "po", "pl"};
+local TESOURO = {{"nome", "nome"}, {"quantidade", "quantidade"}, {"valor", "valor"}};
+-- limites vazios: a ficha calcula pela Força
+local CARGA = {{"peso", "weight"}, {"leve", "cargaLeve"}, {"maxima", "cargaMaxima"}, {"extra", "weightAdd"}, {"tamanho", "weightSize"}};
 -- atributo no XML → campo na ficha e perícias que usam esse atributo
 local ATRIBUTOS = {
 	{"for", "forca", {"atletismo"}},
@@ -105,8 +108,8 @@ end;
 
 --- Deixa a lista igual à do XML. Itens de mesmo nome são aproveitados, para não perder o que o jogador
 --- acrescentou neles no Firecast (munição, opções de ataque...). Magias de uma conjuração secundária ficam
---- mesmo fora do XML: podem ter sido criadas no Firecast depois da última ida ao site.
-local function sincroniza(lista, elementos, mapa, extra)
+--- mesmo fora do XML: podem ter sido criadas no Firecast depois da última ida ao site. manterOutros: não apaga nada.
+local function sincroniza(lista, elementos, mapa, extra, manterOutros)
 	local velhos = {};
 	for _, item in ipairs(NDB.getChildNodes(lista)) do
 		local nome = item.nome or "";
@@ -121,7 +124,7 @@ local function sincroniza(lista, elementos, mapa, extra)
 	end;
 	for _, iguais in pairs(velhos) do
 		for _, item in ipairs(iguais) do
-			if vazio(item.origem) then NDB.deleteNode(item); end;
+			if vazio(item.origem) and not manterOutros then NDB.deleteNode(item); end;
 		end;
 	end;
 end;
@@ -290,6 +293,15 @@ function M.importa(sheet, xml, manterJogo)
 
 	local moedas = filho(raiz, "moedas");
 	for _, k in ipairs(MOEDAS) do no(no(sheet, "equipamento"), "dinheiro")[k] = atr(moedas, k); end;
+	-- Tesouro e carga são opcionais (ficha 1.12.0): sem eles no XML, fica o que a ficha tem.
+	local tesouros, carga = filho(raiz, "tesouros"), filho(raiz, "carga");
+	if tesouros then
+		sincroniza(no(no(sheet, "equipamento"), "tesouros"), filhos(tesouros, "tesouro"), TESOURO, nil, manterJogo);
+	end;
+	Aedrim.somaTesouro(sheet);
+	if carga then
+		for _, p in ipairs(CARGA) do grava(sheet, p[2], atr(carga, p[1])); end;
+	end;
 	sincroniza(no(no(sheet, "equipamentos"), "ataques"), filhos(filho(raiz, "ataques"), "ataque"), ATAQUE);
 
 	-- Magias
@@ -432,6 +444,10 @@ function M.exporta(sheet)
 	local moedas = {};
 	local dinheiro = le(sheet, {"equipamento", "dinheiro"});
 	for i, k in ipairs(MOEDAS) do moedas[i] = {k, dinheiro and dinheiro[k]}; end;
+	local tesouros = {};
+	for _, t in ipairs(itens(sheet, "equipamento", "tesouros")) do
+		if not (vazio(t.nome) and vazio(t.valor)) then table.insert(tesouros, el("tesouro", pares(t, TESOURO))); end;
+	end;
 	local armaduras = {};
 	for _, d in ipairs(itens(sheet, "equipamentos", "defesas")) do
 		if not vazio(d.nome) then
@@ -507,7 +523,7 @@ function M.exporta(sheet)
 
 	return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="4">\n  ' .. table.concat({
 		el("personagem", personagem), el("combate", combate), el("atributos", atributos),
-		el("salvaguardas", {{"proficientes", table.concat(proficientes, " ")}}, table.concat(salvaguardas)), bloco("pericias", pericias), el("moedas", moedas),
+		el("salvaguardas", {{"proficientes", table.concat(proficientes, " ")}}, table.concat(salvaguardas)), bloco("pericias", pericias), el("moedas", moedas), bloco("tesouros", tesouros), el("carga", pares(sheet, CARGA)),
 		bloco("armaduras", armaduras), bloco("ataques", ataques), bloco("recursos", recursos), bloco("conjuracao", conj, pares(sheet, CONJURACAO)), bloco("textos", textos),
 		el("criador", {}, escapa(le(sheet, {"criadorAedrim", "dados"}) or "{}"))
 	}, "\n  ") .. "\n</fichaAedrim>\n";

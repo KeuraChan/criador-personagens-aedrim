@@ -10,7 +10,7 @@ Abra o `Ficha-de-Aedrim.rpk` com o Firecast. Ao criar um personagem, escolha o m
 - Da ficha para o site: **Copiar para o site** e, no site, **Colar XML em vez de abrir arquivo** (ou o arquivo XML).
 - **Atualizar** mantém PV, espaços, dados de vida e recursos gastos na sessão, além dos recursos criados na ficha e das linhas de dano que você mudou. **Substituir** usa os valores do arquivo. **Desfazer importação** volta ao que era, enquanto a ficha estiver aberta.
 
-O formato (`<fichaAedrim>`, versão 4 desde a ficha 1.8.0) está descrito em `js/ficha-aedrim.js`; arquivos das versões 1 a 3 também entram. O XML da ficha D&D 5e (`<database>`) também é aceito na importação.
+O formato (`<fichaAedrim>`, versão 4 desde a ficha 1.8.0) está descrito em `js/ficha-aedrim.js`; arquivos das versões 1 a 3 também entram. O XML da ficha D&D 5e (`<database>`) também é aceito na importação. Desde a 1.12.0 a ficha também escreve `<tesouros><tesouro nome="" quantidade="" valor=""/></tesouros>` e `<carga peso="" leve="" maxima="" extra="" tamanho=""/>`, opcionais: sem eles, a importação deixa a ficha como está.
 
 ## Arquivos
 - `ficha-aedrim/fichaAedrim.lfm` — cabeçalho, navegação e as abas `aba-*.xml`.

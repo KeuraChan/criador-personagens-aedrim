@@ -31,6 +31,19 @@ end;
 local function vazio(v)
 	return v == nil or v == "";
 end;
+--- Número com vírgula ou ponto: "12,5", "250 po". milhar: "1.500" é mil e quinhentos. nil se não houver número.
+local function numero(v, milhar)
+	local t = tostring(v or ""):gsub("−", "-"):match("%-?%d[%d%.,]*");
+	if t == nil then return nil; end;
+	if t:find(",", 1, true) then t = t:gsub("%.", ""):gsub(",", ".");
+	elseif milhar and t:find("^%-?%d%d?%d?%.%d%d%d") then t = t:gsub("%.", ""); end;
+	return tonumber((t:gsub("%.$", "")));
+end;
+--- Escreve um número como se lê em português: 37.5 vira "37,5" e 40.0 vira "40".
+local function escreve(n)
+	n = math.floor(n * 100 + 0.5) / 100;
+	return n == math.floor(n) and tostring(math.floor(n)) or (tostring(n):gsub("%.", ","));
+end;
 local function sinal(n)
 	return (n >= 0 and "+" or "-") .. math.abs(n);
 end;
@@ -951,10 +964,38 @@ function Aedrim.recalcula(sheet, form)
 
 	Aedrim.recalculaSecundarias(sheet);
 
-	-- Carga em kg: Força x 7,5 (15 libras), pelo tamanho da criatura.
+	-- Sobrepeso, em kg: Força x 2,5 e Força x 5, pelo tamanho da criatura. O que o jogador escreveu vale no lugar.
 	local forca, tamanho = tonumber(atributos.forca) or 0, tonumber(sheet.weightSize) or 1;
-	poe(sheet, "weightCapacity", forca * 7.5 * tamanho + (tonumber(sheet.weightAdd) or 0));
+	local extra = numero(sheet.weightAdd) or 0;
+	local leve, maxima = forca * 2.5 * tamanho + extra, forca * 5 * tamanho + extra;
+	if form then
+		form.aedEdtCargaLeve:setTextPrompt(escreve(leve));
+		form.aedEdtCargaMaxima:setTextPrompt(escreve(maxima));
+	end;
+	leve, maxima = numero(sheet.cargaLeve) or leve, numero(sheet.cargaMaxima) or maxima;
+	local peso, estado = numero(sheet.weight) or 0, "Sem sobrepeso.";
+	if peso > maxima then
+		estado = "Acima da carga máxima: -6 m de deslocamento e desvantagem em testes, ataques e resistências de Força, Destreza e Constituição.";
+	elseif peso > leve then
+		estado = "Sobrecarga: -3 m de deslocamento.";
+	end;
+	poe(sheet, "cargaEstado", estado);
+	if form then form.aedValCarga:setFontColor(peso > leve and "#F0889A" or "#EFE6D8"); end;
 	poe(sheet, "weightLift", forca * 15 * tamanho);
+end;
+
+-- ---------------------------------------------------------------- tesouro
+local EM_OURO = {pc = 0.01, pp = 0.1, pe = 0.5, po = 1, pl = 10};
+--- Soma quantidade x valor das joias e obras de arte, em peças de ouro. no: a ficha ou um dos tesouros.
+function Aedrim.somaTesouro(no)
+	local eq = NDB.getRoot(no).equipamento;
+	if eq == nil then return; end;
+	local total, lista = 0, NDB.getChildNodes(eq.tesouros);
+	for _, t in ipairs(lista) do
+		local moeda = tostring(t.valor or ""):lower():match("p[cpeol]%f[%A]");
+		total = total + (numero(t.quantidade) or 1) * (numero(t.valor, true) or 0) * (EM_OURO[moeda] or 1);
+	end;
+	poe(eq, "tesouroTotal", #lista > 0 and "Tesouro: " .. escreve(total) .. " po" or "Tesouro");
 end;
 
 -- ---------------------------------------------------------------- armaduras, escudos e outras defesas
@@ -1196,6 +1237,35 @@ end;
 function Aedrim.ataque(item, direto)
 	if item and vazio(item.nome) then item.nome = "Ataque"; end;
 	lanca(item, common.rolaAtaque, {item = item}, direto);
+end;
+--- Uma opção na linha do ataque: marca, nome e o que ela soma.
+function Aedrim.mostraOpcao(o, form)
+	if o == nil then return; end;
+	local ligada, conta = o.habilitado == true, {};
+	form.aedLigada:setText(ligada and "●" or "○");
+	form.aedPeca:setStrokeColor(ligada and "#D2384F" or "#3A3040");
+	form.aedOpNome:setText(vazio(o.nome) and "Opção sem nome" or o.nome);
+	if not vazio(o.ataque) then conta[#conta + 1] = o.ataque .. " acerto"; end;
+	if not vazio(o.dano) then conta[#conta + 1] = o.dano .. " dano"; end;
+	form.aedOpConta:setText(table.concat(conta, " · "));
+end;
+--- A linha do ataque cresce com as opções dele (28 de altura cada).
+function Aedrim.alturaDoAtaque(item, form)
+	if item == nil then return; end;
+	local n = #NDB.getChildNodes(item.optsAttack);
+	form:setHeight(106 + (n > 0 and n * 28 + 4 or 0));
+end;
+--- Dados soltos da aba Combate. direto: rola um; senão, pergunta a rolagem.
+function Aedrim.rolaDado(sheet, lados, direto)
+	if sheet == nil then return; end;
+	local function manda(dados) rola(sheet, dados, dados, function() end); end;
+	if direto then manda("1d" .. lados); return; end;
+	Dialogs.inputQuery("Rolar d" .. lados, "Quantos dados, com bônus se houver. Ex.: 3 ou 3+2", "1", function(v)
+		local quantos, bonus = tostring(v or ""):gsub("%s", ""):match("^(%d+)([+-]?%d*)$");
+		quantos = int(quantos);
+		if quantos < 1 or quantos > 100 or bonus == "+" or bonus == "-" then showMessage("Escreva algo como 3 ou 3+2, com até 100 dados."); return; end;
+		manda(quantos .. "d" .. lados .. bonus);
+	end);
 end;
 --- "Leve, Duas Mãos" vira {Leve = true, ["Duas Mãos"] = true}, que é o que as rolagens consultam.
 function Aedrim.lePropriedades(item)

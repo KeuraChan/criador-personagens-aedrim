@@ -193,7 +193,7 @@ faz('clica("Iniciativa")'); confere('iniciativa', ev('LANCES[#LANCES]'), 'rolaIn
 faz('clica("Morte")'); confere('morte com PV', 'só vale com 0 PV' in aviso(), True)
 faz('dispara(form.aedMorte_f1)'); confere('falha marcada', ev('sheet.testesContraMorte.f1'), True); L.execute('sheet.testesContraMorte=nil')
 # itens das listas
-for arq in ('itemAtaque', 'itemDefesa', 'itemEfeito', 'itemMagia', 'itemOpcao', 'itemRecurso', 'itemSecundaria'): m.require(arq + '.lfm.lua')
+for arq in ('itemAtaque', 'itemDefesa', 'itemEfeito', 'itemMagia', 'itemOpcao', 'itemOpcaoRapida', 'itemTesouro', 'itemRecurso', 'itemSecundaria'): m.require(arq + '.lfm.lua')
 L.execute('''function item(nome, no) local f=_G[nome].new(); f:setNodeObject(no)
   for _,e in pairs(rrpgObjs.events.eventsOfObjects[f] or {}) do e.funcCallback() end
   for k,c in pairs(f) do if type(k)=="string" and k:find("^aedLink") then dispara(c) end end; return f end''')
@@ -246,6 +246,32 @@ confere('nome repetido', ev('R.name ~= "Sorte" or NDB.getChildNodes(sheet.contad
 faz('dispara(fr.aedDevolve)', 'dispara(fr.aedLinkUsos)'); confere('recuperou', ev('CHAT[#CHAT]').startswith('recuperou 1'), True)
 faz('dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedLinkUsos)'); confere('gastou', ev('CHAT[#CHAT]').startswith('gastou 2'), True); confere('não passa de zero', ev('R.valCur'), 0)
 L.execute('NDB.deleteNode(R)')
+# sobrepeso: limites calculados pela Força ou escritos à mão
+L.execute('CG=NDB.newMemNodeDatabase(); CG.atributos={}; CG.atributos.forca=15; function carga(p,l,m,x) CG.weight=p; CG.cargaLeve=l; CG.cargaMaxima=m; CG.weightAdd=x; Aedrim.recalcula(CG, form); return CG.cargaEstado:match("^[^:.]+").."|"..form.aedEdtCargaLeve:getTextPrompt().."|"..form.aedEdtCargaMaxima:getTextPrompt() end')
+for args, quer in (('nil', 'Sem sobrepeso|37,5|75'), ('"37,5"', 'Sem sobrepeso|37,5|75'), ('"38"', 'Sobrecarga|37,5|75'), ('75.5', 'Acima da carga máxima|37,5|75'), ('"60", "50", "55"', 'Acima da carga máxima|37,5|75'),
+                   ('"60", "62"', 'Sem sobrepeso|37,5|75'), ('"60", "", ""', 'Sobrecarga|37,5|75'), ('"80", nil, nil, "10"', 'Sobrecarga|47,5|85')):
+    confere('carga ' + args, ev(f'carga({args})'), quer)
+confere('digitar carga refaz a conta', all(c in open(os.path.join(pasta, 'fichaAedrim.lfm'), encoding='utf-8').read().split('aedLinkContas')[1].split('</dataLink>')[0] for c in ("'weight'", "'cargaLeve'", "'cargaMaxima'")), True)
+# tesouro
+L.execute('TS=NDB.newMemNodeDatabase(); TS.equipamento={}; TS.equipamento.tesouros={}; function tesouro(n,q,v) local t=NDB.createChildNode(TS.equipamento.tesouros,"item"); t.nome=n; t.quantidade=q; t.valor=v; local f=item("frmAedTesouro",t); dispara(f.aedLinkTesouro); return TS.equipamento.tesouroTotal end')
+for args, quer in (('"Rubi", "3", "50"', '150'), ('"Quadro", nil, "1.500 po"', '1650'), ('"Anel", "2", "5 pp"', '1651'), ('"Estátua", "1", "12,5"', '1663,5'), ('"Carta", nil, nil', '1663,5')):
+    confere('tesouro ' + args, ev(f'tesouro({args})'), f'Tesouro: {quer} po')
+L.execute('XX=require("xml-aedrim.lua"); TS.classeENivel="Mago 1"; TS.weight="12,5"; TS.cargaMaxima="90"; TX=XX.exporta(TS); T2=NDB.newMemNodeDatabase(); XX.importa(T2,TX,false)')
+confere('tesouro e carga no XML', (ev('T2.equipamento.tesouroTotal'), ev('T2.weight'), ev('T2.cargaMaxima'), ev('T2.cargaLeve')), ('Tesouro: 1663,5 po', '12,5', '90', None))
+L.execute('NDB.createChildNode(T2.equipamento.tesouros,"item").nome="Achado na sessão"; T2.weight="20"; XX.importa(T2,TX,true)'); confere('atualizar não apaga tesouro', ev('#NDB.getChildNodes(T2.equipamento.tesouros)'), 6)
+L.execute('SEM=TX:gsub("<tesouros.-</tesouros>",""):gsub("<carga[^>]*>",""); T2.weight="33"; XX.importa(T2,SEM,false)'); confere('XML sem tesouro nem carga não mexe', (ev('#NDB.getChildNodes(T2.equipamento.tesouros)'), ev('T2.weight')), (6, '33'))
+L.execute('XX.importa(T2,TX,false)'); confere('substituir usa o do arquivo', (ev('#NDB.getChildNodes(T2.equipamento.tesouros)'), ev('T2.weight')), (5, '12,5'))
+# opções na linha do ataque
+L.execute('AO=NDB.createChildNode(sheet.equipamentos.ataques,"item"); AO.nome="Espadão"; AO.optsAttack={}; fao=item("frmAedAtaque",AO); H0=_obj_getProp(fao.handle,"FormHeight"); OA=NDB.createChildNode(AO.optsAttack,"item"); OA.nome="Ataque Poderoso"; OA.ataque="-5"; OA.dano="+10"; NDB.createChildNode(AO.optsAttack,"item"); dispara(fao)')
+confere('linha cresce com as opções', (ev('H0'), ev('_obj_getProp(fao.handle,"FormHeight")')), (106, 166))
+L.execute('fop=item("frmAedOpcaoRapida",OA)'); confere('opção na linha', (ev('fop.aedOpNome:getText()'), ev('fop.aedOpConta:getText()'), ev('fop.aedLigada:getText()')), ('Ataque Poderoso', '-5 acerto · +10 dano', '○'))
+faz('dispara(fop.aedPeca)', 'dispara(fop.aedLinkOpcao)'); confere('um clique liga', (ev('OA.habilitado'), ev('fop.aedLigada:getText()')), (True, '●'))
+faz('dispara(fop.aedPeca)', 'dispara(fop.aedLinkOpcao)'); confere('outro desliga', (ev('OA.habilitado == true'), ev('fop.aedLigada:getText()')), (False, '○')); L.execute('NDB.deleteNode(AO)')
+# dados soltos
+for d in (4, 6, 8, 10, 12, 20, 100):
+    L.execute('local es,i=rrpgObjs.events.eventsOfObjects[form.aedDado%d],nil; for k in pairs(es) do i=math.min(i or k,k) end; DADOS={5}; es[i].funcCallback()' % d); confere(f'd{d}', ev('ROLAGENS[#ROLAGENS]').startswith(f'1d{d} | '), True)
+faz('Aedrim.rolaDado(sheet, 6, false)', resp=['3 + 2'], dados=[12]); confere('3d6+2', ev('ROLAGENS[#ROLAGENS]').startswith('3d6+2 | '), True)
+faz('Aedrim.rolaDado(sheet, 6, false)', resp=['muitos']); confere('rolagem inválida avisa', 'Escreva algo como' in aviso(), True)
 # "Pontos / Ki" da aba Magias (até a 1.10.7) vira recurso, sem perder nem repetir
 L.execute('function PK(classe, valor, ja) local s=NDB.newMemNodeDatabase(); s.classeENivel=classe; s.magias={}; s.magias.spKi=valor; if ja then s.contadores={}; NDB.createChildNode(s.contadores,"item").name=ja end; Aedrim.migraPontos(s); Aedrim.migraPontos(s); local r=tostring(s.magias.spKi); for _,c in ipairs(NDB.getChildNodes(s.contadores)) do r=r.."|"..tostring(c.name).." "..tostring(c.valCur).."/"..tostring(c.valMax).." "..tostring(c["resetsDescanso Curto"]) end; return r end')
 for args, quer in ((('"Monge 5", "5"'), 'nil|Pontos de Chi 5/5 Completa'), ('"Feiticeiro 7", "3/7"', 'nil|Pontos de Feitiçaria 3/7 Não Muda'), ('"Mago 3", 4', 'nil|Pontos / Ki 4/4 Não Muda'),

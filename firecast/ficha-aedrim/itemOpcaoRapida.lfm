@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Uma opção de ataque na própria linha do ataque: um clique liga ou desliga. Os números se editam em "•••" -->
+<form name="frmAedOpcaoRapida" height="28" cacheMode="time">
+	<import file="estilo.xml"/>
+	<rectangle name="aedPeca" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{left=3, right=3, bottom=4}" padding="{left=6, right=8}" hitTest="true" cursor="handPoint" hint="Clique para usar ou deixar de usar esta opção no ataque">
+		<label name="aedLigada" align="left" width="22" text="○" fontSize="16" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
+		<label name="aedOpConta" align="right" width="150" fontFamily="Source Sans 3" fontSize="13" fontColor="#B3A8A6" horzTextAlign="trailing" vertTextAlign="center" hitTest="false"/>
+		<label name="aedOpNome" align="client" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=2, right=4}" hitTest="false"/>
+		<event name="onClick">Aedrim.alternaCampo(sheet, 'habilitado');</event>
+	</rectangle>
+	<dataLink name="aedLinkOpcao" fields="{'habilitado', 'nome', 'ataque', 'dano'}">
+		<event name="onChange">Aedrim.mostraOpcao(sheet, self);</event>
+	</dataLink>
+	<event name="onNodeReady">Aedrim.mostraOpcao(sheet, self);</event>
+</form>
