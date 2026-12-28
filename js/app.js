@@ -85,7 +85,17 @@ const novoEstado = () => ({
 });
 /** Estado atual. Object.assign sobre novoEstado() garante que campos novos existam mesmo em rascunhos antigos. */
 let E = novoEstado();
-try { const s = localStorage.getItem(CHAVE); if (s) E = Object.assign(novoEstado(), JSON.parse(s)); } catch (e) { /* sem armazenamento */ }
+/**
+ * Fichas salvas antes de 28/12 guardam as magias do Mal Elemental com o nome "(Companheiro do Jogador: Mal Elemental)".
+ * Com Xanathar como livro extra, elas agora se chamam "(Guia de Xanathar para Todas as Coisas)": troca nos nomes salvos
+ * (grimório, ajustes, escolhas da criação) para a ficha continuar achando a magia.
+ */
+function migrarMagiasEE(est) {
+  const XGE = 'Guia de Xanathar para Todas as Coisas';
+  if ((est?.ficha?.livroExtra || est?.livroExtra) !== XGE) return est;
+  return JSON.parse(JSON.stringify(est).split(' (Companheiro do Jogador: Mal Elemental)').join(' (' + XGE + ')'));
+}
+try { const s = localStorage.getItem(CHAVE); if (s) { E = Object.assign(novoEstado(), migrarMagiasEE(JSON.parse(s))); localStorage.setItem(CHAVE, JSON.stringify(E)); } } catch (e) { /* sem armazenamento */ }
 /** Grava o estado. try/catch porque o navegador pode bloquear o localStorage (modo privado, sandbox). */
 const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch (e) { /* ignora */ } };
 
@@ -271,8 +281,39 @@ function dadoSVG(lados, valor) {
 const dadosHTML = (lados, valores) => `<div class="dados">${valores.map(v => `<figure>${dadoSVG(lados, v)}<figcaption>d${lados}</figcaption></figure>`).join('')}</div>`;
 /** Rola um dado de N lados. */
 const rolarDado = lados => 1 + Math.floor(Math.random() * lados);
-/** Deslocamento em metros, considerando sub-raça e traços que aumentam a velocidade. */
-function deslocamento() {
+/** Movimento sem Armadura do Monge: bônus em metros a partir de cada nível (tabela O Monge). */
+const MONGE_DESLOC = [[18, 9], [14, 7.5], [10, 6], [6, 4.5], [2, 3]];
+/**
+ * Bônus permanentes de deslocamento vindos de classe, subclasse, característica opcional e talento
+ * (pedido de Keura: o ganho já entra no deslocamento da ficha). Ficam de fora os temporários
+ * (fúria, Canção da Lâmina, um turno só...). O Movimento Rápido e o Movimento sem Armadura valem
+ * sem armadura pesada / sem armadura; a ficha mostra o valor de quem anda como a classe espera.
+ * @param {{c:object, sc:object, nivel:number}[]} lista classes do personagem com o nível em cada uma
+ * @param {string} texto texto das características opcionais e talentos (procura Andarilho, Móvel, Agilidade Atarracada)
+ * @returns {{total:number, partes:string[]}}
+ */
+function bonusDeslocamento(lista, texto) {
+  const partes = [], soma = (nome, m) => partes.push([nome, m]);
+  lista.forEach(({ c, sc, nivel }) => {
+    if (!c) return;
+    if (c.id === 'barbaro' && nivel >= 5) soma('Movimento Rápido', 3);
+    if (c.id === 'monge') { const v = MONGE_DESLOC.find(([n]) => nivel >= n); if (v) soma('Movimento sem Armadura', v[1]); }
+    const nm = sc?.nome || '';
+    if (/Glória/i.test(nm) && nivel >= 7) soma('Aura de Presteza', 3);
+    if (/Batedor/i.test(nm) && nivel >= 9) soma('Mobilidade Superior', 3);
+  });
+  const t = String(texto || '');
+  if (/Andarilho/.test(t)) soma('Explorador Hábil: Andarilho', 1.5);
+  if (/(?<!\p{L})Móvel(?!\p{L})/u.test(t)) soma('Talento Móvel', 3);
+  if (/Agilidade Atarracada/.test(t)) soma('Agilidade Atarracada', 1.5);
+  return { total: partes.reduce((a, [, m]) => a + m, 0), partes: partes.map(([n, m]) => `${n} +${String(m).replace('.', ',')} m`) };
+}
+/** Bônus de deslocamento do personagem em criação (classe, subclasse, opcionais e talentos escolhidos). */
+const bonusDeslocCriacao = () => { const c = classe(); return bonusDeslocamento(c ? [{ c, sc: subclasse(), nivel: E.nivel }] : [], c ? opcionaisEscolhidas(c, E.nivel).map(x => x.nome).concat(valoresEscolha('talento')).join('\n') : valoresEscolha('talento').join('\n')); };
+/** Deslocamento em metros, considerando sub-raça, traços que aumentam a velocidade e os bônus de classe e talento. */
+function deslocamento() { return deslocamentoRaca() + bonusDeslocCriacao().total; }
+/** Só a parte da raça e da sub-raça. */
+function deslocamentoRaca() {
   const r = raca(), s = subraca(); if (!r) return 9;
   let d = s?.deslocamentoFixo || r.deslocamento;
   if (s?.deslocamentoBonus) d += s.deslocamentoBonus;
@@ -896,7 +937,10 @@ function listaMagias(todosLivros = false) {
   const srd = SRD.magias.map(x => Object.assign({ livro: 'Livro do Jogador' }, x, porEn[x.nomeEn] ? { subs: porEn[x.nomeEn].subs, classes: comLivro(x.classes, porEn[x.nomeEn]) } : {}));
   const temSRD = new Set(SRD.magias.map(x => x.nomeEn));
   const doMonge = ME.magias.filter(x => !temSRD.has(x.nomeEn)).map(x => Object.assign({ livro: 'Aedrim' }, x)), enMonge = new Set(doMonge.map(x => x.nomeEn));
-  const doComp = comp.filter(x => !temSRD.has(x.nomeEn) && !enMonge.has(x.nomeEn) && !x.noSRD && (todosLivros || magiaPermitida(x.origem, livro))).map(x => Object.assign({}, x, { livro: x.origem, classes: comLivro(x.classes, x), nome: x.origem === 'Livro do Jogador' ? x.nome : x.nome + ' (' + x.origem + ')' }));
+  // Magias do Mal Elemental reimpressas no Guia de Xanathar (pedido de Keura): com Xanathar escolhido, aparecem como
+  // de Xanathar (nome e livro). Na consulta (todosLivros) ficam com os dois livros, para o filtro achar por qualquer um.
+  const livroDe = x => x.origem === LIVRO_EE && livro === LIVRO_XGE ? LIVRO_XGE : x.origem;
+  const doComp = comp.filter(x => !temSRD.has(x.nomeEn) && !enMonge.has(x.nomeEn) && !x.noSRD && (todosLivros || magiaPermitida(x.origem, livro))).map(x => Object.assign({}, x, { livro: livroDe(x), livros: todosLivros && x.origem === LIVRO_EE ? [LIVRO_EE, LIVRO_XGE] : undefined, classes: comLivro(x.classes, x), nome: x.origem === 'Livro do Jogador' ? x.nome : x.nome + ' (' + livroDe(x) + ')' }));
   // Magias trazidas de uma ficha do Firecast que não existem nas listas acima (texto e nome do próprio jogador).
   const nomes = new Set(srd.concat(extras, doComp, doMonge).map(x => x.nome));
   const daFicha = (E.ficha?.magiasExtras || []).filter(x => !nomes.has(x.nome)).map(x => Object.assign({ classes: [], escola: '', livro: LIVRO_JOGADOR }, x));
@@ -906,7 +950,7 @@ function listaMagias(todosLivros = false) {
 /** "Livro" das magias criadas pelo jogador ou trazidas de uma ficha do Firecast. */
 const LIVRO_JOGADOR = 'Criadas pelo jogador';
 /** Livros que aparecem numa lista de magias, na ordem: Livro do Jogador, Aedrim, os outros e as do jogador. */
-const livrosDe = lista => { const ordem = ['Livro do Jogador', 'Aedrim']; const l = [...new Set(lista.map(x => x.livro).filter(Boolean))];
+const livrosDe = lista => { const ordem = ['Livro do Jogador', 'Aedrim']; const l = [...new Set(lista.flatMap(x => x.livros || [x.livro]).filter(Boolean))];
   return l.sort((a, b) => (ordem.indexOf(a) + 1 || 50) - (ordem.indexOf(b) + 1 || 50) || (a === LIVRO_JOGADOR) - (b === LIVRO_JOGADOR) || a.localeCompare(b)); };
 
 // ===================== validação por passo =====================
@@ -1010,7 +1054,7 @@ function resumoHTML() {
     <dt>Antecedente</dt><dd>${esc(a?.nome || '—')}</dd>
     ${ATR.map(x => `<dt>${x.nome}</dt><dd>${at[x.id]} (${sinal(mod(at[x.id]))})</dd>`).join('')}
     ${c ? `<dt>PV</dt><dd>${calcularPV(at)}</dd><dt>CA</dt><dd>${calcularCA(at).ca}</dd>` : ''}
-    <dt>Deslocamento</dt><dd>${m(deslocamento())}</dd>
+    <dt>Deslocamento</dt><dd>${m(deslocamento())}${bonusDeslocCriacao().partes.length ? ` <span class="nota">(${esc(bonusDeslocCriacao().partes.join(', '))})</span>` : ''}</dd>
   </dl></aside>`;
 }
 
@@ -1104,7 +1148,7 @@ function telaRaca() {
     det = `<div class="painel">
       <h3 style="margin-top:0">${esc(r.nome)}</h3>
       ${loreHTML('racas', r.id)}
-      <p class="nota">Tamanho ${esc(s?.tamanho || r.tamanho)} · Deslocamento ${m(deslocamento())}${r.natacao ? ' · Natação ' + m(r.natacao) : ''}${(s?.visaoEscuro || r.visaoEscuro) ? ' · Visão no escuro ' + m(s?.visaoEscuro || r.visaoEscuro) : ''}</p>
+      <p class="nota">Tamanho ${esc(s?.tamanho || r.tamanho)} · Deslocamento ${m(deslocamentoRaca())}${r.natacao ? ' · Natação ' + m(r.natacao) : ''}${(s?.visaoEscuro || r.visaoEscuro) ? ' · Visão no escuro ' + m(s?.visaoEscuro || r.visaoEscuro) : ''}</p>
       ${supos.map(t => `<p class="aviso">Suposição: ${esc(t)}</p>`).join('')}
       ${asiOps}<div class="linha">${escAtr(op.escolha || [], 'r')}</div>
       ${tracosHTML(r.tracos)}
@@ -1545,7 +1589,7 @@ function construirFicha() {
     nome: d.nome, jogador: d.jogador, classe: c.nome, subclasse: nomeSub, nivel: E.nivel, raca: r.nome + (s ? ' — ' + s.nome : ''),
     antecedente: a.nome, alinhamento: d.alinhamento, divindade: d.divindade || '', xp: 0, livroExtra: E.livroExtra,
     atributos: at, salvaguardas: salv, pericias,
-    ca: ca.ca, deslocamento: m(deslocamento()), pvMax: calcularPV(at), pvAtual: calcularPV(at), pvTemp: 0, dadosVida: E.nivel + 'd' + c.dv,
+    ca: ca.ca, deslocamento: m(deslocamento()), deslocamentoBonus: bonusDeslocCriacao().total, pvMax: calcularPV(at), pvAtual: calcularPV(at), pvTemp: 0, dadosVida: E.nivel + 'd' + c.dv,
     inspiracao: false, habConjuracao: hab || (mongeElemCriacao() ? 'sab' : ''), // Quatro Elementos: CD de ki = CD de magia com Sabedoria
     ataques: ataquesTexto(at, c), magias: resumoSemEspacos(c, sc, E.nivel).join('\n'),
     espacos: Array.from({ length: 9 }, (_, i) => info.espacos[i] || 0), espacosGastos: {},
@@ -1935,7 +1979,7 @@ function resultadosBusca(f) {
   const d = BM.consulta ? null : dadosGrimorio(f), ja = new Set(d ? d.conhecidas.filter(x => !x.auto).map(x => x.nome) : []);
   const pode = new Set(d ? d.disponiveis.filter(x => d.modo !== 'todas' || x.nivel === 0).map(x => x.nome) : []);
   const max = d?.info?.maxCirculo ?? 9, q = BM.q.trim().toLowerCase();
-  return fonteBusca().filter(x => !ja.has(x.nome) && (!BM.livro || BM.livro === 'todas' || x.livro === BM.livro)
+  return fonteBusca().filter(x => !ja.has(x.nome) && (!BM.livro || BM.livro === 'todas' || (x.livros || [x.livro]).includes(BM.livro))
     && (BM.lista === 'pode' ? pode.has(x.nome) : BM.lista === 'todas' || x.classes.includes(BM.lista))
     && (BM.circ === 'pode' ? x.nivel <= max : BM.circ === 'todos' || x.nivel === Number(BM.circ))
     && (!BM.escola || x.escola === BM.escola) && (!BM.ritual || x.ritual)
@@ -1946,7 +1990,7 @@ function listaBuscaHTML(f) {
   const r = resultadosBusca(f);
   return `<p class="nota">${r.length} magia${r.length === 1 ? '' : 's'} encontrada${r.length === 1 ? '' : 's'}${r.length > 200 ? ' (mostrando as 200 primeiras; refine a busca)' : ''}.</p>
     <div class="bm-res">${r.slice(0, 200).map(x => `<div class="bm-it"><button type="button" class="info-mag" data-mag-info="${esc(x.nome)}" aria-label="Descrição de ${esc(x.nome)}" title="Descrição">i</button>
-      <span class="bm-n">${esc(x.nome)} <span class="nota">${x.nivel ? x.nivel + 'º' : 'Truque'} · ${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}${x.livro ? ' · ' + esc(x.livro) : ''}</span></span>
+      <span class="bm-n">${esc(x.livros?.includes(BM.livro) ? x.nome.replace(' (' + x.livro + ')', ' (' + BM.livro + ')') : x.nome)} <span class="nota">${x.nivel ? x.nivel + 'º' : 'Truque'} · ${esc(x.escola || '')}${x.ritual ? ' · ritual' : ''}${x.livro ? ' · ' + esc(x.livros?.includes(BM.livro) ? BM.livro : x.livro) : ''}</span></span>
       ${BM.consulta ? '' : `<button type="button" class="btn mini" data-bm-add="${esc(x.nome)}">Adicionar</button>`}</div>`).join('') || '<p class="nota">Nenhuma magia com esses filtros.</p>'}</div>`;
 }
 function abrirBuscaMagias() {
@@ -2157,7 +2201,7 @@ document.addEventListener('keydown', e => {
 // também por cima de outra janela aberta.
 function mostrarDescricaoMagia(nome) {
   const x = listaMagias().find(y => y.nome === nome) || listaMagias(true).find(y => y.nome === nome) || arr(E.ficha?.magiasExtras).find(y => y.nome === nome); if (!x) return false;
-  aviso(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'}${x.escola ? ' · ' + esc(x.escola) : ''}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(window.FichaFirecast.util.textoComDados(x) || 'Sem descrição.')}</p>`);
+  aviso(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'}${x.escola ? ' · ' + esc(x.escola) : ''}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(window.FichaFirecast.util.semLinhaDados(x.texto) || 'Sem descrição.')}</p>`);
   return true;
 }
 let seguraTimer = 0, seguraAbriu = false;
@@ -2204,6 +2248,7 @@ function importarTexto(txt) {
     const base = construirVazia();
     E = novoEstado();
     E.ficha = Object.assign(base, f, { moedas: Object.assign(base.moedas, f.moedas || {}), atributos: Object.assign(base.atributos, f.atributos || {}), pericias: Object.assign(base.pericias, f.pericias || {}), salvaguardas: Object.assign(base.salvaguardas, f.salvaguardas || {}) });
+    E = migrarMagiasEE(E);
     E.detalhes.nome = E.ficha.nome || '';
     E.travada = true;
     E.passo = 'ficha'; salvar(); render();
@@ -2686,6 +2731,10 @@ function aplicarLevelUp(f) {
   const linhas = ganhos.map(g => `${g.nome} [${c.nome} ${g.nivel}] (${g.fonte}): ${g.texto}`).concat(extras);
   const junta = (campo, l) => { if (l.length) f[campo] = ((f[campo] || '').replace(/\s+$/, '') + `\n\n— Nível ${n} (${c.nome} ${k}) —\n` + l.join('\n\n')).replace(/^\s+/, ''); };
   junta('caracClasse', linhas); junta('caracTalentos', talentosLvl);
+  // 4b. deslocamento: soma só a diferença do bônus de classe/talento, para não desfazer o que o jogador editou à mão
+  const bd = bonusDeslocamento(classesDaFicha(f), [f.caracClasse, f.caracTalentos].join('\n')).total, dd = bd - (Number(f.deslocamentoBonus) || 0);
+  if (dd) { const atual = parseFloat(String(f.deslocamento || '9').replace(',', '.')) || 9; f.deslocamento = String(atual + dd).replace('.', ',') + ' m'; extras.push(`Deslocamento: ${dd > 0 ? '+' : ''}${String(dd).replace('.', ',')} m (agora ${f.deslocamento}).`); }
+  f.deslocamentoBonus = bd;
   // 5. Bardo no 2º nível: Versatilidade = meia proficiência nas perícias sem proficiência
   if (c.id === 'bardo' && k === 2) Object.keys(f.pericias).forEach(p => { if (!Number(f.pericias[p])) f.pericias[p] = 0.5; });
   // 6. magias: troca as linhas geradas e mantém as anotações do jogador; espaços pela regra de multiclasse
@@ -2814,7 +2863,7 @@ document.addEventListener('click', ev => {
   else if (t.id === 'mag-add' || t.id === 'mag-ver' || t.dataset.magVer !== undefined) {
     const nome = t.dataset.magVer !== undefined ? t.dataset.magVer : $('#mag-sel').value;
     const x = listaMagias().find(y => y.nome === nome); if (!x) return;
-    if (t.id !== 'mag-add') { modal(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'} · ${esc(x.escola)}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(window.FichaFirecast.util.textoComDados(x))}</p>`); return; }
+    if (t.id !== 'mag-add') { modal(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'} · ${esc(x.escola)}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(window.FichaFirecast.util.semLinhaDados(x.texto))}</p>`); return; }
     const g = grim(E.ficha); if (!g.conhecidas.includes(x.nome)) g.conhecidas.push(x.nome);
     salvar(); render(true); return;
   }
