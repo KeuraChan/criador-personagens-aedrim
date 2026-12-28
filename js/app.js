@@ -1587,7 +1587,7 @@ function construirFicha() {
   const nomeSub = sc ? (sc.id === 'outra' ? E.subclasseOutra : sc.nome.replace(' (Aedrim)', '') + (sc.livro ? ' — ' + sc.livro : '')) : '';
   return {
     nome: d.nome, jogador: d.jogador, classe: c.nome, subclasse: nomeSub, nivel: E.nivel, raca: r.nome + (s ? ' — ' + s.nome : ''),
-    antecedente: a.nome, alinhamento: d.alinhamento, divindade: d.divindade || '', xp: 0, livroExtra: E.livroExtra,
+    antecedente: a.nome, alinhamento: d.alinhamento, divindade: d.divindade || '', xp: xpDoNivel(E.nivel), livroExtra: E.livroExtra,
     atributos: at, salvaguardas: salv, pericias,
     ca: ca.ca, deslocamento: m(deslocamento()), deslocamentoBonus: bonusDeslocCriacao().total, pvMax: calcularPV(at), pvAtual: calcularPV(at), pvTemp: 0, dadosVida: E.nivel + 'd' + c.dv,
     inspiracao: false, habConjuracao: hab || (mongeElemCriacao() ? 'sab' : ''), // Quatro Elementos: CD de ki = CD de magia com Sabedoria
@@ -2433,6 +2433,10 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
 }
 
 // ===================== subir de nível =====================
+/** XP mínimo de cada nível (Livro do Jogador, cap. 1). Índice 0 = nível 1. */
+const XP_NIVEL = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
+/** Pedido de Keura (28/12): a ficha tem sempre pelo menos o XP do nível, na criação e no LVL UP, para já sair certa na exportação. */
+const xpDoNivel = n => XP_NIVEL[Math.min(20, Math.max(1, Number(n) || 1)) - 1];
 /** Níveis em que a classe ganha Aumento no Valor de Habilidade (Guerreiro e Ladino têm extras). */
 const NIVEIS_ASI = { padrao: [4, 8, 12, 16, 19], guerreiro: [4, 6, 8, 12, 14, 16, 19], ladino: [4, 8, 10, 12, 16, 19] };
 /** Dado de vida da ficha: pela classe ou, em fichas importadas sem classe conhecida, lendo "3d10". */
@@ -2767,6 +2771,7 @@ function aplicarLevelUp(f) {
   if (s?.pvMetadeNivel) ganho += Math.ceil(n / 2) - Math.ceil((n - 1) / 2);
   f.pvMax = (Number(f.pvMax) || 0) + ganho; f.pvAtual = (Number(f.pvAtual) || 0) + ganho;
   f.nivel = n; if (entrada) entrada.nivel = k;
+  f.xp = Math.max(Number(f.xp) || 0, xpDoNivel(n)); // pedido de Keura: sobe com o XP mínimo do nível; o que já passa dele fica
   f.dadosVida = textoDadosVida(f);
   // 4. características novas
   const ganhos = ganhosClasse(f, c, k, sc, novaSub);
