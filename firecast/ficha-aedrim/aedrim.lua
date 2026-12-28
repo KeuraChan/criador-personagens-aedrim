@@ -563,11 +563,13 @@ function Aedrim.preparaPacto(sheet)
 	end;
 	m.pactoTotal = tostring(total); m.pactoNivel = tostring(circulo); m.pactoAuto = nivel;
 end;
---- O bloco do pacto fica sempre à vista, com qualquer classe e mesmo sem espaços; aqui só se escreve o contador.
+--- "Espaços de pacto" fica sempre à vista, com qualquer classe; o nível e o contador aparecem com 1 espaço ou mais.
 function Aedrim.mostraPacto(sheet, form)
 	if sheet == nil then return; end;
 	local total = sheet.magias and int(sheet.magias.pactoTotal) or 0;
-	if sheet.magias and vazio(sheet.magias.pactoNivel) then sheet.magias.pactoNivel = "1"; end; -- senão a lista ficaria em branco
+	form.aedPartePactoNivel:setVisible(total > 0);
+	form.aedParteUsoPacto:setVisible(total > 0);
+	if total > 0 and vazio(sheet.magias.pactoNivel) then sheet.magias.pactoNivel = "1"; end; -- senão a lista ficaria em branco
 	form.aedValUsoPacto:setText(total > 0 and math.max(0, total - int(sheet.magias.pactoGastos)) .. " de " .. total or "—");
 end;
 --- delta = 1 gasta um espaço de pacto; delta = -1 devolve.
