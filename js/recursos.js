@@ -37,7 +37,7 @@ window.Recursos = (function () {
     guerreiro: x => [['Retomar o Fôlego', 1, 'curto', '1d10+' + x.n], ['Surto de Ação', porNivel({ 2: 1, 17: 2 }, x.n), 'curto'],
       ['Indomável', porNivel({ 9: 1, 13: 2, 17: 3 }, x.n), 'longo'], ['Dado de Superioridade (Técnica Superior)', 1, 'curto', '1d6', 'Estilo de Luta: Técnica Superior', true]],
     mago: x => [['Recuperação Arcana', 1, 'longo'], ['Magias Assinatura', x.n >= 20 ? 2 : 0, 'curto']],
-    monge: x => [['Pontos de Chi', x.n >= 2 ? x.n : 0, 'curto', '', 'Defesa Sem Armadura']],
+    monge: x => [['Pontos de Chi', x.n >= 2 ? x.n : 0, 'curto', '', 'Chi']],
     paladino: x => [['Sentido Divino', um(1 + x.mod.car), 'longo'], ['Cura pelas Mãos', 5 * x.n, 'longo'], ['Canalizar Divindade', x.n >= 3 ? 1 : 0, 'curto']],
     artifice: x => [['Item Armazenador de Magia', x.n >= 11 ? 2 * um(x.mod.int) : 0, 'longo']]
   };
