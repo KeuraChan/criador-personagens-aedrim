@@ -1933,6 +1933,8 @@ const conjuraPelaClasse = f => !!(f.habConjuracao || f.listaMagias);
 const temMagias = f => conjuraPelaClasse(f) || grim(f).conhecidas.length > 0 || arr(f.grimorio.extras).length > 0;
 /**
  * HTML do bloco de magias da ficha: contadores, lista por círculo com "Preparada", e seletor para adicionar.
+ * Pedido de Keura (28/12): toda magia de 1º círculo ou mais tem a bolinha "Preparada", em qualquer classe e também nas de
+ * talentos e traços. Só Clérigo, Druida, Paladino, Artífice e Mago contam o limite de preparadas.
  * Pedido de Keura: com a ficha destravada, qualquer personagem pode adicionar magias, mesmo sem conjurar pela classe.
  */
 function seletorMagias(f) {
@@ -1948,7 +1950,7 @@ function seletorMagias(f) {
   const linha = x => {
     const sem = d.sempre.has(x.nome), p = sem || d.prep.has(x.nome);
     return `<div class="it mag"><span class="mn"><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span>${x.ritual ? ' <span class="a">(ritual)</span>' : ''}${pedeConcentracao(x) ? ' <span class="a">(concentração)</span>' : ''}${sem ? ' <span class="a">(sempre preparada)</span>' : ''}${x.extra ? ` <span class="a">(${esc(x.extra)})</span>` : ''}</span>
-      ${prepara && x.nivel > 0 && !x.extra ? `<label class="mp"><input type="checkbox" data-mag-prep="${esc(x.nome)}" ${p ? 'checked' : ''} ${sem ? 'disabled' : ''}> Preparada</label>` : ''}
+      ${x.nivel > 0 ? `<label class="mp" data-livre><input type="checkbox" data-mag-prep="${esc(x.nome)}" ${p ? 'checked' : ''} ${sem ? 'disabled' : ''}> Preparada</label>` : ''}
       ${x.avulsa ? '' : `<span data-livre><button type="button" class="btn mini ver" data-mag-ver="${esc(x.nome)}" aria-label="Ver ${esc(x.nome)}">Ver</button></span>`}
       ${x.auto ? '' : `<button type="button" class="btn mini" data-mag-rem="${esc(x.nome)}" aria-label="Remover ${esc(x.nome)}">Remover</button>`}</div>`;
   };
