@@ -858,10 +858,34 @@ function Aedrim.alternaCampo(sheet, campo)
 	if sheet then sheet[campo] = not (sheet[campo] == true); end;
 end;
 local function secundariasDe(ficha) return NDB.getChildNodes(ficha.magias and ficha.magias.secundarias); end;
+-- Largura e altura de cada janela de detalhes quando a ficha tem espaço para elas.
+local QUADROS = {popAedMagia = {760, 720}, popAedAtaque = {520, 600}, popAedRecurso = {520, 400}};
+local larguraMagia, alturaMagia = QUADROS.popAedMagia[1], QUADROS.popAedMagia[2]; -- as da última janela de magia aberta
+--- Encolhe a janela de detalhes até caber na ficha. Maior que ela, o Firecast corta em cima e embaixo, sem rolar.
+function Aedrim.cabeNaFicha(pop, quadro, fundo)
+	local function cabe(quer, tem) return type(tem) == "number" and tem > 200 and math.min(quer, tem - 16) or quer; end;
+	local largura = cabe(QUADROS[quadro][1], fundo and fundo:getWidth());
+	local altura = cabe(QUADROS[quadro][2], fundo and fundo:getHeight());
+	pop:setWidth(largura); pop:setHeight(altura);
+	if quadro == "popAedMagia" then larguraMagia, alturaMagia = largura, altura; end;
+end;
+--- Uma linha de rolagem: os quatro campos lado a lado ou, na janela estreita, em duas fileiras.
+function Aedrim.alturaDaRolagem() return larguraMagia < 490 and 150 or 98; end;
+--- Reparte a altura livre da janela da magia: a lista cresce com as rolagens, mas a descrição nunca some.
+function Aedrim.arrumaPopMagia(pop)
+	local magia, lista = pop:getNodeObject(), pop:findControlByName("aedListaEfeitos");
+	if magia == nil or lista == nil then return; end;
+	local colunas = math.max(1, math.min(7, math.floor((larguraMagia - 28) / 156)));
+	-- nome 44, marcas 34, campos 52 por linha, título das rolagens 42, rótulo da descrição 16, botões 46, bordas 22
+	local livre = alturaMagia - 204 - 52 * math.ceil(7 / colunas);
+	local n, linha = #NDB.getChildNodes(magia.efeitos), Aedrim.alturaDaRolagem();
+	lista:setHeight(n == 0 and 6 or math.min(n * linha, math.max(98, livre - 130)));
+end;
 --- Abre o quadro de detalhes de um item. O quadro fica na aba; o item só diz de quem são os dados.
 function Aedrim.detalhes(item, quadro)
 	local pop = item:findControlByName(quadro);
 	if pop == nil or item.sheet == nil then return; end;
+	Aedrim.cabeNaFicha(pop, quadro, item:findControlByName("aedFundo")); -- antes dos dados: a largura muda as linhas
 	if quadro == "popAedMagia" then Aedrim.efeitosDaMagia(item.sheet); end;
 	if quadro == "popAedMagia" then -- as opções entram antes da ficha, para a caixa já abrir com a escolhida
 		pop:setNodeObject(nil);
@@ -873,7 +897,7 @@ function Aedrim.detalhes(item, quadro)
 	end;
 	if quadro == "popAedAtaque" then pop:setNodeObject(nil); end; -- refaz as opções, com os recursos de agora
 	pop:setNodeObject(item.sheet);
-	if quadro == "popAedMagia" then Aedrim.mostraMarcasMagia(pop); end;
+	if quadro == "popAedMagia" then Aedrim.mostraMarcasMagia(pop); Aedrim.arrumaPopMagia(pop); end;
 	if quadro == "popAedAtaque" then Aedrim.recursosNaCaixa(item.sheet, pop:findControlByName("aedCmbPopAtqMun")); end;
 	pop:showPopupEx("center", item);
 end;
@@ -1485,11 +1509,15 @@ function Aedrim.efeitosDaMagia(magia)
 	return lista;
 end;
 --- Botão "+ Rolagem": a linha nova começa como dano; quem quiser cura marca nela.
-function Aedrim.novoEfeito(e)
+function Aedrim.novoEfeito(e, pop)
 	if e == nil then return; end;
 	e.cada = "1";
 	local magia = NDB.getParent(NDB.getParent(e));
 	magia.efeitosProntos = true;
+	if pop then -- a linha nova entra embaixo: mostra ela, mesmo com a lista rolando
+		Aedrim.arrumaPopMagia(pop);
+		pop:findControlByName("aedListaEfeitos"):scrollToNode(e);
+	end;
 end;
 function Aedrim.tipoEfeito(e, cura)
 	if e then e.cura = cura or nil; end;

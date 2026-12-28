@@ -1,37 +1,40 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Aba Magias: conjuração, espaços e magias de cada círculo. -->
 <layout name="aedCorpoMagias" align="client">
-	<popup name="popAedMagia" width="540" height="680" backOpacity="0.5" autoScopeNode="false">
-		<rectangle name="aedFundopopAedMagia" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=8, top=10, bottom=12}">
-			<aedCaixa id="PopMagNome" align="top" height="36" field="nome" fontSize="18" exemplo="Nome da magia" margins="{bottom=8, right=6}"/>
-			<layout name="aedPopMagBotoes" align="bottom" height="40" margins="{top=6, right=6}">
-				<aedBotao id="MagiaChat" align="left" width="246" text="Enviar descrição ao chat" acao="Aedrim.magiaNoChat(self.popAedMagia:getNodeObject());"/>
-				<aedBotao id="MagiaConc" align="right" width="246" text="Concentrar nesta magia / parar" acao="Aedrim.concentra(self.popAedMagia:getNodeObject()); Aedrim.mostraMarcasMagia(self.popAedMagia);"/>
+	<popup name="popAedMagia" width="760" height="720" backOpacity="0.5" autoScopeNode="false">
+		<rectangle name="aedFundopopAedMagia" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+			<aedCaixa id="PopMagNome" align="top" height="36" field="nome" fontSize="18" exemplo="Nome da magia" margins="{bottom=8}"/>
+			<flowLayout name="aedPopMagBotoes" align="bottom" height="38" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=8}">
+				<aedBotaoFlex id="MagiaChat" min="140" text="Descrição no chat" hint="Envia a descrição da magia ao chat" acao="Aedrim.magiaNoChat(self.popAedMagia:getNodeObject());"/>
+				<aedBotaoFlex id="MagiaConc" min="140" text="Concentrar / parar" hint="Começa a se concentrar nesta magia, ou para" acao="Aedrim.concentra(self.popAedMagia:getNodeObject()); Aedrim.mostraMarcasMagia(self.popAedMagia);"/>
+			</flowLayout>
+			<!-- Sem scrollBox por fora: no Firecast ele ficava parado no meio, escondendo o topo. Só a lista de rolagens e a
+			     descrição rolam, cada uma por si; Aedrim.arrumaPopMagia reparte a altura entre as duas. -->
+			<layout name="aedPopMagMarcas" align="top" height="30" margins="{bottom=4}">
+				<aedMarcaTexto id="PopConc" width="116" text="Concentração" hint="A magia pede concentração" acao="Aedrim.alternaMarcaMagia(self.popAedMagia, 'concentra');"/>
+				<aedMarcaTexto id="PopRitual" width="190" text="Pode ser feita como ritual" hint="Conjurar como ritual leva 10 minutos a mais e não gasta espaço" acao="Aedrim.alternaMarcaMagia(self.popAedMagia, 'ritual');"/>
 			</layout>
-			<scrollBox name="aedRolPopMag" align="client">
-				<layout name="aedPopMagMarcas" align="top" height="30" margins="{right=14, bottom=4}">
-					<aedMarcaTexto id="PopConc" width="130" text="Concentração" hint="A magia pede concentração" acao="Aedrim.alternaMarcaMagia(self.popAedMagia, 'concentra');"/>
-					<aedMarcaTexto id="PopRitual" width="200" text="Pode ser feita como ritual" hint="Conjurar como ritual leva 10 minutos a mais e não gasta espaço" acao="Aedrim.alternaMarcaMagia(self.popAedMagia, 'ritual');"/>
-				</layout>
-				<flowLayout name="aedPopMagLin" align="top" height="156" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{right=14}">
-					<aedCampo id="PopMagTempo" text="Tempo de conjuração" field="tempoDeFormulacao" min="150" max="240"/>
-					<aedCampo id="PopMagAlc" text="Alcance" field="alcance" min="150" max="240"/>
-					<aedCampo id="PopMagComp" text="Componentes" field="componentes" min="150" max="240"/>
-					<aedCampo id="PopMagDur" text="Duração" field="duracao" min="150" max="240"/>
-					<aedOpcoes id="PopMagAtq" text="Ataque" field="ataque" min="150" max="240" items="{'Sem ataque', 'Corpo a corpo', 'À distância'}" values="{'Sem ataque', 'Ataque Corpo-a-Corpo', 'Ataque a Distância'}"/>
-					<aedOpcoes id="PopMagRes" text="Resistência" field="resistencia" min="150" max="240" items="{'Nenhuma', 'Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma'}" values="{'Nenhum', 'Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma'}"/>
-					<aedOpcoes id="PopMagOrigem" text="Conjuração usada" field="origem" min="150" max="240" items="{'Principal'}" values="{''}"/>
-				</flowLayout>
-				<layout name="aedPopMagTitEf" align="top" height="34" margins="{right=14, top=4, bottom=4}">
-					<aedBotao id="NovaRolagem" align="right" width="104" fontSize="13" margins="{top=3, bottom=3}" text="+ Rolagem" hint="Cada linha é rolada separada. Marque nela se é dano ou cura." acao="Aedrim.novoEfeito(self.aedListaEfeitos:append());"/>
-					<label name="aedPopMagRotEf" align="client" text="Dano e cura" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
-				</layout>
-				<recordList name="aedListaEfeitos" align="top" height="10" field="efeitos" templateForm="frmAedEfeito" autoHeight="true" minHeight="6" hitTest="false" margins="{right=14}"/>
-				<aedRotulo id="PopMagDesc" text="Descrição" horz="leading"/>
-				<rectangle name="aedCxPopMagDesc" align="top" height="220" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{right=14}" padding="{left=6, right=2, top=4, bottom=4}">
-					<textEditor name="aedTxtPopMagDesc" align="client" field="descricao" transparent="true" fontFamily="Source Sans 3" fontSize="15" fontColor="#EFE6D8"/>
-				</rectangle>
-			</scrollBox>
+			<flowLayout name="aedPopMagLin" align="top" height="104" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+				<aedCampo id="PopMagTempo" text="Tempo de conjuração" field="tempoDeFormulacao" min="150" max="240"/>
+				<aedCampo id="PopMagAlc" text="Alcance" field="alcance" min="150" max="240"/>
+				<aedCampo id="PopMagComp" text="Componentes" field="componentes" min="150" max="240"/>
+				<aedCampo id="PopMagDur" text="Duração" field="duracao" min="150" max="240"/>
+				<aedOpcoes id="PopMagAtq" text="Ataque" field="ataque" min="150" max="240" items="{'Sem ataque', 'Corpo a corpo', 'À distância'}" values="{'Sem ataque', 'Ataque Corpo-a-Corpo', 'Ataque a Distância'}"/>
+				<aedOpcoes id="PopMagRes" text="Resistência" field="resistencia" min="150" max="240" items="{'Nenhuma', 'Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma'}" values="{'Nenhum', 'Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma'}"/>
+				<aedOpcoes id="PopMagOrigem" text="Conjuração usada" field="origem" min="150" max="240" items="{'Principal'}" values="{''}"/>
+			</flowLayout>
+			<layout name="aedPopMagTitEf" align="top" height="34" margins="{top=4, bottom=4}">
+				<aedBotao id="NovaRolagem" align="right" width="104" fontSize="13" margins="{top=3, bottom=3}" text="+ Rolagem" hint="Cada linha é rolada separada. Marque nela se é dano ou cura." acao="Aedrim.novoEfeito(self.aedListaEfeitos:append(), self.popAedMagia);"/>
+				<label name="aedPopMagRotEf" align="client" text="Rolagens" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+			</layout>
+			<recordList name="aedListaEfeitos" align="top" height="6" field="efeitos" templateForm="frmAedEfeito">
+				<event name="onItemAdded">Aedrim.arrumaPopMagia(self.popAedMagia);</event>
+				<event name="onItemRemoved">Aedrim.arrumaPopMagia(self.popAedMagia);</event>
+			</recordList>
+			<aedRotulo id="PopMagDesc" text="Descrição" horz="leading"/>
+			<rectangle name="aedCxPopMagDesc" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" padding="{left=6, right=2, top=4, bottom=4}">
+				<textEditor name="aedTxtPopMagDesc" align="client" field="descricao" transparent="true" fontFamily="Source Sans 3" fontSize="15" fontColor="#EFE6D8"/>
+			</rectangle>
 		</rectangle>
 	</popup>
 	<scrollBox name="aedRolMagias" align="client">
