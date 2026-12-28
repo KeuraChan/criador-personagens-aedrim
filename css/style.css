@@ -102,7 +102,9 @@ textarea{min-height:110px;resize:vertical}
 .lista .it select{width:auto;min-height:30px;padding:2px 4px;font-size:14px}
 .lista .it .n{width:3ch;text-align:right;font-weight:700;flex:none}
 .lista .it .a{color:var(--mut);font-size:13px}
+.lista .it .per-bonus{width:44px;min-height:30px;padding:2px 4px;margin-left:auto;flex:none;font-size:14px;text-align:center}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.trio.quatro{grid-template-columns:repeat(4,minmax(0,1fr))}
 .caixinha{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:var(--bg)}
 .caixinha label{text-align:center}
 .caixinha input{text-align:center;font-size:20px;font-weight:700}
@@ -289,6 +291,7 @@ header,.passos{animation:surgir .6s ease both}
 .esp-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;margin-bottom:8px}
 .esp-grade .it.esp{border:1px solid var(--line);border-radius:8px;padding:4px 8px;border-top:1px solid var(--line);flex-wrap:wrap;gap:6px}
 .esp-grade .ec{width:auto}
+.recursos .esp-grade{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 /* Loja: filtros em linha e tabela com cabeçalho fixo e rolagem */
 .loja-filtros{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
 .lf-pag{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-weight:400}

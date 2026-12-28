@@ -21,7 +21,8 @@
  *   guarda nós desconhecidos sem mexer neles, então ao reimportar aqui nada se perde.
  *   Uma ficha feita direto no Firecast (sem esse nó) também é aceita: os campos são lidos um a um.
  *
- * Exposto como window.FichaFirecast = { exportar, importar, ehFirecast }.
+ * Exposto como window.FichaFirecast = { exportar, importar, ehFirecast, util }. "util" são as conversões
+ * que ficha-aedrim.js (o XML simples da Ficha de Aedrim) também usa.
  */
 window.FichaFirecast = (function () {
   /** Atributo do criador → nome do campo no Firecast. */
@@ -53,6 +54,25 @@ window.FichaFirecast = (function () {
   /** Nomes dos campos de recarga dos contadores, já codificados como o Firecast faz (__EHEX_ + hexadecimal). */
   const RESET_CURTO = '__EHEX_72657365747344657363616E736F20437572746F'; // "resetsDescanso Curto"
   const RESET_LONGO = '__EHEX_72657365747344657363616E736F204C6F6E676F'; // "resetsDescanso Longo"
+  /**
+   * Recarga dos recursos (js/recursos.js) ↔ opções do contador no Firecast: 'tudo', 'metade' (para baixo), 'metade+' (para cima),
+   * '4' ou '1d4' (soma), '=1' (passa a ser). O valor das duas últimas fica num segundo campo do contador, de nome terminado em 2.
+   */
+  const RECARGA = { tudo: 'Completa', metade: 'Recupera Metade (⌄)', 'metade+': 'Recupera Metade (⌃)' };
+  const recargaFC = r => !r ? ['Não Muda', ''] : RECARGA[r] ? [RECARGA[r], ''] : r[0] === '=' ? ['Muda para', r.slice(1)] : ['Muda em', r];
+  const recargaDeFC = (v, valor) => v === 'Muda para' ? (valor ? '=' + valor : '') : v === 'Muda em' ? valor || '' : Object.keys(RECARGA).find(k => RECARGA[k] === v) || '';
+  /** O contador é de dados de vida? Vale para "Dados de Vida", "Dado de vida" e "Dados de Vida d10". */
+  const ehDadoDeVida = nome => /^dados? de vida/i.test(String(nome || '').trim());
+  /** "5d10 + 2d6" → { 10: 5, 6: 2 }. */
+  const lerDados = t => [...String(t || '').matchAll(/(\d+)\s*d\s*(\d+)/gi)].reduce((o, m) => ({ ...o, [m[2]]: (o[m[2]] || 0) + Number(m[1]) }), {});
+  /** O inverso, do maior dado para o menor, sem os zerados. */
+  const textoDados = o => Object.entries(o || {}).filter(([, q]) => Number(q) > 0).sort((a, b) => b[0] - a[0]).map(([d, q]) => `${q}d${d}`).join(' + ');
+  /** Reparte dados de vida gastos quando não se sabe o tipo: começa pelos maiores. */
+  function reparteGastos(total, n) {
+    const r = {};
+    Object.entries(total).sort((a, b) => b[0] - a[0]).forEach(([d, q]) => { const g = Math.min(q, n); if (g > 0) { r[d] = g; n -= g; } });
+    return r;
+  }
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\r?\n/g, '&#10;');
   const sinal = n => (n >= 0 ? '+' : '') + n;
@@ -81,20 +101,25 @@ window.FichaFirecast = (function () {
 
   /**
    * Lê "Rapieira: +6 para acertar, 1d8 perfurante +3 — Acuidade" (texto que o criador gera em Ataques)
-   * e devolve os campos de ataque do Firecast. Linhas que não seguem o padrão viram só o nome.
+   * e devolve os campos de ataque do Firecast. Aceita também o que textoAtaque escreve, com o bônus já no
+   * dano ("1d8+3 perfurante"). Linhas que não seguem nenhum dos dois padrões viram só o nome.
    */
   function lerAtaque(linha) {
     const m = linha.match(/^(.+?):\s*([+-]\d+) para acertar,\s*(\S+)\s+(\S+)\s+([+-]\d+)(?:\s*\(verifique a proficiência\))?(?:\s*—\s*(.*))?$/);
-    if (!m) return { nome: linha.trim() };
-    const dist = /distância|munição|arremesso/i.test(m[6] || '');
-    return { nome: m[1].trim(), ataque: m[2], dano: m[3] + (Number(m[5]) ? m[5] : ''), tipo: m[4], propriedades: m[6] || '', alcance: dist ? 'Distância' : 'Corpo-a-corpo' };
+    const alcance = props => /distância|munição|arremesso/i.test(props || '') ? 'Distância' : 'Corpo-a-corpo';
+    if (!m) {
+      const s = linha.match(/^(.+?):\s*(?:([+-]?\d+) para acertar)?(?:,\s*)?(\d\S*)?\s*(.*?)(?:\s*—\s*(.*))?$/);
+      if (!s || !(s[2] || s[3])) return { nome: linha.trim() };
+      return { nome: s[1].trim(), ataque: s[2] || '', dano: s[3] || '', tipo: s[4], propriedades: s[5] || '', alcance: alcance(s[5]) };
+    }
+    return { nome: m[1].trim(), ataque: m[2], dano: m[3] + (Number(m[5]) ? m[5] : ''), tipo: m[4], propriedades: m[6] || '', alcance: alcance(m[6]) };
   }
 
   /**
    * Gera o XML do Firecast.
    * @param {object} f     a ficha (E.ficha)
    * @param {object} calc  valores calculados (calcFicha do app)
-   * @param {object} extra { magias:[{nome,nivel,tempo,alcance,comp,dur,texto,marcada}], dv, dadosCriador }
+   * @param {object} extra { magias:[{nome,nivel,tempo,alcance,comp,dur,texto,marcada}], dadosVida:{10:5}, dadosVidaGastos:{10:2}, recursos, dadosCriador }
    * @returns {string} XML pronto para "Importar" na ficha D&D 5e do Firecast
    */
   // Marcadores que separam proficiências e características dentro de caracteristicasClasse (lidos de volta na importação).
@@ -108,6 +133,10 @@ window.FichaFirecast = (function () {
     return { proficiencias: null, caracClasse: c ? c[1] : String(t || '') };
   }
 
+  /** História e aparência num texto só. */
+  const juntaHistoria = f => [f.historia, f.aparencia && 'Aparência: ' + f.aparencia].filter(Boolean).join('\n\n');
+  /** Recursos da classe e notas num texto só, com os marcadores que separaAnotacoes lê de volta. */
+  const juntaAnotacoes = f => [f.magias && '°RECURSOS DA CLASSE°\n' + f.magias, f.notas && (f.magias ? '°NOTAS°\n' : '') + f.notas].filter(Boolean).join('\n\n');
   /** Desfaz o texto das anotações: "°RECURSOS DA CLASSE°" volta para o campo de recursos e "°NOTAS°" para as notas. */
   function separaAnotacoes(t) {
     const m = String(t || '').match(/^°RECURSOS DA CLASSE°\n([\s\S]*?)(?:\n\n°NOTAS°\n([\s\S]*))?$/);
@@ -153,11 +182,13 @@ window.FichaFirecast = (function () {
     const porNivel = Array.from({ length: 10 }, () => []);
     (extra.magias || []).forEach(m => porNivel[Math.min(9, m.nivel || 0)].push(m));
     const listas = porNivel.map((l, i) => no('nivel' + i, {}, l.map(m => {
-      const auto = detalhesMagia(m.texto);
+      const auto = detalhesMagia(m.texto), efeitos = ((extra.ajustes || {})[m.nome] || {}).efeitos || efeitosDaMagia(m);
+      const atributo = m.origem ? ((extra.secundarias || []).find(x => x.id === m.origem) || {}).habilidade : f.habConjuracao;
+      const dano = danoUnico(efeitos, m.nivel, nivel, atributo);
       return no('item', {
         nome: S(m.nome), tempoDeFormulacao: S(m.tempo), alcance: S(m.alcance), componentes: S(fmtComp(m.comp)), duracao: S(m.dur),
-        ataque: S(auto.ataque), resistencia: S(auto.resistencia), damageType: S(auto.dano ? 'Dano' : 'Sem dano'), damageValue: S(auto.dano),
-        descricao: S(descricaoMagia(m)), ...(i > 0 ? { marcacao: B(!!m.marcada) } : {})
+        ataque: S(auto.ataque), resistencia: S(auto.resistencia), damageType: S(dano ? 'Dano' : 'Sem dano'), damageValue: S(dano),
+        descricao: S(descricaoMagia(m, efeitos)), ...(i > 0 ? { marcacao: B(!!m.marcada) } : {})
       });
     })));
     // Espaços por círculo, explícitos: total e quantos já foram gastos (campos espacosTotaisN / espacosGastosN).
@@ -168,19 +199,27 @@ window.FichaFirecast = (function () {
       classeConjuradora: S(h ? f.classe : ''), habilidadeDeConjuracao: S(h || ''),
       cdDaMagia: S(h ? String(8 + pb + mod(at[h])) : ''), ...(h ? { bonusAtaque: N(pb + mod(at[h])) } : {}), bonusAtaqueSTR: S(h ? sinal(pb + mod(at[h])) : ''), ...espacos
     }, [no('magias', {}, listas)]);
-    // ----- contador de dados de vida, como na ficha de exemplo do Firecast
-    const contadores = no('contadores', {}, [no('item', {
-      name: S('Dados de Vida'), barColor: S('red'), valCur: N(nivel), valMax: I(nivel), valMaxPrev: N(nivel), valPrev: N(nivel),
-      rolagem: S(`1d${extra.dv || 8}${sinal(mod(at.con))}`), selectedResetTime: S('Descanso Longo'), selectedResetVal: S('Recupera Metade (⌃)'),
-      [RESET_CURTO]: S('Não Muda'), [RESET_LONGO]: S('Recupera Metade (⌃)')
-    })]);
+    // ----- contadores: os dados de vida (um para cada tipo, numa multiclasse) e os recursos de classe
+    const contador = (nome, max, gastos, rolagem, curto, longo, texto) => {
+      const c = recargaFC(curto), l = recargaFC(longo), usos = Math.max(0, max - gastos);
+      return no('item', {
+        name: S(nome), barColor: S('red'), valCur: N(usos), valMax: I(max), valMaxPrev: N(max), valPrev: N(usos), rolagem: S(rolagem), descricao: S(texto),
+        selectedResetTime: S('Descanso Longo'), selectedResetVal: S(l[0]), [RESET_CURTO]: S(c[0]), [RESET_LONGO]: S(l[0]),
+        [RESET_CURTO + '32']: S(c[1]), [RESET_LONGO + '32']: S(l[1]) // o mesmo campo com "2" no fim (32 em hexadecimal)
+      });
+    };
+    const dv = Object.entries(extra.dadosVida || {}).sort((a, b) => b[0] - a[0]);
+    const contadores = no('contadores', {}, [
+      ...dv.map(([d, q]) => contador(dv.length > 1 ? 'Dados de Vida d' + d : 'Dados de Vida', q, (extra.dadosVidaGastos || {})[d] || 0, `1d${d}${sinal(mod(at.con))}`, '', 'metade+')),
+      ...(extra.recursos || []).map(q => contador(q.nome, q.max, q.gastos || 0, q.dado, q.curto, q.longo, q.texto))
+    ]);
 
     const m = f.moedas || {};
     const raiz = no('database', {
       nome: S(f.nome), nomeDoJogador: S(f.jogador), raca: S(f.raca), antecedentes: S(f.antecedente), tendencia: S(f.alinhamento),
       classeENivel: S((window.textoClasses && window.textoClasses(f)) || `${f.classe} ${nivel}${f.subclasse ? ' (' + f.subclasse + ')' : ''}`), // multiclasse: "Guerreiro 3 / Mago 2"
       CA: N(Number(f.ca) || 10), caEquip: N(bonusCA), iniciativa: S(calc.iniciativa), deslocamento: S(br(String(f.deslocamento || '').replace(/\s*m$/, ''))),
-      PV: S(f.pvAtual), PVMax: S(f.pvMax), PVTemporario: S(f.pvTemp || ''), DadosDeVida: S(f.dadosVida), DadosDeVidaTotal: S(f.dadosVida),
+      PV: S(f.pvAtual), PVMax: S(f.pvMax), PVMaxAjuste: S(f.pvMaxAjuste || ''), PVTemporario: S(f.pvTemp || ''), DadosDeVida: S(f.dadosVida), DadosDeVidaTotal: S(f.dadosVida),
       bonusProficiencia: S(calc.profTxt), sabedoriaPassiva: S(calc.percepcaoPassiva), idiomas: S(f.idiomas), inspiracao: B(!!f.inspiracao),
       critChance: I(20)
     }, [
@@ -195,14 +234,14 @@ window.FichaFirecast = (function () {
         tracosPersonalidade: S(f.tracosPersonalidade), ideais: S(f.ideais), vinculos: S(f.vinculos), fraquezas: S(f.defeitos),
         idade: S(f.idade), altura: S(f.altura), peso: S(f.peso)
       }),
-      no('historia', { texto: S([f.historia, f.aparencia && 'Aparência: ' + f.aparencia].filter(Boolean).join('\n\n')) }),
+      no('historia', { texto: S(juntaHistoria(f)) }),
       no('equipamento', { outros: S(f.equipamento) }, [no('dinheiro', { pc: S(m.pc), pp: S(m.pp), pe: S(m.pe), po: S(m.po), pl: S(m.pl) })]),
       no('equipamentos', {}, [defesas, ataques]),
       magias,
       no('experiencia', { valor: S(`${Number(f.xp) || 0}/${XP[Math.min(19, nivel)] ?? ''}`) }),
       // Recursos da classe ficam fora da lista de magias: vão para as anotações, antes das notas do jogador.
       // Com marcadores °...° (o mesmo estilo das fichas da mesa) para a importação separar os dois campos de novo.
-      no('outros', { anotacoes: S([f.magias && '°RECURSOS DA CLASSE°\n' + f.magias, f.notas && (f.magias ? '°NOTAS°\n' : '') + f.notas].filter(Boolean).join('\n\n')) }),
+      no('outros', { anotacoes: S(juntaAnotacoes(f)) }),
       contadores,
       no('criadorAedrim', { versao: S('1'), dados: S(JSON.stringify(extra.dadosCriador || {})) })
     ]);
@@ -217,14 +256,14 @@ window.FichaFirecast = (function () {
    */
   /** Componentes no padrão do livro: "VSM" (como vem do SRD) vira "V, S, M". */
   const fmtComp = c => /^[VSM]+$/.test(String(c || '')) ? c.split('').join(', ') : (c || '');
-  function descricaoMagia(m) {
-    if (m.bruta) return m.texto; // magia que veio do Firecast: a descrição já está no padrão dele
+  function descricaoMagia(m, efeitos) {
+    if (m.bruta) return textoComDados(m, efeitos); // magia que veio do Firecast: a descrição já está no padrão dele
     const escola = String(m.escola || '').toLowerCase();
     return [
       String(m.nome || '').toUpperCase(),
       (m.nivel ? `${m.nivel}° nível de ${escola}` : `Truque de ${escola}`) + (m.ritual ? ' (ritual)' : ''),
       m.tempo && 'Tempo de Conjuração: ' + m.tempo, m.alcance && 'Alcance: ' + m.alcance,
-      m.comp && 'Componentes: ' + fmtComp(m.comp), m.dur && 'Duração: ' + m.dur, m.texto
+      m.comp && 'Componentes: ' + fmtComp(m.comp), m.dur && 'Duração: ' + m.dur, textoComDados(m, efeitos)
     ].filter(Boolean).join('\n');
   }
   /**
@@ -237,6 +276,133 @@ window.FichaFirecast = (function () {
     const r = t.match(/(?:teste de resistência|salvaguarda) de (Força|Destreza|Constituição|Inteligência|Sabedoria|Carisma)/i);
     const d = t.match(/(\d+d\d+(?:\s*\+\s*\d+)?)\s+(?:de\s+)?dano/i) || t.match(/sofre\s+(\d+d\d+)/i);
     return { ataque, resistencia: r ? r[1][0].toUpperCase() + r[1].slice(1).toLowerCase() : 'Nenhum', dano: d ? d[1].replace(/\s+/g, '') : '' };
+  }
+
+  /** Tipos de dano como a Ficha de Aedrim os escreve; "contundente" e "concussão" são o mesmo tipo. */
+  const TIPOS_DANO = 'ácido|concussão|contundente|cortante|elétrico|energia|fogo|frio|necrótico|perfurante|psíquico|radiante|trovejante|veneno';
+  const nomeTipo = s => ({ contundente: 'concussão' })[s.toLowerCase()] || s.toLowerCase();
+  /**
+   * Danos e curas que dá para ler na descrição, para a Ficha de Aedrim: uma linha para cada rolagem.
+   * @returns {{dados,tipo,cura,modificador,porCirculo,aCada}[]}
+   */
+  function efeitosMagia(texto) {
+    const t = String(texto || ''), junta = s => s.replace(/\s+/g, '');
+    const frases = t.split(/[.\n]/), semCirculo = frases.filter(x => !/aumenta|acima d/i.test(x)).join('.');
+    const linha = o => ({ dados: '', tipo: '', cura: false, modificador: false, porCirculo: '', aCada: '', ...o });
+    const reDano = new RegExp(`(\\d+d\\d+(?:\\s*\\+\\s*\\d+)?)\\s+(?:pontos )?(?:de )?dano(?: (?:de |do tipo )?(${TIPOS_DANO}))?`, 'gi');
+    const danos = [...semCirculo.matchAll(reDano)].map(m => ({ m, l: linha({ dados: junta(m[1]), tipo: m[2] ? nomeTipo(m[2]) : '' }) }));
+    const r = [];
+    const base = detalhesMagia(t).dano;
+    if (base) {
+      const k = danos.findIndex(x => x.l.dados === base);
+      r.push(k < 0 ? linha({ dados: base }) : danos[k].l);
+      // "2d8 de dano de concussão e 4d6 de dano de frio": causados juntos, cada um com a sua rolagem
+      for (let i = k; k >= 0 && danos[i + 1]; i++) {
+        const fim = danos[i].m.index + danos[i].m[0].length;
+        if (!/^,? e (?:mais )?$/.test(semCirculo.slice(fim, danos[i + 1].m.index))) break;
+        r.push(danos[i + 1].l);
+      }
+    } else {
+      // "recupera pontos de vida iguais a 1d8 + seu modificador de habilidade de conjuração", "dano de energia igual a 1d8 + ..."
+      const c = semCirculo.match(new RegExp(`(recuper|cura|dano(?: (?:de )?(${TIPOS_DANO}))?)[^.]*?(\\d+d\\d+(?:\\s*\\+\\s*\\d+)?)([^.]*modificador de habilidade de conjuração)?`, 'i'));
+      if (c) r.push(linha({ dados: junta(c[3]), tipo: c[2] ? nomeTipo(c[2]) : '', cura: /^(recuper|cura)/i.test(c[1]), modificador: !!c[4] }));
+    }
+    // "o dano de frio aumenta em 1d6 para cada dois níveis de espaço acima do 2º": dados a mais e de quantos em quantos círculos
+    const f = frases.map(x => ({ x, m: x.match(/(\d+d\d+).*?para cada (dois |três )?.*?acima d/i) })).find(y => y.m);
+    if (f) {
+      const tipo = (f.x.match(new RegExp(`dano (?:de )?(${TIPOS_DANO})`, 'i')) || [])[1];
+      let alvo = tipo && r.find(l => l.tipo === nomeTipo(tipo));
+      if (!alvo && tipo) { alvo = danos.map(x => x.l).find(l => l.tipo === nomeTipo(tipo)); if (alvo) r.push(alvo); }
+      if (!alvo) { // sem dano escrito como tal (Sono: "Role 5d8"), valem os primeiros dados do texto
+        const p = frases.filter(x => !/aumenta|acima d/i.test(x)).find(x => /\d+d\d+/.test(x)) || '';
+        alvo = r[0] || linha({ dados: (p.match(/\d+d\d+/) || [''])[0], cura: /recuper|restaur/i.test(p) });
+        if (!r.length) r.push(alvo);
+      }
+      alvo.porCirculo = f.m[1]; alvo.aCada = /dois/i.test(f.m[2] || '') ? '2' : f.m[2] ? '3' : '1';
+    }
+    return r;
+  }
+
+  /** Linha "Dados: ..." que o site põe na descrição; sai antes de ler ou de montar outra. */
+  const LINHA_DADOS = /^Dados: .*\n?/m;
+  const semLinhaDados = t => String(t || '').replace(LINHA_DADOS, '').replace(/\s+$/, '');
+  /**
+   * Danos e curas de uma magia, com os dados que crescem: a lista à mão (js/data/magias-dados.js) ou a leitura do texto.
+   * Nos truques, "porCirculo" são os dados que entram no 5º, no 11º e no 17º nível do personagem.
+   */
+  function efeitosDaMagia(m) {
+    // O nome pode trazer o livro no fim: "Raio do Caos (Guia de Xanathar para Todas as Coisas)".
+    const pronto = !m.bruta && window.MAGIAS_DADOS && window.MAGIAS_DADOS[String(m.nome).replace(/\s*\([^)]*\)$/, '')];
+    if (pronto) return pronto.map(x => ({ ...x }));
+    const t = semLinhaDados(m.texto), r = efeitosMagia(t).map(x => ({ ...x, nota: '' }));
+    const truque = !m.nivel && t.match(/aumenta em (\d+d\d+)[^.]*5º nível/i);
+    if (truque && r[0]) { r[0].porCirculo = truque[1]; r[0].aCada = '1'; }
+    return r;
+  }
+  /** Quantas vezes os dados a mais entram: pelo círculo usado ou, nos truques, pelo nível do personagem. */
+  function vezesExtra(x, nivelMagia, usado, nivelPersonagem) {
+    if (!nivelMagia) return [5, 11, 17].filter(n => nivelPersonagem >= n).length;
+    if (/,/.test(x.aCada)) return x.aCada.split(',').filter(n => usado >= Number(n)).length;
+    return Math.max(0, Math.floor((usado - nivelMagia) / (Number(x.aCada) || 1)));
+  }
+  /** "2d6" três vezes = "6d6"; "1d4+1" duas vezes = "2d4+2". */
+  const multiplica = (dados, n) => dados.replace(/\s/g, '').split('+').map(p => { const m = p.match(/^(\d*)d(\d+)$/i); return m ? (Number(m[1]) || 1) * n + 'd' + m[2] : Number(p) * n; }).join('+');
+  /** Soma dois textos de dados, juntando os do mesmo tipo: "1d10" e "1d10" dá "2d10". */
+  function somaDados(a, b) {
+    const t = {}; let fixo = 0;
+    [a, b].join('+').split('+').filter(Boolean).forEach(p => { const m = p.match(/^(\d*)d(\d+)$/i); if (m) t[m[2]] = (t[m[2]] || 0) + (Number(m[1]) || 1); else fixo += Number(p) || 0; });
+    return [...Object.entries(t).map(([d, q]) => q + 'd' + d), ...(fixo ? [fixo] : [])].join('+');
+  }
+  const PREP_TIPO = new Set(['concussão', 'energia', 'fogo', 'frio', 'veneno']);
+  /** "Dados: 8d6 de dano de fogo (+1d6 por círculo acima do 3º)", para a descrição da magia; vazio quando ela não rola nada. */
+  function linhaDados(efeitos, nivel) {
+    const partes = efeitos.map(x => {
+      const pv = x.cura && /^PV/.test(x.nota || ''); // "5 PV temporários": a nota já diz o que é
+      const que = x.cura ? (pv ? x.nota : 'de cura') : x.tipo === 'pv afetados' ? 'PV afetados' : 'de dano' + (x.tipo ? (PREP_TIPO.has(x.tipo) ? ' de ' : ' ') + x.tipo : '');
+      const lista = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0];
+      const quando = !nivel ? 'no 5º, 11º e 17º nível' : /,/.test(x.aCada) ? 'no ' + lista(x.aCada.split(',').map(n => n + 'º')) + ' círculo'
+        : `${Number(x.aCada) > 1 ? 'a cada ' + x.aCada + ' círculos' : 'por círculo'} acima do ${nivel}º`;
+      const cresce = x.porCirculo && x.porCirculo !== '0' ? `+${x.porCirculo} ${quando}` : '';
+      const mod = x.modificador ? 'modificador de conjuração' : '';
+      if (!x.dados && !mod && !cresce) return '';
+      const nota = [cresce, !pv && x.nota].filter(Boolean).join('; ');
+      const texto = x.dados ? `${x.dados} ${que}${mod ? ' + ' + mod : ''}` : mod ? `${mod} ${pv ? 'em' : 'como'} ${que.replace(/^de /, '')}` : que.replace(/^de /, '');
+      return texto + (nota ? ` (${nota})` : '');
+    }).filter(Boolean);
+    return partes.length ? 'Dados: ' + partes.join(' · ') : '';
+  }
+  /** Descrição da magia com a linha de dados no fim. "efeitos" troca os dados do livro pelos que o jogador ajustou. */
+  function textoComDados(m, efeitos) {
+    const l = linhaDados(efeitos || efeitosDaMagia(m), m.nivel);
+    return semLinhaDados(m.texto) + (l ? '\n' + l : '');
+  }
+  /**
+   * Um texto de rolagem só, para o campo "Dano" da ficha D&D 5e, que não separa tipos: as linhas que saem juntas
+   * são somadas; as que têm nota (outro turno, outra escolha) ficam só na descrição.
+   */
+  function danoUnico(efeitos, nivelMagia, nivelPersonagem, habilidade) {
+    if (!efeitos.length) return '';
+    const juntas = efeitos.filter((x, i) => !i || (!x.nota && !efeitos[0].nota && x.cura === efeitos[0].cura));
+    const dados = juntas.reduce((t, x) => { const n = nivelMagia || !x.porCirculo ? 0 : vezesExtra(x, 0, 0, nivelPersonagem); return somaDados(t, somaDados(x.dados, n ? multiplica(x.porCirculo, n) : '')); }, '');
+    return [dados, juntas.some(x => x.modificador) && habilidade && habilidade.toUpperCase()].filter(Boolean).join('+');
+  }
+
+  /**
+   * "Guerreiro 3 (Mestre de Batalha)" → classe, nível, subclasse.
+   * Sem número (ex.: só "Guerreiro"), o nível vem da quantidade de dados de vida ("3d10" → 3).
+   */
+  function lerClasse(texto, dadosVida) {
+    if (texto.includes('/')) { // multiclasse "Guerreiro 3 / Mago 2 (Evocação)": o nível do personagem é a soma
+      const partes = texto.split('/').map(p => lerClasse(p.trim(), ''));
+      return { ...partes[0], nivel: partes.reduce((t, p) => t + p.nivel, 0) };
+    }
+    const m = texto.match(/^(.*?)\s*(\d+)?\s*(?:\((.*)\))?\s*$/) || [];
+    return { classe: (m[1] || texto).trim(), nivel: Number(m[2]) || Number(String(dadosVida).split('d')[0]) || 1, subclasse: m[3] || '' };
+  }
+  /** Inverso de lerAtaque: monta a linha de ataque da ficha a partir dos campos separados. */
+  function textoAtaque(nome, ataque, dano, tipo, propriedades) {
+    const golpe = [ataque && ataque + ' para acertar', [dano, tipo].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    return nome + (golpe && ': ' + golpe) + (propriedades ? ' — ' + propriedades : '');
   }
 
   /** Verdadeiro se o texto for um XML do Firecast (raiz <database>). */
@@ -265,12 +431,10 @@ window.FichaFirecast = (function () {
     Object.entries(ATR_FC).forEach(([id, fc]) => { atributos[id] = num(a(atr, fc)) || 10; salvaguardas[id] = num(a(res, fc)) === 1; });
     Object.entries(PER_FC).forEach(([nome, fc]) => { pericias[nome] = NIVEL_DE_FC[num(a(per, fc))] ?? 0; });
 
-    // "Guerreiro 3 (Mestre de Batalha)" → classe, nível, subclasse
     const cn = a(r, 'classeENivel');
-    const mc = cn.match(/^(.*?)\s*(\d+)?\s*(?:\((.*)\))?\s*$/) || [];
     const xp = a(filho(r, 'experiencia'), 'valor').split('/')[0];
     const ataques = [...(filho(filho(r, 'equipamentos'), 'ataques')?.children || [])].filter(i => i.tagName === 'item')
-      .map(i => `${a(i, 'nome')}: ${[a(i, 'ataque') && a(i, 'ataque') + ' para acertar', [a(i, 'dano'), a(i, 'tipo')].filter(Boolean).join(' ')].filter(Boolean).join(', ')}`).join('\n');
+      .map(i => textoAtaque(a(i, 'nome'), a(i, 'ataque'), a(i, 'dano'), a(i, 'tipo'), a(i, 'propriedades'))).join('\n');
 
     const mag = filho(r, 'magias'), listas = filho(mag, 'magias');
     const magias = [];
@@ -281,14 +445,28 @@ window.FichaFirecast = (function () {
     const espacos = [], gastos = {};
     for (let n = 1; n <= 9; n++) { espacos.push(num(a(mag, 'espacosTotais' + n))); const g = num(a(mag, 'espacosGastos' + n)); if (g) gastos[n] = g; }
 
+    // Contadores: os de dados de vida viram gastos por tipo; os outros são os recursos da aba Contadores.
+    const dadosVida = lerDados(a(r, 'DadosDeVida')), dadosVidaGastos = {}, recursos = [];
+    let semTipo = 0;
+    [...(filho(r, 'contadores')?.children || [])].filter(i => i.tagName === 'item' && a(i, 'name')).forEach(i => {
+      const nome = a(i, 'name').trim(), max = num(a(i, 'valMax')), gastos = Math.max(0, max - num(a(i, 'valCur')));
+      if (ehDadoDeVida(nome)) {
+        const d = (nome.match(/d(\d+)\s*$/i) || [])[1];
+        if (d && dadosVida[d]) dadosVidaGastos[d] = gastos; else semTipo += gastos;
+        return;
+      }
+      recursos.push({ nome, max, gastos, dado: a(i, 'rolagem'), texto: a(i, 'descricao'),
+        curto: recargaDeFC(a(i, RESET_CURTO), a(i, RESET_CURTO + '32')), longo: recargaDeFC(a(i, RESET_LONGO), a(i, RESET_LONGO + '32')) });
+    });
+    if (semTipo) Object.assign(dadosVidaGastos, reparteGastos(dadosVida, semTipo));
+
     const cl = separaClasse(a(car, 'caracteristicasClasse'));
     const ficha = {
       nome: a(r, 'nome'), jogador: a(r, 'nomeDoJogador'), raca: a(r, 'raca'), antecedente: a(r, 'antecedentes'), alinhamento: a(r, 'tendencia'),
-      // Sem número em "classeENivel" (ex.: só "Guerreiro"), o nível vem da quantidade de dados de vida ("3d10" → 3).
-      classe: (mc[1] || cn).trim(), nivel: Number(mc[2]) || Number(a(r, 'DadosDeVida').split('d')[0]) || 1, subclasse: mc[3] || '', xp: num(xp),
+      ...lerClasse(cn, a(r, 'DadosDeVida')), xp: num(xp),
       atributos, salvaguardas, pericias,
       ca: num(a(r, 'CA')) || 10, deslocamento: a(r, 'deslocamento') ? a(r, 'deslocamento').replace('.', ',') + ' m' : '',
-      pvMax: num(a(r, 'PVMax')), pvAtual: num(a(r, 'PV')), pvTemp: num(a(r, 'PVTemporario')), dadosVida: a(r, 'DadosDeVida'),
+      pvMax: num(a(r, 'PVMax')), pvMaxAjuste: a(r, 'PVMaxAjuste') || null, pvAtual: num(a(r, 'PV')), pvTemp: num(a(r, 'PVTemporario')), dadosVida: a(r, 'DadosDeVida'),
       inspiracao: a(r, 'inspiracao') === 'True', habConjuracao: a(mag, 'habilidadeDeConjuracao'),
       idiomas: a(r, 'idiomas'), ataques,
       caracRaca: a(car, 'caracteristicasRaca'), caracClasse: cl.caracClasse, caracTalentos: a(car, 'caracteristicasTalentos'),
@@ -299,9 +477,11 @@ window.FichaFirecast = (function () {
       historia: a(filho(r, 'historia'), 'texto'), equipamento: a(eq, 'outros'), ...separaAnotacoes(a(filho(r, 'outros'), 'anotacoes')),
       moedas: { pc: num(a(din, 'pc')), pp: num(a(din, 'pp')), pe: num(a(din, 'pe')), po: num(a(din, 'po')), pl: num(a(din, 'pl')) }
     };
+    if (filho(r, 'contadores')) Object.assign(ficha, { dadosVidaGastos, recursos });
     if (espacos.some(Boolean)) { ficha.espacos = espacos; ficha.espacosGastos = gastos; }
     return { ficha, magias, criador };
   }
 
-  return { exportar, importar, ehFirecast };
+  return { exportar, importar, ehFirecast,
+    util: { PER_FC, XP, esc, mod, sinal, br, fmtComp, lerAtaque, textoAtaque, lerClasse, juntaClasse, separaClasse, separaAnotacoes, juntaAnotacoes, juntaHistoria, descricaoMagia, detalhesMagia, efeitosMagia, efeitosDaMagia, linhaDados, textoComDados, lerDados, textoDados, reparteGastos } };
 })();

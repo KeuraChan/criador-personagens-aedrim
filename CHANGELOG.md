@@ -2,6 +2,24 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.0.16
+- Ficha de Aedrim para o Firecast (pasta `firecast/`): modelo de ficha próprio, com o visual do site em oito abas (versão 1.9.0): troca de personagens com o site, cálculo da CA pelas armaduras, conjurações secundárias, dano, cura, dados de vida, descansos, espaços de magia, teste de concentração, e PV e XP enviados às barras do jogador.
+- XML simples da Ficha de Aedrim: "Copiar para o Firecast" e "XML da Ficha de Aedrim" no menu Exportar. O XML da ficha D&D 5e continua disponível.
+- Formato 2 do XML da Ficha de Aedrim (ficha 1.4.0): leva as armaduras, escudos e defesas naturais com o que está em uso, o bônus de cada perícia, as magias de concentração e os talentos e traços que dão magias, com o atributo deles. Tudo volta ao site na importação. Arquivos do formato 1 continuam valendo.
+- XML da Ficha de Aedrim (ficha 1.6.0): Magia de Pacto do Bruxo separada dos espaços comuns e usos das magias de talentos e traços.
+- Formato 3 do XML da Ficha de Aedrim (ficha 1.7.0): cada magia leva as linhas de dano e cura (tipo, modificador de conjuração e dados por círculo acima) e a marca de ritual. O que for mudado no Firecast volta na próxima exportação. Os formatos 1 e 2 continuam valendo.
+- Ficha: bloco "Dados de vida e recursos", com um contador para cada tipo de dado de vida (multiclasse) e para cada recurso de classe e subclasse (Fúria, Surto de Ação, Ki, Canalizar Divindade...). "Descanso curto" e "Descanso longo" recarregam o que cada regra pede; o longo devolve metade dos dados de vida.
+- Magias: a descrição de toda magia de dano ou cura termina com a linha "Dados: ...", com o tipo, o modificador de conjuração e o que muda por círculo (ou por nível, nos truques). Os mesmos dados vão nos dois XML.
+- Ficha: bônus próprio em cada teste de resistência.
+- Formato 4 do XML da Ficha de Aedrim (ficha 1.8.0): dados de vida gastos por tipo, recursos de classe e bônus de cada resistência. Os formatos 1, 2 e 3 continuam valendo. No XML da ficha D&D 5e, os dados de vida e os recursos vão como contadores e também voltam ao site.
+- Ficha: ajuste do PV máximo para magias e efeitos (+5, -10 ou =40), que vai e volta nos dois XML. Apagar o ajuste traz de volta o máximo original.
+- Monge: Chi (2º nível) separado de Defesa Sem Armadura. Guardião: saiu um título solto em Espaços de Magia.
+- LVL UP: quem é só Bruxo não perde mais os espaços de magia ao subir de nível.
+- Ficha: Bruxo multiclasse mostra os espaços de Magia de Pacto no quadro de espaços.
+- Ficha: bônus próprio ao lado de cada perícia e aviso "(concentração)" nas magias.
+- Importação: magias de talentos e traços continuam fora do limite da classe ao voltar do Firecast.
+- Importação: multiclasse volta com o nível somado; ataques não perdem dano, tipo e propriedades ao ir e voltar do Firecast.
+
 ## 1.0.15
 - Guerreiro Campeão pela versão de 27/12 do documento: Crítico Aprimorado (19–20 no 3º nível, 18–20 no 15º) e Golpe Superior (3º nível); Guerreiro Superior fica com Surto de Ação e Indomável.
 - Traço Ombros Largos no Bugurso, no Constructo Menor e no Golias (nome do documento).

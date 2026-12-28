@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aba Anotações: só o bloco de notas do jogador. -->
+<scrollBox name="aedRolAnotacoes" align="client">
+	<flowLayout name="aedFluAnotacoes" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
+		<aedTextoRico id="Notas" text="Anotações" no="outros" simples="anotacoes" rico="anotacoes2" liga="anotacoes_melhorado" max="1290" height="700"/>
+	</flowLayout>
+</scrollBox>

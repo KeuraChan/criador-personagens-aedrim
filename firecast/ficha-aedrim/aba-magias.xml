@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aba Magias: conjuração, espaços e magias de cada círculo. -->
+<layout name="aedCorpoMagias" align="client">
+	<popup name="popAedMagia" width="540" height="680" backOpacity="0.5" autoScopeNode="false">
+		<rectangle name="aedFundopopAedMagia" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=8, top=10, bottom=12}">
+			<aedCaixa id="PopMagNome" align="top" height="36" field="nome" fontSize="18" exemplo="Nome da magia" margins="{bottom=8, right=6}"/>
+			<layout name="aedPopMagBotoes" align="bottom" height="40" margins="{top=6, right=6}">
+				<aedBotao id="MagiaChat" align="left" width="246" text="Enviar descrição ao chat" acao="Aedrim.magiaNoChat(self.popAedMagia:getNodeObject());"/>
+				<aedBotao id="MagiaConc" align="right" width="246" text="Concentrar nesta magia / parar" acao="Aedrim.concentra(self.popAedMagia:getNodeObject()); Aedrim.mostraMarcasMagia(self.popAedMagia);"/>
+			</layout>
+			<scrollBox name="aedRolPopMag" align="client">
+				<layout name="aedPopMagMarcas" align="top" height="30" margins="{right=14, bottom=4}">
+					<aedMarcaTexto id="PopConc" width="130" text="Concentração" hint="A magia pede concentração" acao="Aedrim.alternaMarcaMagia(self.popAedMagia, 'concentra');"/>
+					<aedMarcaTexto id="PopRitual" width="200" text="Pode ser feita como ritual" hint="Conjurar como ritual leva 10 minutos a mais e não gasta espaço" acao="Aedrim.alternaMarcaMagia(self.popAedMagia, 'ritual');"/>
+				</layout>
+				<flowLayout name="aedPopMagLin" align="top" height="156" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{right=14}">
+					<aedCampo id="PopMagTempo" text="Tempo de conjuração" field="tempoDeFormulacao" min="150" max="240"/>
+					<aedCampo id="PopMagAlc" text="Alcance" field="alcance" min="150" max="240"/>
+					<aedCampo id="PopMagComp" text="Componentes" field="componentes" min="150" max="240"/>
+					<aedCampo id="PopMagDur" text="Duração" field="duracao" min="150" max="240"/>
+					<aedOpcoes id="PopMagAtq" text="Ataque" field="ataque" min="150" max="240" items="{'Sem ataque', 'Corpo a corpo', 'À distância'}" values="{'Sem ataque', 'Ataque Corpo-a-Corpo', 'Ataque a Distância'}"/>
+					<aedOpcoes id="PopMagRes" text="Resistência" field="resistencia" min="150" max="240" items="{'Nenhuma', 'Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma'}" values="{'Nenhum', 'Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma'}"/>
+					<aedOpcoes id="PopMagOrigem" text="Conjuração usada" field="origem" min="150" max="240" items="{'Principal'}" values="{''}"/>
+				</flowLayout>
+				<layout name="aedPopMagTitEf" align="top" height="34" margins="{right=14, top=4, bottom=4}">
+					<aedBotao id="NovaCura" align="right" width="84" fontSize="13" margins="{top=3, bottom=3, left=6}" text="+ Cura" acao="Aedrim.novoEfeito(self.aedListaEfeitos:append(), true);"/>
+					<aedBotao id="NovoDano" align="right" width="84" fontSize="13" margins="{top=3, bottom=3}" text="+ Dano" hint="Cada linha é rolada separada" acao="Aedrim.novoEfeito(self.aedListaEfeitos:append(), false);"/>
+					<label name="aedPopMagRotEf" align="client" text="Dano e cura" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+				</layout>
+				<recordList name="aedListaEfeitos" align="top" height="10" field="efeitos" templateForm="frmAedEfeito" autoHeight="true" minHeight="6" hitTest="false" margins="{right=14}"/>
+				<aedRotulo id="PopMagDesc" text="Descrição" horz="leading"/>
+				<rectangle name="aedCxPopMagDesc" align="top" height="220" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{right=14}" padding="{left=6, right=2, top=4, bottom=4}">
+					<textEditor name="aedTxtPopMagDesc" align="client" field="descricao" transparent="true" fontFamily="Source Sans 3" fontSize="15" fontColor="#EFE6D8"/>
+				</rectangle>
+			</scrollBox>
+		</rectangle>
+	</popup>
+	<scrollBox name="aedRolMagias" align="client">
+		<flowLayout name="aedFluMagias" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
+			<template name="aedCirculo">
+				<flowPart name="aedParteMagias$(n)" minWidth="300" maxWidth="420" height="120" margins="{left=6, right=6, top=6, bottom=6}">
+					<rectangle name="aedCartaoMagias$(n)" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+						<layout name="aedTitMagias$(n)" align="top" height="30" margins="{bottom=6}">
+							<rectangle name="aedTitMarcaMagias$(n)" align="left" width="4" color="#D2384F" xradius="2" yradius="2" margins="{top=5, bottom=5, right=8}"/>
+							<aedBotao id="NovoMagias$(n)" align="right" width="96" fontSize="13" margins="{top=2, bottom=2}" text="+ Magia" acao="self.aedListaMagias$(n):append();"/>
+							<label name="aedTitTextoMagias$(n)" align="client" text="$(n)º círculo" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+						</layout>
+						<layout name="aedLinEsp$(n)" align="top" height="34" margins="{bottom=6}">
+							<aedCaixa id="EspTotal$(n)" align="right" width="44" field="magias.espacosTotais$(n)" exemplo="0" hint="Total de espaços" margins="{left=4, top=2, bottom=2}"/>
+							<label name="aedRotEsp$(n)" align="right" width="38" text="Total" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
+							<label name="aedGastaEsp$(n)" align="left" width="30" text="−" hint="Gastar um espaço" fontSize="20" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
+								<event name="onClick">Aedrim.espaco(sheet, $(n), 1);</event>
+							</label>
+							<label name="aedValEsp$(n)" align="left" width="76" text="—" hint="Espaços que restam" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
+							<label name="aedVoltaEsp$(n)" align="left" width="30" text="+" hint="Devolver um espaço" fontSize="20" fontColor="#6FBF80" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
+								<event name="onClick">Aedrim.espaco(sheet, $(n), -1);</event>
+							</label>
+							<dataLink name="aedLinkEsp$(n)" fields="{'magias.espacosTotais$(n)', 'magias.espacosGastos$(n)'}">
+								<event name="onChange">self.aedValEsp$(n):setText(Aedrim.textoEspacos(sheet, $(n)));</event>
+							</dataLink>
+						</layout>
+						<recordList name="aedListaMagias$(n)" align="top" height="10" field="magias.magias.nivel$(n)" templateForm="frmAedMagia" autoHeight="true" minHeight="10" hitTest="false">
+							<event name="onResize">self.aedParteMagias$(n):setHeight(self.aedListaMagias$(n):getHeight() + 102);</event>
+							<event name="onCompare">return Utils.compareStringPtBr(nodeA.nome or '', nodeB.nome or '');</event>
+						</recordList>
+					</rectangle>
+				</flowPart>
+			</template>
+
+			<flowLayout name="aedFaixaMagia" minWidth="300" maxWidth="1290" height="52" margins="{left=6, right=6}" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+				<aedCampo id="ClasseConj" text="Classe conjuradora" field="magias.classeConjuradora" min="150" max="260"/>
+				<aedOpcoes id="HabConj" text="Habilidade" field="magias.habilidadeDeConjuracao" min="130" max="200" items="{'', 'Inteligência', 'Sabedoria', 'Carisma'}" values="{'', 'int', 'sab', 'car'}"/>
+				<aedValor id="CDMagia" text="CD das magias" field="magias.cdDaMagia" min="110" max="160"/>
+				<aedValor id="AtqMagia" text="Ataque mágico" field="magias.bonusAtaqueSTR" min="110" max="160"/>
+				<aedCampo id="CDExtra" text="CD extra" field="magias.cdExtra" min="80" max="120" exemplo="0"/>
+				<aedCampo id="AtqExtra" text="Ataque extra" field="magias.ataqueExtra" min="80" max="120" exemplo="0"/>
+				<flowPart name="aedParteUsoPacto" minWidth="120" maxWidth="180" height="48" margins="{left=3, right=3, bottom=4}">
+					<aedRotulo id="UsoPacto" text="Magia de Pacto"/>
+					<rectangle name="aedCxUsoPacto" align="client" color="#2A2230" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
+					<label name="aedGastaUsoPacto" align="left" width="28" text="−" hint="Gastar um" fontSize="20" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
+						<event name="onClick">Aedrim.pacto(sheet, 1);</event>
+					</label>
+					<label name="aedVoltaUsoPacto" align="right" width="28" text="+" hint="Devolver um" fontSize="20" fontColor="#6FBF80" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
+						<event name="onClick">Aedrim.pacto(sheet, -1);</event>
+					</label>
+					<label name="aedValUsoPacto" align="client" text="—" hint="O que resta" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
+					</rectangle>
+				</flowPart>
+				<aedCampo id="PactoTotal" text="Espaços de pacto" field="magias.pactoTotal" min="104" max="140" exemplo="0" hint="Quantos espaços de Magia de Pacto o Bruxo tem"/>
+				<aedCampo id="PactoNivel" text="Nível do pacto" field="magias.pactoNivel" min="104" max="140" exemplo="1" hint="Nível máximo: todos os espaços de pacto são deste círculo"/>
+				<aedCampo id="Pontos" text="Pontos / Ki" field="magias.spKi" min="80" max="120" exemplo="0"/>
+			</flowLayout>
+			<dataLink name="aedLinkBruxo" fields="{'classeENivel', 'magias.classeConjuradora'}">
+				<event name="onChange">if sheet then Aedrim.preparaPacto(sheet); Aedrim.mostraPacto(sheet, self); end;</event>
+			</dataLink>
+			<dataLink name="aedLinkPacto" fields="{'magias.pactoTotal', 'magias.pactoGastos'}">
+				<event name="onChange">Aedrim.mostraPacto(sheet, self);</event>
+			</dataLink>
+			<flowLineBreak name="aedQuebraM"/>
+
+			<!-- Três colunas: cada uma cresce sozinha, sem abrir buracos ao lado de uma lista longa -->
+			<flowLayout name="aedColunaM1" minWidth="312" maxWidth="432" height="300" autoHeight="true" maxControlsPerLine="1" horzAlign="center" vertAlign="leading" lineSpacing="0">
+				<flowPart name="aedParteSecundarias" minWidth="300" maxWidth="420" height="120" margins="{left=6, right=6, top=6, bottom=6}">
+					<rectangle name="aedCartaoSecundarias" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+						<layout name="aedTitSecundarias" align="top" height="30" margins="{bottom=6}">
+							<rectangle name="aedTitMarcaSecundarias" align="left" width="4" color="#D2384F" xradius="2" yradius="2" margins="{top=5, bottom=5, right=8}"/>
+							<aedBotao id="NovaSecundaria" align="right" width="104" fontSize="13" margins="{top=2, bottom=2}" text="+ Conjuração" hint="De talento, traço de raça, item... com atributo próprio" acao="Aedrim.novaSecundaria(self.aedListaSecundarias:append());"/>
+							<label name="aedTitTextoSecundarias" align="client" text="Secundárias" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+						</layout>
+						<recordList name="aedListaSecundarias" align="top" height="10" field="magias.secundarias" templateForm="frmAedSecundaria" autoHeight="true" minHeight="10" hitTest="false">
+							<event name="onResize">self.aedParteSecundarias:setHeight(self.aedListaSecundarias:getHeight() + 62);</event>
+						</recordList>
+					</rectangle>
+				</flowPart>
+				<flowPart name="aedParteMagias0" minWidth="300" maxWidth="420" height="120" margins="{left=6, right=6, top=6, bottom=6}">
+					<rectangle name="aedCartaoMagias0" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+						<layout name="aedTitMagias0" align="top" height="30" margins="{bottom=6}">
+							<rectangle name="aedTitMarcaMagias0" align="left" width="4" color="#D2384F" xradius="2" yradius="2" margins="{top=5, bottom=5, right=8}"/>
+							<aedBotao id="NovoMagias0" align="right" width="96" fontSize="13" margins="{top=2, bottom=2}" text="+ Truque" acao="self.aedListaMagias0:append();"/>
+							<label name="aedTitTextoMagias0" align="client" text="Truques" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+						</layout>
+						<recordList name="aedListaMagias0" align="top" height="10" field="magias.magias.nivel0" templateForm="frmAedMagia" autoHeight="true" minHeight="10" hitTest="false">
+							<event name="onResize">self.aedParteMagias0:setHeight(self.aedListaMagias0:getHeight() + 62);</event>
+							<event name="onCompare">return Utils.compareStringPtBr(nodeA.nome or '', nodeB.nome or '');</event>
+						</recordList>
+					</rectangle>
+				</flowPart>
+				<aedCirculo n="1"/>
+			</flowLayout>
+			<flowLayout name="aedColunaM2" minWidth="312" maxWidth="432" height="300" autoHeight="true" maxControlsPerLine="1" horzAlign="center" vertAlign="leading" lineSpacing="0">
+				<aedCirculo n="2"/>
+				<aedCirculo n="3"/>
+				<aedCirculo n="4"/>
+			</flowLayout>
+			<flowLayout name="aedColunaM3" minWidth="312" maxWidth="432" height="300" autoHeight="true" maxControlsPerLine="1" horzAlign="center" vertAlign="leading" lineSpacing="0">
+				<aedCirculo n="5"/>
+				<aedCirculo n="6"/>
+				<aedCirculo n="7"/>
+				<aedCirculo n="8"/>
+				<aedCirculo n="9"/>
+			</flowLayout>
+		</flowLayout>
+	</scrollBox>
+</layout>

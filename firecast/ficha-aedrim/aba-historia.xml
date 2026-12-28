@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aba História: retrato, personalidade, história e aliados. -->
+<scrollBox name="aedRolHistoria" align="client">
+	<flowLayout name="aedFluHistoria" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
+		<template name="aedAlma">
+			<aedRotulo id="$(id)" text="$(text)" horz="leading"/>
+			<rectangle name="aedCx$(id)" align="top" height="86" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{bottom=8}" padding="{left=6, right=2, top=2, bottom=2}">
+				<textEditor name="aedTxt$(id)" align="client" field="$(field)" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8"/>
+			</rectangle>
+		</template>
+
+		<flowPart name="aedParteRetrato" minWidth="300" maxWidth="420" height="516" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartaoRetrato" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<aedTitulo id="Retrato" text="Aparência"/>
+				<rectangle name="aedMolduraRetrato" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" padding="{left=4, right=4, top=4, bottom=4}">
+					<image name="aedRetrato" align="client" field="imagens.aparencia" style="proportional" editable="true" showProgress="false" animate="true" hint="Clique para escolher a imagem"/>
+				</rectangle>
+				<flowLayout name="aedLinAparencia" align="bottom" height="156" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=8}">
+					<aedCampo id="Apidade" text="Idade" field="caracteristicas.idade" min="110"/>
+					<aedCampo id="Apaltura" text="Altura" field="caracteristicas.altura" min="110"/>
+					<aedCampo id="Appeso" text="Peso" field="caracteristicas.peso" min="110"/>
+					<aedCampo id="Apolhos" text="Olhos" field="caracteristicas.olhos" min="110"/>
+					<aedCampo id="Appele" text="Pele" field="caracteristicas.pele" min="110"/>
+					<aedCampo id="Apcabelo" text="Cabelo" field="caracteristicas.cabelo" min="110"/>
+				</flowLayout>
+			</rectangle>
+		</flowPart>
+
+		<flowPart name="aedParteAlma" minWidth="300" maxWidth="420" height="516" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartaoAlma" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<aedTitulo id="Alma" text="Personalidade"/>
+				<aedAlma id="Personalidade" text="Traços de personalidade" field="caracteristicas.tracosPersonalidade"/>
+				<aedAlma id="Ideais" text="Ideais" field="caracteristicas.ideais"/>
+				<aedAlma id="Vinculos" text="Vínculos" field="caracteristicas.vinculos"/>
+				<aedAlma id="Fraquezas" text="Fraquezas" field="caracteristicas.fraquezas"/>
+			</rectangle>
+		</flowPart>
+
+		<aedTexto id="Idiomas" text="Idiomas" field="idiomas" max="420" height="516"/>
+		<flowLineBreak name="aedQuebraH1"/>
+		<aedTextoRico id="Historia" text="História" no="historia" simples="texto" rico="texto2" liga="usarEditorFancy" max="850" height="420"/>
+		<flowPart name="aedParteAliados" minWidth="300" maxWidth="420" height="420" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartaoAliados" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<aedTitulo id="Aliados" text="Aliados e organizações"/>
+				<aedRotulo id="Faccao" text="Facção" horz="leading"/>
+				<aedCaixa id="Faccao" align="top" height="32" field="aliados.faccao.nome" horz="leading" margins="{bottom=8}"/>
+				<rectangle name="aedMolduraFaccao" align="right" width="130" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{left=8}" padding="{left=4, right=4, top=4, bottom=4}">
+					<image name="aedSimbolo" align="client" field="aliados.faccao.simbolo" style="proportional" editable="true" showProgress="false" hint="Símbolo da facção"/>
+				</rectangle>
+				<rectangle name="aedCxAliados" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" padding="{left=6, right=2, top=4, bottom=4}">
+					<textEditor name="aedTxtAliados" align="client" field="aliados.aliadosEOrganizacoes" transparent="true" fontFamily="Source Sans 3" fontSize="15" fontColor="#EFE6D8"/>
+				</rectangle>
+			</rectangle>
+		</flowPart>
+	</flowLayout>
+</scrollBox>

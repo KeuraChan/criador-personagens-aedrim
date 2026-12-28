@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aba Exportar/Importar: troca de ficha com o site criador. -->
+<scrollBox name="aedRolSite" align="client">
+	<flowLayout name="aedFluSite" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
+		<flowPart name="aedParteDoSite" minWidth="300" maxWidth="640" height="258" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartaoDoSite" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<aedTitulo id="DoSite" text="Do site para a ficha"/>
+				<aedBotao id="Colar" text="Colar do site" cor="#9E1F32" borda="#9E1F32" height="42" hint="Usa o XML copiado no site, sem arquivo" acao="Aedrim.colarDoSite(sheet, self);"/>
+				<aedBotao id="Importar" text="Importar arquivo XML" height="42" hint="Abre o XML exportado pelo site" acao="Aedrim.importarArquivo(sheet, self);"/>
+				<aedBotao id="Desfazer" text="Desfazer importação" height="42" hint="Volta ao que era antes da última importação" acao="Aedrim.desfazer(sheet, self);"/>
+				<label name="aedAjudaA" align="top" height="44" margins="{top=8}" text="No site: Exportar &gt; Copiar para o Firecast." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+			</rectangle>
+		</flowPart>
+
+		<flowPart name="aedParteParaSite" minWidth="300" maxWidth="640" height="258" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartaoParaSite" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<aedTitulo id="ParaSite" text="Da ficha para o site"/>
+				<aedBotao id="Copiar" text="Copiar para o site" cor="#9E1F32" borda="#9E1F32" height="42" hint="Copia o XML para colar no site" acao="Aedrim.copiarParaSite(sheet);"/>
+				<aedBotao id="Exportar" text="Exportar arquivo XML" height="42" hint="Salva a ficha para abrir no site" acao="Aedrim.exportarArquivo(sheet);"/>
+				<label name="aedAjudaB" align="top" height="44" margins="{top=8}" text="No site: Colar XML em vez de abrir arquivo." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+			</rectangle>
+		</flowPart>
+
+		<flowPart name="aedParteBarras" minWidth="300" maxWidth="640" height="258" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartaoBarras" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<aedTitulo id="Barras" text="Barras do jogador na mesa"/>
+				<flowLayout name="aedLinBarras" align="top" height="52" horzAlign="center" vertAlign="leading">
+					<aedOpcoes id="BarraPV" text="PV" field="barraPV" min="130" max="600" items="{'1ª barra', '2ª barra', '3ª barra', '4ª barra', 'Não enviar'}" values="{'1', '2', '3', '4', 'nao'}"/>
+					<aedOpcoes id="BarraXP" text="XP" field="barraXP" min="130" max="600" items="{'Automática', '1ª barra', '2ª barra', '3ª barra', '4ª barra', 'Não enviar'}" values="{'auto', '1', '2', '3', '4', 'nao'}"/>
+				</flowLayout>
+				<aedBotao id="MandaBarras" text="Atualizar barras agora" height="42" hint="Manda o atual e o máximo de PV e XP para as barras" acao="Aedrim.mandaBarras(sheet);"/>
+				<label name="aedAjudaBarras" align="top" height="44" margins="{top=8}" text="O atual e o máximo vão sozinhos quando você muda PV ou XP." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+			</rectangle>
+		</flowPart>
+
+		<flowPart name="aedParteComo" minWidth="300" maxWidth="1290" height="300" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartaoComo" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<aedTitulo id="Como" text="Como funciona a importação"/>
+				<label name="aedSub1" align="top" height="22" text="Atualizar" fontFamily="Source Sans 3" fontStyle="bold" fontSize="15" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+				<label name="aedAjuda1" align="top" height="44" margins="{bottom=8}" text="Traz tudo do arquivo e mantém PV, espaços gastos e recursos da sessão." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+				<label name="aedSub2" align="top" height="22" text="Substituir" fontFamily="Source Sans 3" fontStyle="bold" fontSize="15" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+				<label name="aedAjuda2" align="top" height="44" margins="{bottom=8}" text="Usa os valores do arquivo, como num personagem novo." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+				<label name="aedSub3" align="top" height="22" text="O que nunca se perde" fontFamily="Source Sans 3" fontStyle="bold" fontSize="15" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+				<label name="aedAjuda3" align="top" height="44" margins="{bottom=8}" text="Retrato, aliados e os textos do editor rico, que só existem no Firecast." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+			</rectangle>
+		</flowPart>
+	</flowLayout>
+</scrollBox>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aba Traços: o que o personagem sabe fazer. -->
+<scrollBox name="aedRolTracos" align="client">
+	<flowLayout name="aedFluTracos" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
+		<aedTexto id="TxtClasse" text="Classe e proficiências" field="caracteristicas.caracteristicasClasse" height="440"/>
+		<aedTexto id="TxtRaca" text="Raça" field="caracteristicas.caracteristicasRaca" height="440"/>
+		<flowLineBreak name="aedQuebraT"/>
+		<aedTexto id="TxtTalentos" text="Talentos" field="caracteristicas.caracteristicasTalentos" height="380"/>
+		<aedTexto id="TxtTracos" text="Antecedente, devoção e outros" field="caracteristicas.caracteristicasETracoes" height="380"/>
+	</flowLayout>
+</scrollBox>
