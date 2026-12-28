@@ -525,6 +525,12 @@ local function devolveEspacos(sheet)
 	end;
 end;
 
+--- Refaz a posição e a altura dos flowLayouts, de dentro para fora. O Firecast não faz isso sozinho quando um
+--- flowPart aparece ou some; os plugins oficiais também chamam needRealign depois de mudar a visibilidade.
+local function rearruma(...)
+	for _, flow in ipairs({...}) do flow:needRealign(); end;
+end;
+
 -- ---------------------------------------------------------------- Magia de Pacto (Bruxo)
 -- Os espaços do pacto são todos do mesmo círculo (magias.pactoNivel), voltam no descanso curto e servem para
 -- qualquer magia do personagem, até as de outra classe.
@@ -563,11 +569,14 @@ function Aedrim.preparaPacto(sheet)
 	end;
 	m.pactoTotal = tostring(total); m.pactoNivel = tostring(circulo); m.pactoAuto = nivel;
 end;
---- Escreve o contador do pacto. O bloco fica sempre à vista: mostrar o nível e o contador só com espaços falhou no Firecast.
+--- "Espaços de pacto" fica sempre à vista, com qualquer classe; com 0 ou vazio, o nível e o contador somem.
 function Aedrim.mostraPacto(sheet, form)
 	if sheet == nil then return; end;
 	local total = sheet.magias and int(sheet.magias.pactoTotal) or 0;
-	if sheet.magias and vazio(sheet.magias.pactoNivel) then sheet.magias.pactoNivel = "1"; end; -- senão a lista ficaria em branco
+	form.aedPartePactoNivel:setVisible(total > 0);
+	form.aedParteUsoPacto:setVisible(total > 0);
+	rearruma(form.aedFaixaMagia, form.aedFluMagias);
+	if total > 0 and vazio(sheet.magias.pactoNivel) then sheet.magias.pactoNivel = "1"; end; -- senão a lista ficaria em branco
 	form.aedValUsoPacto:setText(total > 0 and math.max(0, total - int(sheet.magias.pactoGastos)) .. " de " .. total or "—");
 end;
 --- delta = 1 gasta um espaço de pacto; delta = -1 devolve.
@@ -632,6 +641,7 @@ function Aedrim.mostraDadosDeVida(sheet, form)
 			form["aedValDV" .. i]:setText((x.total - x.gastos) .. " de " .. x.total);
 		end;
 	end;
+	rearruma(form.aedLinDV);
 end;
 --- Os sinais − e + do quadro: gasta (1) ou devolve (-1) um dado sem rolar.
 function Aedrim.dadoDeVida(sheet, i, delta)
@@ -792,6 +802,7 @@ function Aedrim.abre(form, aba)
 		form["aedAbaLinha" .. id]:setVisible(ativa);
 		form["aedAbaTexto" .. id]:setFontColor(ativa and "#FFFFFF" or "#B3A8A6");
 	end;
+	if aba == "Magias" then rearruma(form.aedFaixaMagia, form.aedFluMagias); end; -- o pacto pode ter mudado com a aba fechada
 end;
 
 --- Nome, raça, classe, PV e CA aparecem no cabeçalho em todas as abas.
@@ -1416,6 +1427,7 @@ function Aedrim.mostraEfeito(e, form)
 	local truque = Aedrim.nivelDaMagia(magia) == 0;
 	form.aedRotEfExtra:setText(truque and "5º, 11º e 17º nível" or "Por círculo acima");
 	form.aedParteEfCada:setVisible(not truque);
+	rearruma(form.aedLinCampos);
 	-- Cura não tem tipo de dano: o campo fica no lugar, apagado e sem edição.
 	form.aedEdtEfTipo:setEnabled(not cura);
 	form.aedParteEfTipo:setOpacity(cura and 0.35 or 1);
