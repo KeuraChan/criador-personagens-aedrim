@@ -1825,7 +1825,8 @@ const pactoSoBruxo = f => { const l = classesDaFicha(f).filter(x => conjuradorTi
  */
 function pactoDaFicha(f) {
   const l = classesDaFicha(f), b = l.find(x => x.c.id === 'bruxo');
-  if (!b) return null;
+  // Sem Bruxo: vale o pacto que veio da Ficha de Aedrim (lá qualquer classe pode ter "Espaços de pacto", pedido de Keura).
+  if (!b) { const p = f.pacto; return p && Number(p.total) > 0 ? { total: Number(p.total), nivel: Math.max(1, Number(p.nivel) || 1), gastos: Number(p.gastos) || 0, puro: false } : null; }
   const t = infoNivel(b.c, b.sc, b.nivel), puro = pactoSoBruxo(f);
   if (puro) {
     const e = espacosDaFicha(f), nivel = e[t.maxCirculo - 1] ? t.maxCirculo : e.reduce((m, q, i) => q ? i + 1 : m, 0);
@@ -2779,7 +2780,7 @@ function aplicarLevelUp(f) {
   // 6. magias: troca as linhas geradas e mantém as anotações do jogador; espaços pela regra de multiclasse
   const notas = String(f.magias || '').split('\n').filter(l => l.trim() && !magiasAntes.has(l) && !l.startsWith('Espaços de magia'));
   f.magias = linhasMagiasGeradas(f).concat(notas).join('\n');
-  delete f.pacto; // o pacto da multiclasse também volta à tabela
+  if (classesDaFicha(f).some(x => x.c.id === 'bruxo')) delete f.pacto; // o pacto da multiclasse volta à tabela; sem Bruxo, o pacto da ficha fica
   f.espacos = espacosCalculados(f); // subir de nível volta à tabela da classe (multiclasse incluída)
   const cp = classeDaFicha(f); f.maxCirculo = cp ? infoNivel(cp, subDaFicha(f, cp), nivelPrincipal(f)).maxCirculo : f.maxCirculo;
   const hab = c.conjuracao || (sc?.conjuracao && k >= c.nivelSub ? sc.conjuracao : '');
