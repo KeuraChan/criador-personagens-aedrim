@@ -1076,6 +1076,7 @@ function telaInicio() {
         <label class="btn grande" for="arquivo" style="margin:0;font-weight:600">Importar ficha (XML)<small>Abra um arquivo exportado por este criador.</small></label>
         <input type="file" id="arquivo" accept=".xml,text/xml,application/xml" hidden>
         <button type="button" class="btn" id="colar">Colar XML em vez de abrir arquivo</button>
+        <button type="button" class="btn grande" id="inicio-ficha-fc">⬇ Baixar a Ficha de Aedrim para o Firecast<small>O plugin da ficha, com o passo a passo para instalar.</small></button>
       </div>
       ${versaoHTML()}
     </div>
@@ -2854,6 +2855,7 @@ document.addEventListener('click', ev => {
   // Escolher uma opção do menu Exportar fecha o menu.
   if (t.closest('.menu-itens') && $('#menu-exp')) $('#menu-exp').open = false;
   if (t.dataset.ir) return ir(t.dataset.ir);
+  if (t.id === 'inicio-ficha-fc' || t.closest('#inicio-ficha-fc')) return abrirDownloadFicha(); // pedido de Keura: o download também na página inicial
   if (t.id === 'novo') { E = novoEstado(); E.passo = 'raca'; salvar(); return render(); }
   if (t.id === 'continuar') return ir(E.ficha ? 'ficha' : (PASSOS.slice(1, 8).find(p => pendencias(p.id).length)?.id || 'detalhes'));
   if (t.id === 'colar') {
