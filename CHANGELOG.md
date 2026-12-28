@@ -13,6 +13,7 @@ Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação 
 - Ficha: bônus próprio em cada teste de resistência.
 - Formato 4 do XML da Ficha de Aedrim (ficha 1.8.0): dados de vida gastos por tipo, recursos de classe e bônus de cada resistência. Os formatos 1, 2 e 3 continuam valendo. No XML da ficha D&D 5e, os dados de vida e os recursos vão como contadores e também voltam ao site.
 - Ficha: ajuste do PV máximo para magias e efeitos (+5, -10 ou =40), que vai e volta nos dois XML. Apagar o ajuste traz de volta o máximo original.
+- Monge: Chi (2º nível) separado de Defesa Sem Armadura. Guardião: saiu um título solto em Espaços de Magia.
 - LVL UP: quem é só Bruxo não perde mais os espaços de magia ao subir de nível.
 - Ficha: Bruxo multiclasse mostra os espaços de Magia de Pacto no quadro de espaços.
 - Ficha: bônus próprio ao lado de cada perícia e aviso "(concentração)" nas magias.
