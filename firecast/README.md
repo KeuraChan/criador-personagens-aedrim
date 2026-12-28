@@ -3,7 +3,7 @@
 Plugin com o nosso modelo de ficha. O visual é o do site, com oito abas próprias: Personagem, Combate, Magias, Traços, Inventário, História, Anotações e Exportar/Importar. Os campos têm os mesmos nomes da ficha D&D 5e oficial do Firecast, então os personagens dela podem ser importados aqui.
 
 ## Instalar
-Abra o `Ficha-de-Aedrim.rpk` com o Firecast. Ao criar um personagem, escolha o modelo **Ficha de Aedrim**. Os personagens que já usam a ficha D&D 5e não mudam; para trazer um deles, exporte o XML de lá e importe na aba Exportar/Importar.
+Abra o `Ficha-de-Aedrim.rpk` com o Firecast. Ao criar um personagem, escolha o modelo **Ficha D&D 5e (Custom) -Keura** (na lista de plugins, ele se chama Ficha de Aedrim). Os personagens que já usam a ficha D&D 5e não mudam; para trazer um deles, exporte o XML de lá e importe na aba Exportar/Importar.
 
 ## Troca com o site
 - Do site para a ficha: **Exportar > Copiar para o Firecast** e, na ficha, **Colar do site** (ou o arquivo XML).

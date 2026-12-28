@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Ficha de Aedrim: cabeçalho e navegação próprios, com uma página por aba. A lógica fica em aedrim.lua. -->
-<form dataType="br.com.aedrim.ficha5e" formType="sheetTemplate" title="Ficha de D&amp;D 5e" description="Ficha de D&amp;D 5e, com importar e exportar" name="frmAedrim" theme="dark" cacheMode="time">
+<form dataType="br.com.aedrim.ficha5e" formType="sheetTemplate" title="Ficha D&amp;D 5e (Custom) -Keura" description="Ficha de D&amp;D 5e, com importar e exportar" name="frmAedrim" theme="dark" cacheMode="time">
 	<import file="estilo.xml"/>
 	<script>
 		require("common.lua");
