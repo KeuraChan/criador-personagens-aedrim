@@ -54,7 +54,7 @@
 	</popup>
 	<template name="aedDado">
 		<flowPart name="aedParteDado$(id)" minWidth="42" maxWidth="64" height="46">
-			<rectangle name="aedDado$(id)" align="client" color="#2A1A24" strokeColor="#E5566B" strokeSize="1" xradius="8" yradius="8" margins="{left=2, right=2}" padding="{left=3, right=3, top=3, bottom=3}" hitTest="true" cursor="handPoint" hint="Clique rola 1d$(id). Botão direito pergunta quantos dados e o bônus.">
+			<rectangle name="aedDado$(id)" align="client" color="#17121B" hitTest="true" cursor="handPoint" hint="Clique rola 1d$(id). Botão direito pergunta quantos dados e o bônus.">
 				<image name="aedImgDado$(id)" align="client" src="imagens/d$(id).png" style="proportional" hitTest="false"/>
 				<event name="onClick">Aedrim.rolaDado(sheet, $(id), true);</event>
 				<event name="onMenu">Aedrim.rolaDado(sheet, $(id), false);</event>

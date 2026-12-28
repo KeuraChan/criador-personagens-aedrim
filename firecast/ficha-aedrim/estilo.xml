@@ -5,7 +5,7 @@
   carmim #9E1F32 (botões) e #D2384F (destaques).
   Os botões são retângulos clicáveis: o conteúdo leva hitTest="false" para o clique chegar ao retângulo.
   Tudo que se clica tem contorno: caixa vermelha (#9E1F32, contorno #E5566B) para rolagens e dano; caixa cinza (#3A2F42, contorno
-  #7A6884) faz o resto. Apagar, detalhes e concentração, nos itens de lista, ficam sem contorno. Valor só de leitura não leva contorno, e campo de digitar é escuro com linha discreta.
+  #7A6884) faz o resto. Apagar, detalhes e concentração, nos itens de lista, e os dados d4 a d100 ficam sem contorno. Valor só de leitura não leva contorno, e campo de digitar é escuro com linha discreta.
 -->
 <group>
 	<!-- Título de cartão -->
