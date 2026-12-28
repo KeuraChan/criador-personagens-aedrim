@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Peças visuais da Ficha de Aedrim, com a identidade do site (Cinzel, Source Sans 3, preto-violeta, osso e carmim).
+  Cores: fundo #141017 · cartão #1E1823 · peça #2A2230 · linha #3A3040 · texto #EFE6D8 · apagado #B3A8A6 ·
+  carmim #9E1F32 (botões) e #D2384F (destaques).
+  Os botões são retângulos clicáveis: o conteúdo leva hitTest="false" para o clique chegar ao retângulo.
+-->
+<group>
+	<!-- Título de cartão -->
+	<template name="aedTitulo">
+		<layout name="aedTit$(id)" align="top" height="30" margins="{bottom=6}">
+			<rectangle name="aedTitMarca$(id)" align="left" width="4" color="#D2384F" xradius="2" yradius="2" margins="{top=5, bottom=5, right=8}"/>
+			<label name="aedTitTexto$(id)" align="client" text="$(text)" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+		</layout>
+	</template>
+
+	<!-- Botão de largura toda. cor="#9E1F32" para a ação principal. -->
+	<template name="aedBotao">
+		<rectangle name="aedBtn$(id)" align="$(align or 'top')" width="$(width or 100)" height="$(height or 34)" color="$(cor or '#2A2230')" strokeColor="$(borda or '#4A3E52')" strokeSize="1" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="$(hint or '')" margins="$(margins or '{top=3, bottom=3}')">
+			<label name="aedBtnTexto$(id)" align="client" text="$(text)" fontFamily="Source Sans 3" fontStyle="bold" fontSize="$(fontSize or 14)" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
+			<event name="onClick"><![CDATA[$(acao)]]></event>
+		</rectangle>
+	</template>
+
+	<!-- Botão dentro de uma linha que se divide por igual -->
+	<template name="aedBotaoFlex">
+		<flowPart name="aedFlex$(id)" minWidth="$(min or 80)" maxWidth="600" height="$(altura or 38)" margins="{left=2, right=2}">
+			<aedBotao id="$(id)" align="client" text="$(text)" hint="$(hint or '')" cor="$(cor or '#2A2230')" borda="$(borda or '#4A3E52')" acao="$(acao)"/>
+		</flowPart>
+	</template>
+
+	<!-- Caixa de digitar, sem rótulo -->
+	<template name="aedCaixa">
+		<rectangle name="aedCx$(id)" align="$(align or 'client')" width="$(width or 60)" height="$(height or 30)" color="$(fundo or '#141017')" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="$(margins or '{}')">
+			<edit name="aedEdt$(id)" align="client" field="$(field)" type="$(tipo or 'text')" transparent="true" fontFamily="Source Sans 3" fontSize="$(fontSize or 15)" fontColor="#EFE6D8" vertTextAlign="center" horzTextAlign="$(horz or 'center')" textPrompt="$(exemplo or '')" hint="$(hint or '')" margins="{left=4, right=4}"/>
+		</rectangle>
+	</template>
+
+	<!-- Rótulo pequeno em cima de um campo -->
+	<template name="aedRotulo">
+		<label name="aedRot$(id)" align="top" height="16" text="$(text)" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="$(horz or 'center')" vertTextAlign="center" textTrimming="none" hitTest="false"/>
+	</template>
+
+	<!-- Campo com rótulo, para usar dentro de um flowLayout -->
+	<template name="aedCampo">
+		<flowPart name="aedParte$(id)" minWidth="$(min or 90)" maxWidth="$(max or 600)" height="$(altura or 48)" margins="{left=3, right=3, bottom=4}">
+			<aedRotulo id="$(id)" text="$(text)" horz="$(horz or 'center')"/>
+			<aedCaixa id="$(id)" field="$(field)" horz="$(horz or 'center')" fontSize="$(fontSize or 15)" exemplo="$(exemplo or '')" fundo="$(fundo or '#141017')" tipo="$(tipo or 'text')" hint="$(hint or '')"/>
+		</flowPart>
+	</template>
+
+	<!-- Valor calculado pela ficha (não se digita) -->
+	<template name="aedValor">
+		<flowPart name="aedParte$(id)" minWidth="$(min or 90)" maxWidth="$(max or 600)" height="$(altura or 48)" margins="{left=3, right=3, bottom=4}">
+			<aedRotulo id="$(id)" text="$(text)"/>
+			<rectangle name="aedCx$(id)" align="client" color="#2A2230" xradius="6" yradius="6">
+				<label name="aedVal$(id)" align="client" field="$(field)" fontFamily="Source Sans 3" fontStyle="bold" fontSize="$(fontSize or 16)" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center"/>
+			</rectangle>
+		</flowPart>
+	</template>
+
+	<!-- Lista de opções com rótulo -->
+	<template name="aedOpcoes">
+		<flowPart name="aedParte$(id)" minWidth="$(min or 110)" maxWidth="$(max or 600)" height="48" margins="{left=3, right=3, bottom=4}">
+			<aedRotulo id="$(id)" text="$(text)"/>
+			<rectangle name="aedCx$(id)" align="client" color="$(fundo or '#141017')" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
+				<comboBox name="aedCmb$(id)" align="client" field="$(field)" items="$(items or '{}')" values="$(values or '{}')" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" margins="{left=4, right=4}"/>
+			</rectangle>
+		</flowPart>
+	</template>
+
+	<!-- Marcador ligado/desligado desenhado com ○ e ● (o texto é atualizado por quem usa) -->
+	<template name="aedMarca">
+		<label name="$(nome)" align="left" width="$(width or 26)" text="○" fontSize="$(fontSize or 18)" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="$(hint or '')">
+			<event name="onClick"><![CDATA[$(acao)]]></event>
+		</label>
+	</template>
+
+	<!-- Cartão de texto longo -->
+	<template name="aedTexto">
+		<flowPart name="aedParte$(id)" minWidth="$(min or 300)" maxWidth="$(max or 640)" height="$(height or 300)" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartao$(id)" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<aedTitulo id="$(id)" text="$(text)"/>
+				<rectangle name="aedCx$(id)" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" padding="{left=6, right=2, top=4, bottom=4}">
+					<textEditor name="aedTxt$(id)" align="client" field="$(field)" transparent="true" fontFamily="Source Sans 3" fontSize="15" fontColor="#EFE6D8"/>
+				</rectangle>
+			</rectangle>
+		</flowPart>
+	</template>
+
+	<!-- Cartão de texto que também aceita o editor rico do Firecast (cores, imagens). no.liga guarda a escolha. -->
+	<template name="aedTextoRico">
+		<flowPart name="aedParte$(id)" minWidth="$(min or 300)" maxWidth="$(max or 640)" height="$(height or 300)" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartao$(id)" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<layout name="aedTit$(id)" align="top" height="30" margins="{bottom=6}">
+					<rectangle name="aedTitMarca$(id)" align="left" width="4" color="#D2384F" xradius="2" yradius="2" margins="{top=5, bottom=5, right=8}"/>
+					<aedBotao id="Rico$(id)" align="right" width="104" fontSize="12" margins="{top=3, bottom=3}" text="Editor rico" hint="Alterna entre o texto simples, que vai para o site, e o editor com cores e imagens, que fica só no Firecast" acao="Aedrim.alterna(sheet, '$(no)', '$(liga)');"/>
+					<label name="aedTitTexto$(id)" align="client" text="$(text)" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+				</layout>
+				<rectangle name="aedCx$(id)" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" padding="{left=6, right=2, top=4, bottom=4}">
+					<textEditor name="aedTxt$(id)" align="client" field="$(no).$(simples)" transparent="true" fontFamily="Source Sans 3" fontSize="15" fontColor="#EFE6D8"/>
+					<richEdit name="aedRico$(id)" align="client" field="$(no).$(rico)" backgroundColor="#141017" defaultFontColor="#EFE6D8" defaultFontSize="15" hideSelection="false" animateImages="true" visible="false"/>
+				</rectangle>
+				<dataLink name="aedLinkRico$(id)" field="$(no).$(liga)">
+					<event name="onChange">
+						if sheet then
+							local rico = Aedrim.ligado(sheet, '$(no)', '$(liga)');
+							self.aedRico$(id):setVisible(rico);
+							self.aedTxt$(id):setVisible(not rico);
+						end;
+					</event>
+				</dataLink>
+			</rectangle>
+		</flowPart>
+	</template>
+</group>

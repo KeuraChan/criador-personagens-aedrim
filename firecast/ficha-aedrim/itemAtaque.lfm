@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Um ataque da aba Combate -->
+<form name="frmAedAtaque" height="106" cacheMode="time">
+	<import file="estilo.xml"/>
+	<template name="aedIcone">
+		<label name="aedIco$(id)" align="right" width="28" text="$(text)" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="$(hint)">
+			<event name="onClick">$(acao)</event>
+		</label>
+	</template>
+
+	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=8}" padding="{left=8, right=8, top=6, bottom=4}">
+		<layout name="aedLinNome" align="top" height="30">
+			<rectangle name="aedRolaAtaque" align="left" width="78" color="#9E1F32" xradius="7" yradius="7" hitTest="true" cursor="handPoint" hint="Clique ataca e rola o dano (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
+				<label name="aedRolaAtaqueTexto" align="client" text="Atacar" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
+				<event name="onClick">Aedrim.ataque(sheet, true);</event>
+				<event name="onMenu">Aedrim.ataque(sheet, false);</event>
+			</rectangle>
+			<aedIcone id="Apagar" text="✕" hint="Apagar" acao="common.askForDelete(sheet);"/>
+			<aedIcone id="Detalhes" text="•••" hint="Propriedades, munição, imagem e opções de ataque" acao="Aedrim.detalhes(self, 'popAedAtaque');"/>
+			<edit name="aedEdtNome" align="client" field="nome" transparent="true" textPrompt="Nome do ataque" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=8, right=4}"/>
+		</layout>
+		<flowLayout name="aedLinCampos" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=4}">
+			<aedCampo id="Acerto" text="Acerto" field="ataque" min="56" max="280" exemplo="+0"/>
+			<aedCampo id="DanoItem" text="Dano" field="dano" min="60" max="280" exemplo="1d8"/>
+			<aedCampo id="Tipo" text="Tipo" field="tipo" min="56" max="280" exemplo="cortante"/>
+			<aedCampo id="Alcance" text="Alcance" field="alcance" min="50" max="280" exemplo="1,5 m"/>
+		</flowLayout>
+	</rectangle>
+	<!-- As rolagens consultam tabPropriedades (Duas Mãos, Distância...), que sai do texto -->
+	<dataLink name="aedLinkProp" field="propriedades">
+		<event name="onChange">if sheet then Aedrim.lePropriedades(sheet); end;</event>
+	</dataLink>
+</form>

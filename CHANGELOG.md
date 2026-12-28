@@ -3,7 +3,7 @@
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
 ## 1.0.16
-- Ficha de Aedrim para o Firecast (pasta `firecast/`): modelo de ficha próprio, com aba para trocar personagens com o site, dano, cura, descansos, espaços de magia, concentração e XP.
+- Ficha de Aedrim para o Firecast (pasta `firecast/`): modelo de ficha próprio, com o visual do site em sete abas, troca de personagens com o site, dano, cura, descansos, espaços de magia, concentração e XP.
 - XML simples da Ficha de Aedrim: "Copiar para o Firecast" e "XML da Ficha de Aedrim" no menu Exportar. O XML da ficha D&D 5e continua disponível.
 - Importação: multiclasse volta com o nível somado; ataques não perdem dano, tipo e propriedades ao ir e voltar do Firecast.
 

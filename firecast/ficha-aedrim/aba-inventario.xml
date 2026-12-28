@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aba Inventário: moedas, carga e equipamento. -->
+<scrollBox name="aedRolInventario" align="client">
+	<flowLayout name="aedFluInventario" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
+		<flowPart name="aedParteMoedas" minWidth="300" maxWidth="420" height="420" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartaoMoedas" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<aedTitulo id="Moedas" text="Moedas"/>
+				<flowLayout name="aedLinMoedas" align="top" height="128" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+					<aedCampo id="Moedapc" text="Cobre" field="equipamento.dinheiro.pc" min="96" altura="60" fontSize="20" exemplo="0"/>
+					<aedCampo id="Moedapp" text="Prata" field="equipamento.dinheiro.pp" min="96" altura="60" fontSize="20" exemplo="0"/>
+					<aedCampo id="Moedape" text="Electro" field="equipamento.dinheiro.pe" min="96" altura="60" fontSize="20" exemplo="0"/>
+					<aedCampo id="Moedapo" text="Ouro" field="equipamento.dinheiro.po" min="96" altura="60" fontSize="20" exemplo="0"/>
+					<aedCampo id="Moedapl" text="Platina" field="equipamento.dinheiro.pl" min="96" altura="60" fontSize="20" exemplo="0"/>
+				</flowLayout>
+				<aedTitulo id="Carga" text="Carga"/>
+				<flowLayout name="aedLinCarga" align="top" height="156" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+					<aedCampo id="Peso" text="Peso carregado (kg)" field="weight" min="130"/>
+					<aedValor id="Capacidade" text="Capacidade (kg)" field="weightCapacity" min="130"/>
+					<aedCampo id="Mochila" text="Capacidade extra (kg)" field="weightAdd" min="130" exemplo="0"/>
+					<aedValor id="Levantar" text="Empurra ou levanta (kg)" field="weightLift" min="130"/>
+					<aedOpcoes id="Tamanho" text="Tamanho" field="weightSize" min="130" items="{'Miúdo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Imenso'}" values="{'0.5', '1', '1.0', '2', '4', '8'}"/>
+				</flowLayout>
+			</rectangle>
+		</flowPart>
+
+		<aedTextoRico id="Equip" text="Equipamento" no="equipamento" simples="outros" rico="outros2" liga="outros_melhorado" min="300" max="850" height="640"/>
+	</flowLayout>
+</scrollBox>

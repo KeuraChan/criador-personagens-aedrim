@@ -2640,7 +2640,7 @@ document.addEventListener('click', ev => {
   else if (t.id === 'exp-aedrim') return baixar(nomeArquivo('xml'), xmlFirecast(E.ficha, window.FichaAedrim), 'application/xml');
   else if (t.id === 'ver-xml') {
     const x = xmlFirecast(E.ficha, window.FichaAedrim);
-    modal('Copiar para o Firecast', `<p class="nota">Copie este texto e, na aba Aedrim da Ficha de Aedrim do Firecast, clique em "Colar do site".</p><textarea id="xml-saida" style="min-height:260px" readonly>${esc(x)}</textarea><button type="button" class="btn pri" id="copiar" style="margin-top:8px">Copiar</button> <span class="nota" id="copiado"></span>`);
+    modal('Copiar para o Firecast', `<p class="nota">Copie este texto e, na aba Site da Ficha de Aedrim do Firecast, clique em "Colar do site".</p><textarea id="xml-saida" style="min-height:260px" readonly>${esc(x)}</textarea><button type="button" class="btn pri" id="copiar" style="margin-top:8px">Copiar</button> <span class="nota" id="copiado"></span>`);
     return;
   }
   else if (t.id === 'copiar') {

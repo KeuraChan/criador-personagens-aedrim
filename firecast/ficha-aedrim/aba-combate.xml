@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Aba Combate: ataques, defesas e recursos (contadores). -->
+<layout name="aedCorpoCombate" align="client">
+	<popup name="popAedAtaque" width="520" height="480" backOpacity="0.5" autoScopeNode="false">
+		<rectangle name="aedFundopopAedAtaque" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+			<aedTitulo id="PopAtaque" text="Detalhes do ataque"/>
+			<layout name="aedPopAtqTopo" align="top" height="156">
+				<rectangle name="aedPopAtqMoldura" align="left" width="130" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{right=8, bottom=6}" padding="{left=3, right=3, top=3, bottom=3}">
+					<image name="aedPopAtqImagem" align="client" field="imagem" style="proportional" editable="true" showProgress="false" animate="true"/>
+				</rectangle>
+				<layout name="aedPopAtqDados" align="client">
+					<layout name="aedPopAtqProp" align="top" height="52">
+						<aedRotulo id="PopAtqProp" text="Propriedades, separadas por vírgula" horz="leading"/>
+						<aedCaixa id="PopAtqProp" field="propriedades" horz="leading" exemplo="Leve, Acuidade" margins="{bottom=4}"/>
+					</layout>
+					<layout name="aedPopAtqMun" align="top" height="52">
+						<aedRotulo id="PopAtqMun" text="Recurso gasto a cada ataque" horz="leading"/>
+						<aedCaixa id="PopAtqQt" align="right" width="60" field="qtMunicao" exemplo="1" hint="Quantos usos gasta" margins="{left=6, bottom=4}"/>
+						<rectangle name="aedCxPopAtqMun" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{bottom=4}">
+							<comboBox name="aedCmbPopAtqMun" align="client" field="municao" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" margins="{left=4, right=4}"/>
+						</rectangle>
+					</layout>
+					<label name="aedPopAtqAjuda" align="client" text="Clique na moldura para trocar a imagem." fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" vertTextAlign="center" wordWrap="true" textTrimming="none"/>
+				</layout>
+			</layout>
+			<aedTitulo id="PopOpcoes" text="Opções de ataque"/>
+			<label name="aedPopOpAjuda" align="top" height="18" text="Marcadas, somam na rolagem. Ex.: Ataque Poderoso, -5 e +10." fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" vertTextAlign="center" textTrimming="none"/>
+			<aedBotao id="NovaOpcao" align="bottom" text="Nova opção" acao="self.aedListaOpcoes:append();"/>
+			<recordList name="aedListaOpcoes" align="client" field="optsAttack" templateForm="frmAedOpcao" margins="{top=4}"/>
+		</rectangle>
+	</popup>
+	<popup name="popAedRecurso" width="520" height="400" backOpacity="0.5" autoScopeNode="false">
+		<rectangle name="aedFundopopAedRecurso" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+			<aedTitulo id="PopRecurso" text="Detalhes do recurso"/>
+			<layout name="aedPopRecTopo" align="top" height="52">
+				<layout name="aedPopRecCor" align="right" width="96" margins="{left=8}">
+					<aedRotulo id="PopRecCor" text="Cor da barra"/>
+					<colorComboBox name="aedPopRecCorCmb" align="client" field="barColor" useAlpha="false" margins="{bottom=6}"/>
+				</layout>
+				<aedRotulo id="PopRecRol" text="Rolar ao gastar um uso" horz="leading"/>
+				<aedCaixa id="PopRecRol" field="rolagem" horz="leading" exemplo="1d10 + 5" margins="{bottom=6}"/>
+			</layout>
+			<label name="aedPopRecAjuda" align="top" height="20" text="Valor para &quot;Muda em&quot; e &quot;Muda para&quot; (número ou dados)" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" vertTextAlign="center" textTrimming="none"/>
+			<flowLayout name="aedPopRecLin" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+				<aedCampo id="PopRecCurto" text="No descanso curto" field="resetsDescanso Curto2" min="160" exemplo="1d4"/>
+				<aedCampo id="PopRecLongo" text="No descanso longo" field="resetsDescanso Longo2" min="160" exemplo="1d4"/>
+			</flowLayout>
+			<aedRotulo id="PopRecDesc" text="Descrição" horz="leading"/>
+			<aedBotao id="RecursoChat" align="bottom" text="Enviar descrição ao chat" margins="{top=8}" acao="Aedrim.recursoNoChat(self.popAedRecurso:getNodeObject());"/>
+			<rectangle name="aedCxPopRecDesc" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" padding="{left=6, right=2, top=4, bottom=4}">
+				<textEditor name="aedTxtPopRecDesc" align="client" field="descricao" transparent="true" fontFamily="Source Sans 3" fontSize="15" fontColor="#EFE6D8"/>
+			</rectangle>
+		</rectangle>
+	</popup>
+	<scrollBox name="aedRolCombate" align="client">
+		<flowLayout name="aedFluCombate" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
+			<flowLayout name="aedFaixaCombate" minWidth="300" maxWidth="1290" height="52" margins="{left=6, right=6}" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+				<aedCampo id="CA2" text="Classe de Armadura" field="CA" min="120" max="200"/>
+				<aedCampo id="Prof2" text="Proficiência" field="bonusProficiencia" min="120" max="200"/>
+				<aedCampo id="CritChance" text="Crítico a partir de" field="critChance" min="120" max="200" exemplo="20" hint="Menor valor no d20 que é acerto crítico"/>
+				<aedCampo id="CritDados" text="Dados extras no crítico" field="critDamage" min="140" max="200" exemplo="0" hint="Crítico brutal: quantos dados da arma a mais"/>
+				<aedCampo id="Rerrolar" text="Rerrolar dano até" field="damageReroll" min="120" max="200" exemplo="0" hint="Combate com armas grandes: rerrola dados de dano com este valor ou menos"/>
+			</flowLayout>
+			<flowLineBreak name="aedQuebraC1"/>
+
+			<flowLayout name="aedColunaLuta" minWidth="312" maxWidth="652" height="300" autoHeight="true" maxControlsPerLine="1" horzAlign="center" vertAlign="leading" lineSpacing="0">
+				<flowPart name="aedParteAtaques" minWidth="300" maxWidth="640" height="120" margins="{left=6, right=6, top=6, bottom=6}">
+					<rectangle name="aedCartaoAtaques" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+						<layout name="aedTitAtaques" align="top" height="30" margins="{bottom=6}">
+							<rectangle name="aedTitMarcaAtaques" align="left" width="4" color="#D2384F" xradius="2" yradius="2" margins="{top=5, bottom=5, right=8}"/>
+							<aedBotao id="NovoAtaques" align="right" width="96" fontSize="13" margins="{top=2, bottom=2}" text="+ Ataque" acao="self.aedListaAtaques:append();"/>
+							<label name="aedTitTextoAtaques" align="client" text="Ataques" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+						</layout>
+						<recordList name="aedListaAtaques" align="top" height="10" field="equipamentos.ataques" templateForm="frmAedAtaque" autoHeight="true" minHeight="10" hitTest="false">
+							<event name="onResize">self.aedParteAtaques:setHeight(self.aedListaAtaques:getHeight() + 62);</event>
+						</recordList>
+					</rectangle>
+				</flowPart>
+
+				<flowPart name="aedParteDefesas" minWidth="300" maxWidth="640" height="120" margins="{left=6, right=6, top=6, bottom=6}">
+					<rectangle name="aedCartaoDefesas" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+						<layout name="aedTitDefesas" align="top" height="30" margins="{bottom=6}">
+							<rectangle name="aedTitMarcaDefesas" align="left" width="4" color="#D2384F" xradius="2" yradius="2" margins="{top=5, bottom=5, right=8}"/>
+							<aedBotao id="NovoDefesas" align="right" width="96" fontSize="13" margins="{top=2, bottom=2}" text="+ Defesa" acao="self.aedListaDefesas:append();"/>
+							<label name="aedTitTextoDefesas" align="client" text="Defesas" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+						</layout>
+						<recordList name="aedListaDefesas" align="top" height="10" field="equipamentos.defesas" templateForm="frmAedDefesa" autoHeight="true" minHeight="10" hitTest="false">
+							<event name="onResize">self.aedParteDefesas:setHeight(self.aedListaDefesas:getHeight() + 62);</event>
+							<event name="onItemRemoved">if sheet then Aedrim.somaDefesas(sheet); end;</event>
+						</recordList>
+					</rectangle>
+				</flowPart>
+			</flowLayout>
+
+			<flowLayout name="aedColunaRecursos" minWidth="312" maxWidth="652" height="300" autoHeight="true" maxControlsPerLine="1" horzAlign="center" vertAlign="leading" lineSpacing="0">
+				<flowPart name="aedParteRecursos" minWidth="300" maxWidth="640" height="120" margins="{left=6, right=6, top=6, bottom=6}">
+					<rectangle name="aedCartaoRecursos" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+						<layout name="aedTitRecursos" align="top" height="30" margins="{bottom=6}">
+							<rectangle name="aedTitMarcaRecursos" align="left" width="4" color="#D2384F" xradius="2" yradius="2" margins="{top=5, bottom=5, right=8}"/>
+							<aedBotao id="NovoRecursos" align="right" width="96" fontSize="13" margins="{top=2, bottom=2}" text="+ Recurso" acao="Aedrim.novoRecurso(self.aedListaRecursos:append());"/>
+							<label name="aedTitTextoRecursos" align="client" text="Recursos" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+						</layout>
+						<recordList name="aedListaRecursos" align="top" height="10" field="contadores" templateForm="frmAedRecurso" autoHeight="true" minHeight="10" hitTest="false">
+							<event name="onResize">self.aedParteRecursos:setHeight(self.aedListaRecursos:getHeight() + 62);</event>
+							<event name="onCompare">return Utils.compareStringPtBr(nodeA.name or '', nodeB.name or '');</event>
+							<event name="onItemAdded">if sheet then Aedrim.recursosMudaram(sheet); end;</event>
+							<event name="onItemRemoved">if sheet then Aedrim.recursosMudaram(sheet); end;</event>
+						</recordList>
+					</rectangle>
+				</flowPart>
+			</flowLayout>
+		</flowLayout>
+	</scrollBox>
+</layout>

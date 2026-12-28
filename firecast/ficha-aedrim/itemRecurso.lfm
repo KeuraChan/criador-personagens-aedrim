@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Um recurso com usos (contador): dados de vida, fúria, ki... -->
+<form name="frmAedRecurso" height="120" cacheMode="time">
+	<import file="estilo.xml"/>
+	<template name="aedIcone">
+		<label name="aedIco$(id)" align="right" width="28" text="$(text)" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="$(hint)">
+			<event name="onClick">$(acao)</event>
+		</label>
+	</template>
+
+	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=8}" padding="{left=8, right=8, top=6, bottom=4}">
+		<layout name="aedLinNome" align="top" height="30">
+			<aedIcone id="Apagar" text="✕" hint="Apagar" acao="common.askForDelete(sheet);"/>
+			<aedIcone id="Detalhes" text="•••" hint="Descrição, rolagem, cor e valores de recarga" acao="Aedrim.detalhes(self, 'popAedRecurso');"/>
+			<layout name="aedUsos" align="right" width="142">
+				<label name="aedGasta" align="left" width="26" text="−" hint="Gastar um uso" fontSize="20" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
+					<event name="onClick">Aedrim.usaRecurso(sheet, -1);</event>
+				</label>
+				<aedCaixa id="Atual" align="left" width="38" field="valCur" tipo="number"/>
+				<label name="aedBarraTexto" align="left" width="12" text="/" fontFamily="Source Sans 3" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center"/>
+				<aedCaixa id="Maximo" align="left" width="38" field="valMax" tipo="number"/>
+				<label name="aedDevolve" align="left" width="26" text="+" hint="Recuperar um uso" fontSize="20" fontColor="#6FBF80" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
+					<event name="onClick">Aedrim.usaRecurso(sheet, 1);</event>
+				</label>
+			</layout>
+			<edit name="aedEdtNome" align="client" field="name" transparent="true" textPrompt="Nome do recurso" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=2, right=2}"/>
+		</layout>
+		<progressBar name="aedBarra" align="top" height="8" color="red" min="0" field="valCur" fieldMax="valMax" margins="{top=6}"/>
+		<flowLayout name="aedLinCampos" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=4}">
+			<aedOpcoes id="Curto" text="Descanso curto" field="resetsDescanso Curto" min="110" items="{'Não muda', 'Recupera tudo', 'Metade (para cima)', 'Metade (para baixo)', 'Muda em', 'Muda para'}" values="{'Não Muda', 'Completa', 'Recupera Metade (⌃)', 'Recupera Metade (⌄)', 'Muda em', 'Muda para'}"/>
+			<aedOpcoes id="Longo" text="Descanso longo" field="resetsDescanso Longo" min="110" items="{'Não muda', 'Recupera tudo', 'Metade (para cima)', 'Metade (para baixo)', 'Muda em', 'Muda para'}" values="{'Não Muda', 'Completa', 'Recupera Metade (⌃)', 'Recupera Metade (⌄)', 'Muda em', 'Muda para'}"/>
+		</flowLayout>
+	</rectangle>
+	<dataLink name="aedLinkCor" field="barColor">
+		<event name="onChange">if sheet then self.aedBarra:setColor(sheet.barColor or "red"); end;</event>
+	</dataLink>
+	<dataLink name="aedLinkNome" field="name">
+		<event name="onChange">if sheet then Aedrim.recursosMudaram(sheet); end;</event>
+	</dataLink>
+	<!-- Avisa no chat quando os usos mudam, e rola os dados do recurso ao gastar -->
+	<dataLink name="aedLinkUsos" field="valCur">
+		<event name="onChange">if sheet then Aedrim.recursoMudou(sheet); end;</event>
+	</dataLink>
+</form>

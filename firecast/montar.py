@@ -2,10 +2,9 @@
 
 O caminho oficial é o RDK do Firecast: abrir a pasta ficha-aedrim e rodar "rdk i" (compila e instala).
 Este script existe para quem não tem o RDK. Um .rpk é um zip com o código-fonte e, para cada .lfm, o
-.lfm.lua que o RDK gera. A ficha é a D&D 5e oficial mais a aba Aedrim, então o script:
-  1. parte dos .lfm.lua que já vêm compilados no DnD5e.rpk oficial;
-  2. compila só o aedrim.xml (um subconjunto do LFM: tags, templates simples, eventos);
-  3. insere a aba nova, tira a aba "Outros" e troca a identificação da ficha.
+.lfm.lua que o RDK gera. Aqui se compila o subconjunto do LFM que a ficha usa: <import>, <template> com
+$(parâmetro) e $(parâmetro or 'padrão'), <script>, <event> e os controles.
+Do DnD5e.rpk oficial só saem a versão da API e o arquivo de idiomas já compilado (_rdkCompiledLang.cln).
 
 Uso: python3 montar.py caminho/DnD5e.rpk saida/Ficha-de-Aedrim.rpk
 """
@@ -17,95 +16,192 @@ import zipfile
 from pathlib import Path
 
 PASTA = Path(__file__).parent / 'ficha-aedrim'
-NUMEROS = {'width', 'height', 'minWidth', 'maxWidth', 'fontSize', 'xradius', 'yradius', 'lineSpacing'}
-LITERAIS = {'margins', 'fields', 'autoHeight', 'wordWrap'}  # tabelas Lua e booleanos entram como estão
-PARAMS = {'onClick': 'event', 'onChange': 'field, oldValue, newValue'}
+TEXTOS = {'text', 'hint', 'textPrompt', 'title', 'description', 'name', 'field'}  # sempre texto, mesmo se parecer número
+PARAMS = {'onClick': 'event', 'onMenu': 'x, y, event', 'onChange': 'field, oldValue, newValue', 'onCompare': 'nodeA, nodeB',
+          'onItemAdded': 'node, form', 'onItemRemoved': 'node, form', 'onResize': '', 'onNodeReady': ''}
+# O RDK grava estas propriedades direto, sem setX: elas não têm um método próprio no SDK.
+DIRETAS = {'cacheMode', 'autoScopeNode', 'backgroundColor', 'defaultFontColor', 'defaultFontSize', 'hideSelection', 'animateImages', 'animate'}
+SETTERS = {'src': 'setSRC'}  # os que não seguem setNome
 
 
 def lua_str(s):
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
 
 
+def valor(k, v):
+    if k in TEXTOS:
+        return lua_str(v)
+    if v in ('true', 'false') or re.fullmatch(r'-?\d+(\.\d+)?', v) or re.fullmatch(r'\{.*\}', v, re.S):
+        return v
+    return lua_str(v)
+
+
+def preenche(texto, atributos):
+    """Troca $(a) e $(a or 'padrão') no XML do template."""
+    def troca(m):
+        nome, padrao = m.group(1), m.group(2) if m.group(2) is not None else m.group(3)
+        v = atributos.get(nome, padrao)
+        assert v is not None, f'falta o parâmetro {nome} em {atributos}'
+        return v.replace('&', '&amp;').replace('<', '&lt;').replace('"', '&quot;')
+    return re.sub(r"\$\((\w+)(?: or (?:'([^']*)'|(\d+)))?\)", troca, texto)
+
+
 def expande(el, templates):
-    """Troca cada <aedXxx a="b"/> pelo conteúdo do template, com $(a) substituído."""
+    """Resolve <import> e <template> dentro de el, também nos templates que usam outros templates."""
     saida = []
     for f in list(el):
-        if f.tag == 'template':
-            templates[f.attrib['name']] = f
+        if f.tag == 'import':
+            raiz = ET.parse(PASTA / f.attrib['file']).getroot()
+            grupo = ET.Element('group')
+            grupo.extend(list(raiz) if raiz.tag == 'group' else [raiz])
+            saida += expande(grupo, templates)
+        elif f.tag == 'template':
+            templates[f.attrib['name']] = ''.join(ET.tostring(x, encoding='unicode') for x in f)
         elif f.tag in templates:
-            texto = ''.join(ET.tostring(x, encoding='unicode') for x in templates[f.tag])
-            for k, v in f.attrib.items():
-                v = v.replace('&', '&amp;').replace('<', '&lt;').replace('"', '&quot;')
-                texto = texto.replace(f'$({k})', v)
-            assert '$(' not in texto, f'parâmetro faltando em <{f.tag}>: {texto}'
-            saida += list(ET.fromstring(f'<g>{texto}</g>'))
+            saida += expande(ET.fromstring(f'<g>{preenche(templates[f.tag], f.attrib)}</g>'), templates)
         else:
             expande(f, templates)
             saida.append(f)
     for f in list(el):
         el.remove(f)
     el.extend(saida)
+    return saida
 
 
-def compila(el, pai, controles, eventos):
-    nome = el.attrib['name']
-    linhas = [f'    obj.{nome} = GUI.fromHandle(_obj_newObject("{el.tag}"));', f'    obj.{nome}:setParent({pai});']
-    for k, v in el.attrib.items():
-        valor = v if k in NUMEROS or k in LITERAIS else lua_str(v)
-        linhas.append(f'    obj.{nome}:set{k[0].upper()}{k[1:]}({valor});')
-    controles.append((nome, '\n'.join(linhas)))
-    for f in el:
-        if f.tag == 'event':
-            eventos.append((nome, f.attrib['name'], f.text.strip()))
-        else:
-            compila(f, f'obj.{nome}', controles, eventos)
+class Form:
+    """Um .lfm compilado: os controles em ordem e os eventos."""
+
+    def __init__(self, arquivo):
+        self.raiz = ET.parse(arquivo).getroot()
+        expande(self.raiz, {})
+        self.nome = self.raiz.attrib['name']
+        self.controles, self.eventos, self.corpo, self.conta = [], [], [], {}
+        for f in self.raiz:
+            self.compila(f, 'obj')
+
+    def props(self, alvo, el):
+        for k, v in el.attrib.items():
+            self.corpo.append(f'    {alvo}.{k} = {valor(k, v)};' if k in DIRETAS else f'    {alvo}:{SETTERS.get(k, "set" + k[0].upper() + k[1:])}({valor(k, v)});')
+
+    def compila(self, el, pai):
+        if el.tag == 'script':
+            self.corpo.append(el.text.rstrip())
+            return
+        if el.tag == 'event':
+            self.eventos.append((pai, el.attrib['name'], el.text.strip()))
+            return
+        if 'name' not in el.attrib:
+            self.conta[el.tag] = self.conta.get(el.tag, 0) + 1
+            el.attrib['name'] = f'{el.tag}{self.conta[el.tag]}'
+        nome = el.attrib['name']
+        assert nome not in self.controles, f'nome de controle repetido em {self.nome}: {nome}'
+        self.controles.append(nome)
+        self.corpo += ['', f'    obj.{nome} = GUI.fromHandle(_obj_newObject("{el.tag}"));', f'    obj.{nome}:setParent({pai});']
+        self.props(f'obj.{nome}', el)
+        for f in el:
+            self.compila(f, f'obj.{nome}')
+
+    def lua(self):
+        n, a = self.nome, self.raiz.attrib
+        corpo, self.corpo = self.corpo, []
+        self.props('obj', self.raiz)
+        cabeca = '\n'.join(self.corpo)
+        self.corpo = corpo
+        eventos = '\n\n'.join(f'    obj._e_event{i} = {alvo}:addEventListener("{ev}",\n        function ({PARAMS[ev]})\n            {cod}\n        end);'
+                              for i, (alvo, ev, cod) in enumerate(self.eventos))
+        solta = ''.join(f'        __o_rrpgObjs.removeEventListenerById(self._e_event{i});\n' for i in reversed(range(len(self.eventos))))
+        destroi = ''.join(f'        if self.{c} ~= nil then self.{c}:destroy(); self.{c} = nil; end;\n' for c in reversed(self.controles))
+        tipo = a.get('dataType', '')
+        return f"""require("firecast.lua");
+local __o_rrpgObjs = require("rrpgObjs.lua");
+require("rrpgGUI.lua");
+require("rrpgDialogs.lua");
+require("rrpgLFM.lua");
+require("ndb.lua");
+require("locale.lua");
+local __o_Utils = require("utils.lua");
+
+local function constructNew_{n}()
+    local obj = GUI.fromHandle(_obj_newObject("form"));
+    local self = obj;
+    local sheet = nil;
+
+    rawset(obj, "_oldSetNodeObjectFunction", obj.setNodeObject);
+
+    function obj:setNodeObject(nodeObject)
+        sheet = nodeObject;
+        self.sheet = nodeObject;
+        self:_oldSetNodeObjectFunction(nodeObject);
+    end;
+
+    function obj:setNodeDatabase(nodeObject)
+        self:setNodeObject(nodeObject);
+    end;
+
+    _gui_assignInitialParentForForm(obj.handle);
+    obj:beginUpdate();
+{cabeca}
+{chr(10).join(self.corpo)}
+
+{eventos}
+
+    function obj:_releaseEvents()
+{solta}    end;
+
+    obj._oldLFMDestroy = obj.destroy;
+
+    function obj:destroy() 
+        self:_releaseEvents();
+
+        if (self.handle ~= 0) and (self.setNodeDatabase ~= nil) then
+          self:setNodeDatabase(nil);
+        end;
+
+{destroi}        self:_oldLFMDestroy();
+    end;
+
+    obj:endUpdate();
+
+    return obj;
+end;
+
+function new{n}()
+    local retObj = nil;
+    __o_rrpgObjs.beginObjectsLoading();
+
+    __o_Utils.tryFinally(
+      function()
+        retObj = constructNew_{n}();
+      end,
+      function()
+        __o_rrpgObjs.endObjectsLoading();
+      end);
+
+    assert(retObj ~= nil);
+    return retObj;
+end;
+
+local _{n} = {{
+    newEditor = new{n}, 
+    new = new{n}, 
+    name = "{n}", 
+    dataType = {lua_str(tipo)}, 
+    formType = "{a.get('formType', 'undefined')}", 
+    formComponentName = "form", 
+    cacheMode = "{a.get('cacheMode', 'none')}", 
+    title = {lua_str(a.get('title', ''))}, 
+    description={lua_str(a.get('description', ''))}}};
+
+{n} = _{n};
+Firecast.registrarForm(_{n});
+{f'Firecast.registrarDataType(_{n});{chr(10)}' if tipo else ''}
+return _{n};
+"""
 
 
 def troca(texto, de, para):
     assert texto.count(de) == 1, f'{texto.count(de)} ocorrências de: {de}'
     return texto.replace(de, para)
-
-
-def monta_principal(lua):
-    raiz = ET.parse(PASTA / 'aedrim.xml').getroot()
-    expande(raiz, {})
-    controles, eventos = [], []
-    compila(raiz, 'obj.aedTab', controles, eventos)
-    nomes = [n for n, _ in controles]
-    assert len(nomes) == len(set(nomes)), 'nome de controle repetido'
-
-    # identificação
-    lua = lua.replace('br.com.rrpg.DnD5_S3', 'br.com.aedrim.ficha5e').replace('frmDnD5', 'frmAedrim')
-    lua = lua.replace('"@@dnd.edition"', '"Ficha de Aedrim"').replace('"@@dnd.sheet.description"', '"Ficha de Aedrim (D&D 5e)"')
-
-    # tira a aba "Outros" (sempre a última) com seus botões e eventos
-    aba = re.search(r'obj\.(tab\d+):setTitle\("@@DnD5e\.tabControl\.tab\.other"\)', lua).group(1)
-    fora = [aba] + re.findall(rf'obj\.(\w+):setParent\(obj\.{aba}\);', lua)
-    for n in fora:
-        lua, q = re.subn(rf'    obj\.{n} = GUI\.fromHandle\(.*?\n\n', '', lua, count=1, flags=re.S)
-        assert q == 1, n
-    for ev, n in re.findall(r'    obj\.(_e_event\d+) = obj\.(\w+):addEventListener\(', lua):
-        if n in fora:
-            lua, q = re.subn(rf'    obj\.{ev} = .*?\n        end\);\n\n', '', lua, count=1, flags=re.S)
-            assert q == 1, ev
-            lua = troca(lua, f'        __o_rrpgObjs.removeEventListenerById(self.{ev});\n', '')
-    for n in fora:
-        lua = re.sub(rf'        if self\.{n} ~= nil then .*\n', '', lua)
-        assert not re.search(rf'\b{n}\b', lua), f'sobrou referência a {n}'
-
-    # aba Aedrim, antes da "Frente"
-    aba_nova = ('    obj.aedTab = GUI.fromHandle(_obj_newObject("tab"));\n    obj.aedTab:setParent(obj.pgcPrincipal);\n'
-                '    obj.aedTab:setTitle("Aedrim");\n    obj.aedTab:setName("aedTab");\n\n')
-    ancora = '    obj.tab1 = GUI.fromHandle(_obj_newObject("tab"));\n'
-    lua = troca(lua, ancora, aba_nova + '\n\n'.join(c for _, c in controles) + '\n\n' + ancora)
-    evs = ''.join(f'    obj._e_aed{i} = obj.{n}:addEventListener("{ev}",\n        function ({PARAMS[ev]})\n            {cod}\n        end);\n\n'
-                  for i, (n, ev, cod) in enumerate(eventos))
-    ancora = '    function obj:_releaseEvents()\n'
-    lua = troca(lua, ancora, evs + ancora + ''.join(
-        f'        __o_rrpgObjs.removeEventListenerById(self._e_aed{i});\n' for i in reversed(range(len(eventos)))))
-    lua = troca(lua, '        self:_oldLFMDestroy();\n', ''.join(
-        f'        if self.{n} ~= nil then self.{n}:destroy(); self.{n} = nil; end;\n' for n in reversed(['aedTab'] + nomes)) + '        self:_oldLFMDestroy();\n')
-    return lua
 
 
 def monta_module(oficial, nome):
@@ -138,11 +234,9 @@ def main(oficial, saida):
         for p in sorted(PASTA.rglob('*')):
             if p.is_file() and p.name != 'module.xml':
                 out.write(p, p.relative_to(PASTA).as_posix())
-        for n in z.namelist():
-            if n == 'fichaDnD5.lfm.lua':
-                out.writestr('fichaAedrim.lfm.lua', monta_principal(z.read(n).decode('utf-8').replace('\r\n', '\n')))
-            elif n.endswith('.lfm.lua') or n == '_rdkCompiledLang.cln':
-                out.writestr(n, z.read(n))
+        for p in sorted(PASTA.glob('*.lfm')):
+            out.writestr(p.name + '.lua', Form(p).lua())
+        out.writestr('_rdkCompiledLang.cln', z.read('_rdkCompiledLang.cln'))
         out.writestr('module.xml', monta_module(z.read('module.xml').decode('utf-8'), saida.name))
     print('Gerado:', saida)
 

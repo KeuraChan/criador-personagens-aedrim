@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Uma armadura, escudo ou outro item que soma na CA -->
+<form name="frmAedDefesa" height="106" cacheMode="time">
+	<import file="estilo.xml"/>
+	<template name="aedIcone">
+		<label name="aedIco$(id)" align="right" width="28" text="$(text)" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="$(hint)">
+			<event name="onClick">$(acao)</event>
+		</label>
+	</template>
+
+	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=8}" padding="{left=8, right=8, top=6, bottom=4}">
+		<layout name="aedLinNome" align="top" height="30">
+			<aedMarca nome="aedEmUso" width="28" hint="Em uso: soma na Classe de Armadura" acao="Aedrim.alternaCampo(sheet, 'active');"/>
+			<aedIcone id="Apagar" text="✕" hint="Apagar" acao="common.askForDelete(sheet);"/>
+			<label name="aedPenalidade" align="right" width="96" text="Desv. furtividade" fontFamily="Source Sans 3" fontSize="12" fontColor="#5F5560" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Marque se a armadura dá desvantagem em Furtividade">
+				<event name="onClick">Aedrim.alternaCampo(sheet, 'penalidade');</event>
+			</label>
+			<edit name="aedEdtNome" align="client" field="nome" transparent="true" textPrompt="Armadura, escudo..." fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=8, right=4}"/>
+		</layout>
+		<flowLayout name="aedLinCampos" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=4}">
+			<aedOpcoes id="TipoDef" text="Tipo" field="typeEnum" min="92" max="200" items="{'Leve', 'Média', 'Pesada', 'Escudo', 'Outro'}" values="{'lightArmor', 'mediumArmor', 'heavyArmor', 'shield', 'other'}"/>
+			<aedCampo id="BonusCA" text="Soma na CA" field="caBonus" min="62" max="110" exemplo="+0" hint="Quanto passa de 10. Ex.: cota de malha (CA 16) é +6"/>
+			<aedCampo id="PesoDef" text="Peso" field="peso" min="46" max="90" exemplo="kg"/>
+			<aedCampo id="PropDef" text="Propriedades" field="propriedades" min="56" max="260"/>
+		</flowLayout>
+	</rectangle>
+	<dataLink name="aedLinkCA" fields="{'caBonus', 'active', 'typeEnum'}">
+		<event name="onChange">if sheet then Aedrim.somaDefesas(sheet); end;</event>
+	</dataLink>
+	<dataLink name="aedLinkMarcas" fields="{'active', 'penalidade'}">
+		<event name="onChange">
+			if sheet then
+				self.aedEmUso:setText(sheet.active == true and "●" or "○");
+				self.aedPenalidade:setFontColor(sheet.penalidade == true and "#D2384F" or "#7A6E7C");
+			end;
+		</event>
+	</dataLink>
+	<event name="onNodeReady">Aedrim.tipoDaDefesa(sheet);</event>
+</form>
