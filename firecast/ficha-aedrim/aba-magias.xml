@@ -87,7 +87,6 @@
 					<label name="aedValUsoPacto" align="client" text="—" hint="O que resta" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
 					</rectangle>
 				</flowPart>
-				<aedCampo id="Pontos" text="Pontos / Ki" field="magias.spKi" min="80" max="120" exemplo="0"/>
 			</flowLayout>
 			<flowLineBreak name="aedQuebraM"/>
 

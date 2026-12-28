@@ -968,7 +968,7 @@ local ARMADURAS_DO_LIVRO = {
 	{"Cota de anéis", "heavyArmor", "14", "20", true}, {"Cota de malha", "heavyArmor", "16", "27,5", true}, {"Cota de talas", "heavyArmor", "17", "30", true},
 	{"Armadura de placas", "heavyArmor", "18", "32,5", true}
 };
--- O que mais dá CA, do botão "+ Outro". semArmadura: vale no lugar da armadura.
+-- O que mais dá CA, do botão "+ Outro". semArmadura: vale no lugar da armadura (o jogador não vê essa marca).
 local OUTRAS_DEFESAS = {
 	{opcao = "Em branco: característica de classe, item, magia...", typeEnum = "other"},
 	{opcao = "Estilo de Luta: Defesa, +1 (com armadura)", nome = "Estilo de Luta: Defesa", typeEnum = "other", caBonus = "+1"},
@@ -984,8 +984,11 @@ local NOME_TIPO = {lightArmor = "leve", mediumArmor = "média", heavyArmor = "pe
 
 local function defesasDe(ficha) return NDB.getChildNodes(ficha.equipamentos and ficha.equipamentos.defesas); end;
 
---- Armadura e defesa sem armadura disputam o mesmo lugar: só uma vale por vez.
-local function vestida(d) return ARMADURAS[d.typeEnum] or (d.typeEnum == "other" and d.semArmadura == true) or false; end;
+--- Armadura e defesa sem armadura disputam o mesmo lugar: só uma vale por vez. Em Outro, 10 ou mais sem sinal é uma
+--- CA inteira (armadura natural 13) e também ocupa esse lugar; com sinal ("+12") continua sendo bônus.
+local function vestida(d)
+	return ARMADURAS[d.typeEnum] or (d.typeEnum == "other" and (d.semArmadura == true or tostring(d.caBonus or ""):find("^%s*[1-9]%d%s*$") ~= nil)) or false;
+end;
 
 --- Falso quando não há defesas ou alguma em uso rola dados: essas só mudam quando o jogador mexe nelas.
 function Aedrim.defesasSemDados(ficha)
@@ -1075,15 +1078,15 @@ function Aedrim.trocaTipoDefesa(d, tipo)
 	Aedrim.somaDefesas(d);
 end;
 
---- A palavra clicável ao lado do nome: desvantagem em Furtividade numa armadura, "Sem armadura" em Outro.
+--- O jogador escreveu outra CA numa defesa em uso: ela pode ter passado a valer no lugar da armadura.
+function Aedrim.mudouCA(d)
+	if d and d.active == true then tiraAsOutras(d); end;
+end;
+
+--- "Desv. furtividade", ao lado do nome: vale para armaduras e para Outro.
 function Aedrim.marcaDefesa(d)
 	if not d then return; end;
-	if ARMADURAS[d.typeEnum] then d.penalidade = not (d.penalidade == true);
-	elseif d.typeEnum == "other" then
-		d.semArmadura = not (d.semArmadura == true);
-		if d.active == true then tiraAsOutras(d); end;
-		Aedrim.somaDefesas(d);
-	end;
+	if ARMADURAS[d.typeEnum] or d.typeEnum == "other" then d.penalidade = not (d.penalidade == true); end;
 end;
 
 --- Cria a defesa e já a põe em uso, se não houver outra ocupando o lugar.
@@ -1127,9 +1130,9 @@ end;
 function Aedrim.mostraDefesa(d, form)
 	if not d then return; end;
 	form.aedEmUso:setText(d.active == true and "●" or "○");
-	local armadura, outro = ARMADURAS[d.typeEnum], d.typeEnum == "other";
-	form.aedMarcaDef:setText(armadura and "Desv. furtividade" or outro and "Sem armadura" or "");
-	form.aedMarcaDef:setFontColor(((armadura and d.penalidade == true) or (outro and d.semArmadura == true)) and "#D2384F" or "#7A6E7C");
+	local armadura = ARMADURAS[d.typeEnum];
+	form.aedMarcaDef:setText((armadura or d.typeEnum == "other") and "Desv. furtividade" or "");
+	form.aedMarcaDef:setFontColor(d.penalidade == true and "#D2384F" or "#7A6E7C");
 	form.aedRotBonusCA:setText(armadura and "CA da armadura" or "Bônus na CA");
 	for _, tipo in ipairs(TIPOS_DEFESA) do
 		local marcado = d.typeEnum == tipo;
@@ -1640,6 +1643,29 @@ function Aedrim.novoRecurso(c)
 end;
 function Aedrim.usaRecurso(c, delta)
 	if c then c.valCur = math.max(0, math.min(int(c.valMax), int(c.valCur) + delta)); end;
+end;
+--- Até a 1.10.7 a aba Magias tinha "Pontos / Ki" (magias.spKi). O valor escrito lá vira um recurso, a não ser que a
+--- ficha já tenha o de Chi ou o de feitiçaria; nesse caso ele fica guardado como está.
+function Aedrim.migraPontos(sheet)
+	local m = sheet and sheet.magias;
+	if m == nil or vazio(m.spKi) then return; end;
+	local texto = tostring(m.spKi);
+	local atual, total = texto:match("(%d+)%s*/%s*(%d+)");
+	atual = int(atual or texto:match("%d+")); total = int(total or atual);
+	if total <= 0 then return; end;
+	for _, c in ipairs(NDB.getChildNodes(sheet.contadores)) do
+		local nome = tostring(c.name or ""):lower();
+		if nome:find("chi", 1, true) or nome:find("feiti", 1, true) or nome:find("%f[%w]ki%f[%W]") then return; end;
+	end;
+	if sheet.contadores == nil then sheet.contadores = {}; end;
+	local classes = tostring(sheet.classeENivel or ""):lower();
+	local monge, feiticeiro = classes:find("monge", 1, true), classes:find("feiticeir", 1, true);
+	local c = NDB.createChildNode(sheet.contadores, "item");
+	Aedrim.novoRecurso(c);
+	c.name = monge and not feiticeiro and "Pontos de Chi" or feiticeiro and not monge and "Pontos de Feitiçaria" or "Pontos / Ki";
+	c.valMax = total; c.valCur = math.min(atual, total); c.valPrev = c.valCur;
+	if monge and not feiticeiro then c[CURTO] = "Completa"; end;
+	m.spKi = nil;
 end;
 --- Ataques gastam recursos pelo nome, então dois recursos não podem ter o mesmo.
 function Aedrim.recursosMudaram(no)

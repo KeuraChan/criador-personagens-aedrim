@@ -127,6 +127,7 @@
 		Aedrim.preparaPacto(sheet);
 		Aedrim.mostraPacto(sheet, self);
 		Aedrim.migraDadosDeVida(sheet);
+		Aedrim.migraPontos(sheet);
 		Aedrim.mostraDadosDeVida(sheet, self);
 		Aedrim.recalcula(sheet, self);
 		Aedrim.cabecalho(sheet, self);

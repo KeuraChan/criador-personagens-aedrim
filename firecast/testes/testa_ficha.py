@@ -235,7 +235,10 @@ faz('Aedrim.usaDefesa(defesa("Armadura Arcana"))', 'dispara(form.aedLinkContas)'
 faz('Aedrim.novaOutraDefesa(sheet, LISTA)', resp=[1]); L.execute('AN=NDB.getChildNodes(sheet.equipamentos.defesas); AN=AN[#AN]; LIGADO=AN.active; AN.nome="Anel"; AN.caBonus="+1"; fa2=item("frmAedDefesa",AN)')
 confere('em branco já entra em uso', ev('LIGADO'), True)
 faz('dispara(fa2.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('anel soma com tudo', ca(), 20)
-faz('dispara(fa2.aedMarcaDef)', 'dispara(form.aedLinkContas)'); confere('marcado sem armadura, substitui', ca(), 17); confere('marca', ev('AN.semArmadura'), True)
+confere('Outro só tem furtividade', ev('fa2.aedMarcaDef:getText()'), 'Desv. furtividade'); faz('dispara(fa2.aedMarcaDef)', 'dispara(form.aedLinkContas)'); confere('marcar furtividade não muda a CA', (ca(), ev('AN.penalidade'), ev('AN.semArmadura')), (20, True, None))
+faz('AN.caBonus="13"', 'dispara(fa2.aedAvisaCA)', 'dispara(fa2.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('13 em Outro vale no lugar da armadura', (ca(), ev('defesa("Armadura Arcana").active')), (19, False))
+faz('AN.caBonus="+12"', 'dispara(fa2.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('+12 em Outro continua bônus', ca(), 28); faz('AN.caBonus="13"', 'dispara(fa2.aedLinkCA)')
+faz('Aedrim.usaDefesa(defesa("Cota de malha"))', 'dispara(form.aedLinkContas)'); confere('armadura desliga o 13', (ca(), ev('AN.active')), (18, False))
 faz('sheet.atributos.constituicao=14', 'dispara(form.aedLinkContas)')
 L.execute('for _,d in ipairs(NDB.getChildNodes(sheet.equipamentos.defesas)) do if d.nome=="Defesa calculada no criador" then d.active=true else NDB.deleteNode(d) end end; Aedrim.somaDefesas(sheet)'); poe_des(14); confere('CA do site de volta', ca(), 12)
 L.execute('CH0=#CHAT; R=NDB.createChildNode(sheet.contadores,"item"); Aedrim.novoRecurso(R); R.name="Sorte"; R.valMax=3; common.getMesa().activeChat.enviarAcao=function(_,t) CHAT[#CHAT+1]=t end; fr=item("frmAedRecurso",R)')
@@ -243,6 +246,11 @@ confere('nome repetido', ev('R.name ~= "Sorte" or NDB.getChildNodes(sheet.contad
 faz('dispara(fr.aedDevolve)', 'dispara(fr.aedLinkUsos)'); confere('recuperou', ev('CHAT[#CHAT]').startswith('recuperou 1'), True)
 faz('dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedLinkUsos)'); confere('gastou', ev('CHAT[#CHAT]').startswith('gastou 2'), True); confere('não passa de zero', ev('R.valCur'), 0)
 L.execute('NDB.deleteNode(R)')
+# "Pontos / Ki" da aba Magias (até a 1.10.7) vira recurso, sem perder nem repetir
+L.execute('function PK(classe, valor, ja) local s=NDB.newMemNodeDatabase(); s.classeENivel=classe; s.magias={}; s.magias.spKi=valor; if ja then s.contadores={}; NDB.createChildNode(s.contadores,"item").name=ja end; Aedrim.migraPontos(s); Aedrim.migraPontos(s); local r=tostring(s.magias.spKi); for _,c in ipairs(NDB.getChildNodes(s.contadores)) do r=r.."|"..tostring(c.name).." "..tostring(c.valCur).."/"..tostring(c.valMax).." "..tostring(c["resetsDescanso Curto"]) end; return r end')
+for args, quer in ((('"Monge 5", "5"'), 'nil|Pontos de Chi 5/5 Completa'), ('"Feiticeiro 7", "3/7"', 'nil|Pontos de Feitiçaria 3/7 Não Muda'), ('"Mago 3", 4', 'nil|Pontos / Ki 4/4 Não Muda'),
+                   ('"Monge 5", "5", "Pontos de Chi"', '5|Pontos de Chi nil/nil nil'), ('"Mago 3", "0"', '0'), ('"Mago 3", nil', 'nil')):
+    confere('pontos ' + args, ev(f'PK({args})'), quer)
 L.execute('O=NDB.createChildNode(A,"x"); fo=item("frmAedOpcao",O)'); faz('dispara(fo.aedLigada)', 'dispara(fo.aedLinkLigada)'); confere('opção ligada', ev('fo.aedLigada:getText()'), '●'); L.execute('NDB.deleteNode(O)')
 # conjurações secundárias: atributo próprio, magia ligada à fonte e ida e volta pelo XML
 L.execute('LEVES={}; common.onClick=function(no,f,args) LEVES[#LEVES+1]=args end; subs=function(n) if sheet.magias[n]==nil then sheet.magias[n]={} end return sheet.magias[n] end; S=NDB.createChildNode(subs("secundarias"),"item"); Aedrim.novaSecundaria(S); S.nome="Iniciado"; fs=item("frmAedSecundaria",S)')
