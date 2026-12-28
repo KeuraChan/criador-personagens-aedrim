@@ -7,9 +7,7 @@
 			<aedMarcaTexto id="EfDano" width="68" text="Dano" acao="Aedrim.tipoEfeito(sheet, false);"/>
 			<aedMarcaTexto id="EfCura" width="68" text="Cura" acao="Aedrim.tipoEfeito(sheet, true);"/>
 			<aedMarcaTexto id="EfSoma" width="112" text="Somar mod." hint="Soma o modificador de conjuração nesta rolagem" acao="Aedrim.alternaCampo(sheet, 'soma');"/>
-			<label name="aedIcoApagar" align="right" width="28" text="✕" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Apagar">
-				<event name="onClick">common.askForDelete(sheet);</event>
-			</label>
+			<aedIcone id="Apagar" text="✕" hint="Apagar" acao="common.askForDelete(sheet);"/>
 			<edit name="aedEdtEfNota" align="client" field="nota" transparent="true" textPrompt="nota (opcional)" hint="Aparece no chat ao lado do dano ou da cura" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=2, right=2}"/>
 		</layout>
 		<flowLayout name="aedLinCampos" align="top" height="52" autoHeight="true" horzAlign="leading" vertAlign="leading" lineSpacing="0">

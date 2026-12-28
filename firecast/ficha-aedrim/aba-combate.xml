@@ -96,8 +96,8 @@
 						</flowLayout>
 						<progressBar name="aedBarraPV2" align="top" height="10" color="#D2384F" min="0" max="1" margins="{top=2, bottom=6}"/>
 						<flowLayout name="aedLinDano2" align="top" height="38" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
-							<aedBotaoFlex id="Dano2" text="Dano" hint="Tira dos temporários primeiro e testa a concentração" cor="#9E1F32" borda="#9E1F32" acao="Aedrim.dano(sheet);"/>
-							<aedBotaoFlex id="Cura2" text="Cura" hint="Recupera PV até o máximo" cor="#2F6B3C" borda="#2F6B3C" acao="Aedrim.cura(sheet);"/>
+							<aedBotaoFlex id="Dano2" text="Dano" hint="Tira dos temporários primeiro e testa a concentração" cor="#9E1F32" borda="#E5566B" acao="Aedrim.dano(sheet);"/>
+							<aedBotaoFlex id="Cura2" text="Cura" hint="Recupera PV até o máximo" cor="#2F6B3C" borda="#6FBF80" acao="Aedrim.cura(sheet);"/>
 							<aedBotaoFlex id="Temp2" text="Temporários" hint="Não acumulam: fica o maior valor" acao="Aedrim.temporarios(sheet);"/>
 						</flowLayout>
 					</rectangle>

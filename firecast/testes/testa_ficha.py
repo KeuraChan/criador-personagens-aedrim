@@ -188,8 +188,8 @@ L.execute('''LANCES={}; common.onClick=function(no,f,args,hk,direto) assert(no,"
   function dispara2(c) local n=0; for _,e in pairs(rrpgObjs.events.eventsOfObjects[c]) do e.funcCallback() n=n+1 end assert(n==2) end''')
 def lance(ctrl, esperado):
     L.execute(f'dispara2({ctrl})'); confere(ctrl, ev('LANCES[#LANCES]'), esperado)
-lance('form.aedRolaforca', 'rolaPericia:forca'); lance('form.aedSalvacarisma', 'rolaPericia:resistencias.carisma'); lance('form.aedNomePerpercepcao', 'rolaPericia:pericias.percepcao')
-faz('clica("Iniciativa")'); confere('iniciativa', ev('LANCES[#LANCES]'), 'rolaIniciativa:nil')
+lance('form.aedRolaforca', 'rolaPericia:forca'); lance('form.aedSalvacarisma', 'rolaPericia:resistencias.carisma'); lance('form.aedNomePerpercepcao', 'rolaPericia:pericias.percepcao'); lance('form.aedRolaPerpercepcao', 'rolaPericia:pericias.percepcao')
+lance('form.aedBtnIniciativa', 'rolaIniciativa:nil')
 faz('clica("Morte")'); confere('morte com PV', 'só vale com 0 PV' in aviso(), True)
 faz('dispara(form.aedMorte_f1)'); confere('falha marcada', ev('sheet.testesContraMorte.f1'), True); L.execute('sheet.testesContraMorte=nil')
 # itens das listas
@@ -235,7 +235,7 @@ faz('Aedrim.usaDefesa(defesa("Armadura Arcana"))', 'dispara(form.aedLinkContas)'
 faz('Aedrim.novaOutraDefesa(sheet, LISTA)', resp=[1]); L.execute('AN=NDB.getChildNodes(sheet.equipamentos.defesas); AN=AN[#AN]; LIGADO=AN.active; AN.nome="Anel"; AN.caBonus="+1"; fa2=item("frmAedDefesa",AN)')
 confere('em branco já entra em uso', ev('LIGADO'), True)
 faz('dispara(fa2.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('anel soma com tudo', ca(), 20)
-confere('Outro só tem furtividade', ev('fa2.aedMarcaDef:getText()'), 'Desv. furtividade'); faz('dispara(fa2.aedMarcaDef)', 'dispara(form.aedLinkContas)'); confere('marcar furtividade não muda a CA', (ca(), ev('AN.penalidade'), ev('AN.semArmadura')), (20, True, None))
+confere('Outro só tem furtividade', (ev('fa2.aedMarcaDef:getVisible()'), ev('fa2.aedMarcaDefTexto:getText()')), (True, 'Desv. furtividade')); L.execute('fes=item("frmAedDefesa",defesa("Escudo")); dispara(fes.aedLinkMarcas)'); confere('escudo sem o botão de furtividade', ev('fes.aedMarcaDef:getVisible()'), False); faz('dispara(fa2.aedMarcaDef)', 'dispara(form.aedLinkContas)'); confere('marcar furtividade não muda a CA', (ca(), ev('AN.penalidade'), ev('AN.semArmadura')), (20, True, None))
 faz('AN.caBonus="13"', 'dispara(fa2.aedAvisaCA)', 'dispara(fa2.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('13 em Outro vale no lugar da armadura', (ca(), ev('defesa("Armadura Arcana").active')), (19, False))
 faz('AN.caBonus="+12"', 'dispara(fa2.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('+12 em Outro continua bônus', ca(), 28); faz('AN.caBonus="13"', 'dispara(fa2.aedLinkCA)')
 faz('Aedrim.usaDefesa(defesa("Cota de malha"))', 'dispara(form.aedLinkContas)'); confere('armadura desliga o 13', (ca(), ev('AN.active')), (18, False))
@@ -443,7 +443,7 @@ poexml(xml4); confere('gastos do site', (ev('Z.DadosDeVida'), gastos()), ('4d10 
 confere('recursos do site', rec(), 'Recuperação Arcana 1/1s; Retomar o Fôlego 1/1s; Surto de Ação 0/1s; Dados de Superioridade 4/4s; Sentido Divino 2/4s; Cura pelas Mãos 5/5s')
 confere('recarga', ev('(function() local c=NDB.getChildNodes(Z.contadores)[2]; return c["resetsDescanso Curto"]..c["resetsDescanso Longo"]..c.rolagem..tostring(#c.descricao>50) end)()'), 'CompletaCompleta1d10+3true')
 L.execute('form:setNodeObject(Z); dispara(form)')
-confere('quadros', (ev('form.aedRolaDV1:getText()..form.aedValDV1:getText()'), ev('form.aedRolaDV2:getText()..form.aedValDV2:getText()'), ev('form.aedParteDV3:getVisible()')), ('🎲 d101 de 4', '🎲 d64 de 5', False))
+confere('quadros', (ev('form.aedRolaDV1:getText()..form.aedValDV1:getText()'), ev('form.aedRolaDV2:getText()..form.aedValDV2:getText()'), ev('form.aedParteDV3:getVisible()')), ('d101 de 4', 'd64 de 5', False))
 faz('Z.PV=5; ROLAGENS={}', 'dispara(form.aedBtnRolaDV1)', dados=[9]); confere('rola um d10', (ev('ROLAGENS[1]').startswith('1d10+2 | Dado de vida'), gastos(), ev('Z.PV')), (True, '4,1', 14))
 faz('dispara(form.aedBtnRolaDV1)'); confere('acabaram os d10', 'Não restam dados de vida d10' in aviso(), True)
 faz('Z.PV=27', 'dispara(form.aedBtnRolaDV2)'); confere('PV cheio não gasta', ('no máximo' in aviso(), gastos()), (True, '4,1'))
