@@ -91,9 +91,9 @@ for cheia in ('false', 'true'):
         L.execute('nova(%s); if sheet.magias==nil then sheet.magias={} end; sheet.magias.magias={}; T=NDB.createChildNode(NDB.createChildNode(sheet.magias.magias,"nivel0"),"item"); M=NDB.createChildNode(NDB.createChildNode(sheet.magias.magias,"nivel1"),"item")' % cheia)
         rola('Aedrim.conjura(T)', [], modo)
         L.execute('M.ataque="Ataque a Distância"; M.damageValue="2d6"; M.resistencia="Destreza"')
-        rola('Aedrim.conjura(M)', [], modo)  # sem espaços no total: avisa
+        rola('Aedrim.conjura(M)', [dado, '2d6'], modo)  # sem espaços: conjura sem gastar
         L.execute('sheet.magias.espacosTotais1="2"')
-        rola('Aedrim.conjura(M)', [dado, '2d6'], modo); confere('sheet.magias.espacosGastos1', 1)
+        rola('Aedrim.conjura(M)', [dado, '2d6'], modo); confere('sheet.magias.espacosGastos1', '1')
 
 # testes contra a morte até o fim
 L.execute('nova(true)')

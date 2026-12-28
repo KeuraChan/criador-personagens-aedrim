@@ -259,6 +259,8 @@ function common.rolaMagia(node, modo, args, chat)
 		texto = texto .. Locale.lang("Dnd5e.messages.oneSpellSlot") .. args.nivel;
 		node.magias["espacosGastos" .. args.nivel] = (tonumber(node.magias["espacosGastos" .. args.nivel]) or 0) + 1;
 	end;
+	-- Só depois de tudo escolhido e permitido: gasta o uso ou espaço, começa a concentração e completa a mensagem.
+	if args.aoConjurar then texto = texto .. args.aoConjurar(); end;
 	chat:enviarAcao(texto);
 
 	-- Teste de Resistência

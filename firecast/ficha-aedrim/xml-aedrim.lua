@@ -39,6 +39,8 @@ local MAGIA = {
 };
 local SECUNDARIA = {{"id", "id"}, {"nome", "nome"}, {"habilidade", "habilidade"}, {"cdExtra", "cdExtra"}, {"ataqueExtra", "ataqueExtra"}};
 -- ca: a CA da armadura (16), o bônus do escudo e de outras defesas (+2) ou o atributo que soma (CON, SAB)
+-- usos da conjuração secundária: só mudam na ficha quando vêm no arquivo
+local USOS = {{"usos", "usosMax"}, {"gastos", "usosGastos"}, {"recarga", "recarga"}, {"comEspaco", "comEspaco"}};
 local DEFESA = {{"nome", "nome"}, {"ca", "caBonus"}, {"peso", "peso"}};
 local TIPO_DEFESA = {leve = "lightArmor", media = "mediumArmor", pesada = "heavyArmor", escudo = "shield", outro = "other"};
 local MOEDAS = {"pc", "pp", "pe", "po", "pl"};
@@ -230,6 +232,9 @@ function M.importa(sheet, xml, manterJogo)
 		local n = int(atr(e, "circulo"));
 		magias["espacosTotais" .. n] = atr(e, "total"); magias["espacosGastos" .. n] = atr(e, "gastos") or "0";
 	end;
+	-- Sem <pacto> num Bruxo (arquivo antigo), Aedrim.preparaPacto tira do nível ou dos espaços comuns.
+	local pacto = filho(conj, "pacto");
+	magias.pactoTotal = atr(pacto, "total"); magias.pactoNivel = atr(pacto, "nivel"); magias.pactoGastos = atr(pacto, "gastos"); magias.pactoAuto = nil;
 	local fontes = {}; -- id no XML → id na ficha, que muda se o jogador já tinha criado a mesma fonte aqui
 	for _, e in ipairs(filhos(conj, "secundaria")) do
 		local fonte = nil;
@@ -239,6 +244,9 @@ function M.importa(sheet, xml, manterJogo)
 		fonte = fonte or NDB.createChildNode(no(magias, "secundarias"), "item");
 		local id = fonte.id;
 		for _, p in ipairs(SECUNDARIA) do grava(fonte, p[2], atr(e, p[1])); end;
+		for _, p in ipairs(USOS) do
+			if atr(e, p[1]) then grava(fonte, p[2], atr(e, p[1])); end;
+		end;
 		fonte.id = id or fonte.id;
 		fontes[atr(e, "id") or ""] = fonte.id;
 	end;
@@ -248,6 +256,7 @@ function M.importa(sheet, xml, manterJogo)
 	for n = 0, 9 do
 		sincroniza(no(no(magias, "magias"), "nivel" .. n), porNivel[n], MAGIA, function(item, el)
 			item.descricao = texto(el);
+			if atr(el, "dadosExtra") then item.dadosExtra = atr(el, "dadosExtra"); item.dadosCada = atr(el, "dadosCada") or "1"; end;
 			if atr(el, "concentra") then item.concentra = atr(el, "concentra"); end;
 			if atr(el, "origem") then item.origem = fontes[atr(el, "origem")] or atr(el, "origem"); end;
 			item.damageType = vazio(item.damageValue) and "Sem dano" or "Dano";
@@ -355,7 +364,16 @@ function M.exporta(sheet)
 			table.insert(conj, el("espacos", {{"circulo", n}, {"total", total}, {"gastos", int(le(sheet, {"magias", "espacosGastos" .. n}))}}));
 		end;
 	end;
-	for _, o in ipairs(itens(sheet, "magias", "secundarias")) do table.insert(conj, el("secundaria", pares(o, SECUNDARIA))); end;
+	if int(le(sheet, {"magias", "pactoTotal"})) > 0 then
+		table.insert(conj, el("pacto", {{"total", le(sheet, {"magias", "pactoTotal"})}, {"nivel", le(sheet, {"magias", "pactoNivel"})}, {"gastos", int(le(sheet, {"magias", "pactoGastos"}))}}));
+	end;
+	for _, o in ipairs(itens(sheet, "magias", "secundarias")) do
+		local at = pares(o, SECUNDARIA);
+		if int(o.usosMax) > 0 then
+			for _, p in ipairs(pares(o, USOS)) do table.insert(at, p); end;
+		end;
+		table.insert(conj, el("secundaria", at));
+	end;
 	for n = 0, 9 do
 		for _, m in ipairs(itens(sheet, "magias", "magias", "nivel" .. n)) do
 			if not vazio(m.nome) then
@@ -364,6 +382,8 @@ function M.exporta(sheet)
 				table.insert(at, 3, {"preparada", m.marcacao == true and "1" or nil});
 				table.insert(at, {"origem", m.origem});
 				table.insert(at, {"concentra", m.concentra});
+				table.insert(at, {"dadosExtra", m.dadosExtra});
+				table.insert(at, {"dadosCada", not vazio(m.dadosExtra) and m.dadosCada or nil});
 				table.insert(conj, el("magia", at, escapa(m.descricao or "")));
 			end;
 		end;

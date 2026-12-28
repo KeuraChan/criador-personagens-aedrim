@@ -1769,6 +1769,23 @@ function espacosDaFicha(f) {
   String(f.magias || '').replace(/(\d)º círculo: (\d+)/g, (_, c, q) => { e[c - 1] = Number(q); return ''; });
   return e.some(Boolean) ? e : espacosCalculados(f); // sem nada guardado: a tabela da classe
 }
+/** A única classe conjuradora da ficha é o Bruxo? */
+const pactoSoBruxo = f => { const l = classesDaFicha(f).filter(x => conjuradorTipo(x.c, x.sc)); return l.length === 1 && l[0].c.id === 'bruxo'; };
+/**
+ * Magia de Pacto do Bruxo: { total, nivel, gastos, puro }, ou null. Quem só é Bruxo guarda esses espaços no quadro
+ * comum (f.espacos), no círculo do pacto; na multiclasse eles ficam à parte, em f.pacto.
+ */
+function pactoDaFicha(f) {
+  const l = classesDaFicha(f), b = l.find(x => x.c.id === 'bruxo');
+  if (!b) return null;
+  const t = infoNivel(b.c, b.sc, b.nivel), puro = pactoSoBruxo(f);
+  if (puro) {
+    const e = espacosDaFicha(f), nivel = e[t.maxCirculo - 1] ? t.maxCirculo : e.reduce((m, q, i) => q ? i + 1 : m, 0);
+    return nivel ? { total: e[nivel - 1], nivel, gastos: Number((f.espacosGastos || {})[nivel]) || 0, puro } : null;
+  }
+  const p = f.pacto || {};
+  return { total: p.total ?? t.espacos[t.maxCirculo - 1], nivel: p.nivel || t.maxCirculo, gastos: Number(p.gastos) || 0, puro };
+}
 /**
  * Quadro de espaços de magia: cada círculo mostra o total e uma caixinha por espaço para marcar os gastos.
  * As caixinhas ficam em data-livre para funcionar com a ficha travada. O total só muda destravado.
@@ -1777,11 +1794,13 @@ function espacosHTML(f) {
   const e = espacosDaFicha(f), g = f.espacosGastos || {};
   if (!e.some(Boolean) && !f.habConjuracao && E.travada !== false) return '';
   // Travada: só os círculos que o personagem tem. Destravada (modo edição): os 9, para ajustar o máximo de cada um.
-  const linhas = e.map((q, i) => ({ c: i + 1, q })).filter(x => x.q || E.travada === false);
+  const linhas = e.map((q, i) => ({ c: i + 1, q })).filter(x => x.q || E.travada === false), p = pactoDaFicha(f);
+  const pacto = p && !p.puro ? `<div class="it esp"><span class="ec" title="Magia de Pacto: servem para qualquer magia">Pacto ${p.nivel}º</span>
+      <span class="caixas" data-livre>${Array.from({ length: p.total }, (_, j) => `<input type="checkbox" data-pacto ${j < p.gastos ? 'checked' : ''} aria-label="Espaço de pacto ${j + 1} gasto">`).join('')}</span></div>` : '';
   return `<div class="lista espacos"><h4>Espaços de magia</h4>
     <div class="esp-grade">${linhas.map(({ c, q }) => `<div class="it esp"><span class="ec">${c}º</span>
       <input type="number" min="0" max="9" id="esp-${c}" data-esp="${c}" value="${q}" aria-label="Total de espaços de ${c}º círculo">
-      <span class="caixas" data-livre>${Array.from({ length: q }, (_, j) => `<input type="checkbox" data-slot="${c}" ${j < (Number(g[c]) || 0) ? 'checked' : ''} aria-label="Espaço ${j + 1} de ${c}º círculo gasto">`).join('')}</span></div>`).join('')}</div>
+      <span class="caixas" data-livre>${Array.from({ length: q }, (_, j) => `<input type="checkbox" data-slot="${c}" ${j < (Number(g[c]) || 0) ? 'checked' : ''} aria-label="Espaço ${j + 1} de ${c}º círculo gasto">`).join('')}</span></div>`).join('')}${pacto}</div>
     <div data-livre><button type="button" class="btn mini" id="descanso">Recuperar espaços (descanso longo)</button></div></div>`;
 }
 /** A classe da ficha conjura magias (tem habilidade ou lista de magias)? */
@@ -2143,6 +2162,11 @@ function defesasDaFicha(f) {
   if ((com || sem)?.d) (com || sem).d.emUso = true;
   return corpo.map(o => o.d).concat(es || []);
 }
+/** Usos por descanso longo de cada fonte, e se depois deles dá para gastar espaços (texto de cada talento). */
+const USOS_FONTE = {
+  'Iniciado em Magia': { usos: 1, comEspaco: 'nao' }, 'Magia Natural': { usos: 1, comEspaco: 'nao' }, 'Iniciado Artífice': { usos: 1, comEspaco: 'sim' },
+  'Tocado pelas Fadas': { usos: 2, comEspaco: 'sim' }, 'Tocado pelas Sombras': { usos: 2, comEspaco: 'sim' } // um por magia, e são duas
+};
 /**
  * Conjurações secundárias: cada talento ou traço que dá magias (grimorio.extras) vira uma fonte com o atributo
  * dele. As que voltaram do Firecast ficam em f.secundarias. As disciplinas do Monge usam a conjuração principal.
@@ -2155,7 +2179,7 @@ function secundariasDaFicha(f) {
     const classeLista = window.CLASSES.find(c => c.nome === (lista || regra.lista));
     // "Tocado pelas Fadas/Sombras": o atributo é o que o talento aumentou; vai o maior dos três, e dá para trocar na ficha.
     const maior = ['int', 'sab', 'car'].reduce((a, b) => (Number(f.atributos[b]) || 0) > (Number(f.atributos[a]) || 0) ? b : a);
-    l.push({ id: 'site-' + (l.length + 1), nome: fonte, habilidade: classeLista?.conjuracao || maior });
+    l.push({ id: 'site-' + (l.length + 1), nome: fonte, habilidade: classeLista?.conjuracao || maior, ...USOS_FONTE[talento] });
   });
   // Dois ids iguais só aconteceriam misturando fontes do site e do Firecast; renumera por garantia.
   l.forEach((s, i) => { if (!s.id || l.findIndex(x => x.id === s.id) < i) s.id = 'site-x' + (i + 1); });
@@ -2180,7 +2204,10 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
       conc: pedeConcentracao(x), origem: secundarias.find(s => s.nome === x.extra)?.id,
       marcada: d.prep.has(x.nome) || d.sempre.has(x.nome) }));
   }
-  return formato.exportar(f, calc, { magias, dv: dadoVidaFicha(f), espacos: espacosDaFicha(f), gastos: f.espacosGastos || {}, defesas: defesasDaFicha(f), secundarias, dadosCriador: f });
+  // Na Ficha de Aedrim o pacto tem lugar próprio: sai dos espaços comuns do Bruxo.
+  const pacto = formato === window.FichaAedrim ? pactoDaFicha(f) : null, espacos = espacosDaFicha(f);
+  if (pacto?.puro) espacos[pacto.nivel - 1] = 0;
+  return formato.exportar(f, calc, { magias, dv: dadoVidaFicha(f), espacos, pacto: pacto && { total: pacto.total, nivel: pacto.nivel, gastos: pacto.gastos }, gastos: f.espacosGastos || {}, defesas: defesasDaFicha(f), secundarias, dadosCriador: f });
 }
 /**
  * Converte um XML do Firecast numa ficha do criador.
@@ -2190,10 +2217,16 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
  */
 function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   const { ficha, magias, criador } = formato.importar(doc);
-  const JOGO = ['periciasBonus', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
+  const JOGO = ['pacto', 'periciasBonus', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
     'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
+  if (ficha.pacto && pactoSoBruxo(f)) { // só Bruxo: os espaços do pacto voltam para o quadro comum
+    const { total, nivel, gastos } = ficha.pacto;
+    f.espacos = ficha.espacos ? [...ficha.espacos] : Array(9).fill(0); f.espacosGastos = { ...(ficha.espacosGastos || {}) };
+    if (nivel) { f.espacos[nivel - 1] = total; if (gastos) f.espacosGastos[nivel] = gastos; }
+    delete f.pacto;
+  }
   // Magias que o criador não conhece (escritas à mão no Firecast) ficam guardadas com a descrição do arquivo.
   const conhecidasAqui = new Set(listaMagias().map(x => x.nome));
   const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => ({ nome: m.nome, nivel: m.nivel, texto: m.texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, conc: m.conc, bruta: true }));
@@ -2291,7 +2324,7 @@ function classesDaFicha(f) {
 function espacosCalculados(f) {
   const l = classesDaFicha(f).map(x => ({ ...x, tipo: conjuradorTipo(x.c, x.sc) })).filter(x => x.tipo && x.tipo !== 'pacto' && (x.tipo !== 1 / 3 || x.nivel >= 3));
   if (l.length === 1) return infoNivel(l[0].c, l[0].sc, l[0].nivel).espacos;
-  if (!l.length) return Array(9).fill(0);
+  if (!l.length) return pactoSoBruxo(f) ? (b => infoNivel(b.c, b.sc, b.nivel).espacos)(classesDaFicha(f).find(x => x.c.id === 'bruxo')) : Array(9).fill(0);
   const nc = l.reduce((t, x) => t + (x.tipo === 'art' ? Math.ceil(x.nivel / 2) : Math.floor(x.nivel * x.tipo)), 0);
   const mago = window.CLASSES.find(k => k.id === 'mago');
   return nc ? infoNivel(mago, null, Math.min(20, nc)).espacos : Array(9).fill(0);
@@ -2560,6 +2593,7 @@ function aplicarLevelUp(f) {
   // 6. magias: troca as linhas geradas e mantém as anotações do jogador; espaços pela regra de multiclasse
   const notas = String(f.magias || '').split('\n').filter(l => l.trim() && !magiasAntes.has(l) && !l.startsWith('Espaços de magia'));
   f.magias = linhasMagiasGeradas(f).concat(notas).join('\n');
+  delete f.pacto; // o pacto da multiclasse também volta à tabela
   f.espacos = espacosCalculados(f); // subir de nível volta à tabela da classe (multiclasse incluída)
   const cp = classeDaFicha(f); f.maxCirculo = cp ? infoNivel(cp, subDaFicha(f, cp), nivelPrincipal(f)).maxCirculo : f.maxCirculo;
   const hab = c.conjuracao || (sc?.conjuracao && k >= c.nivelSub ? sc.conjuracao : '');
@@ -2715,7 +2749,7 @@ document.addEventListener('click', ev => {
     return;
   }
   else if (t.id === 'nova') { modal('Começar uma nova ficha?', '<p>A ficha atual fica guardada só se você exportá-la antes (XML ou PDF).</p><button type="button" class="btn pri" id="confirma-nova">Começar do zero</button>'); return; }
-  else if (t.id === 'descanso') { E.ficha.espacosGastos = {}; salvar(); render(true); status('Espaços de magia recuperados.'); return; }
+  else if (t.id === 'descanso') { E.ficha.espacosGastos = {}; if (E.ficha.pacto) E.ficha.pacto.gastos = 0; arr(E.ficha.secundarias).forEach(s => { if (s.recarga !== 'nao') s.gastos = 0; }); salvar(); render(true); status('Espaços de magia recuperados.'); return; }
   else if (t.id === 'travar') { E.travada = E.travada === false; salvar(); return render(); }
   else if (t.id === 'lvlup') { LVL = novoLvl(); abrirLvl(); return; }
   else if (t.dataset.nova !== undefined) {
@@ -2797,6 +2831,10 @@ document.addEventListener('change', ev => {
   else if (t.id === 'idioma-leitura') E.idiomaLeitura = t.value;
   else if (d.id !== undefined) E.idiomas[Number(d.id)] = t.value;
   else if (d.det !== undefined) { E.detalhes[d.det] = t.value; }
+  else if (d.pacto !== undefined) {
+    const { total, nivel } = pactoDaFicha(E.ficha);
+    E.ficha.pacto = { total, nivel, gastos: app.querySelectorAll('[data-pacto]:checked').length };
+  }
   else if (d.slot !== undefined) {
     // Caixinha de espaço gasto: guarda só a quantidade marcada no círculo (como o Firecast).
     const g = E.ficha.espacosGastos = E.ficha.espacosGastos || {};

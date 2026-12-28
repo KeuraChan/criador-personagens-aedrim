@@ -110,6 +110,8 @@
 	<event name="onNodeReady">
 		Aedrim.marcaConcentracao(sheet);
 		Aedrim.escolheBarras(sheet);
+		Aedrim.preparaPacto(sheet);
+		Aedrim.mostraPacto(sheet, self);
 		Aedrim.recalcula(sheet, self);
 		Aedrim.cabecalho(sheet, self);
 		Aedrim.marcaMorte(sheet, self);

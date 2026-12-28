@@ -246,7 +246,14 @@ window.FichaFirecast = (function () {
     const ataque = /ataque (?:de magia )?(?:à|a) distância/i.test(t) ? 'Ataque a Distância' : /ataque (?:de magia )?corpo[- ]a[- ]corpo/i.test(t) ? 'Ataque Corpo-a-Corpo' : 'Sem ataque';
     const r = t.match(/(?:teste de resistência|salvaguarda) de (Força|Destreza|Constituição|Inteligência|Sabedoria|Carisma)/i);
     const d = t.match(/(\d+d\d+(?:\s*\+\s*\d+)?)\s+(?:de\s+)?dano/i) || t.match(/sofre\s+(\d+d\d+)/i);
-    return { ataque, resistencia: r ? r[1][0].toUpperCase() + r[1].slice(1).toLowerCase() : 'Nenhum', dano: d ? d[1].replace(/\s+/g, '') : '' };
+    // Efeito escrito por extenso ("recupera pontos de vida iguais a 1d8 + seu modificador...", "dano igual a 1d8 + ..."):
+    // fica à parte porque só a Ficha de Aedrim o usa.
+    const c = t.split(/[.\n]/).filter(x => !/aumenta|acima d/i.test(x))
+      .map(x => x.match(/(?:recuper|cura|dano)[^.]*?(\d+d\d+(?:\s*\+\s*\d+)?)([^.]*modificador de habilidade de conjuração)?/i)).find(Boolean);
+    // "...aumenta em 1d6 para cada dois níveis de espaço acima do 2º": dados a mais e de quantos em quantos círculos
+    const s = t.match(/(\d+d\d+)[^.]*?para cada (dois |três )?[^.]*?acima d/i);
+    return { ataque, efeito: c ? c[1].replace(/\s+/g, '') : '', efeitoMod: !!(c && c[2]),
+      extra: s ? s[1] : '', cada: s ? (/dois/i.test(s[2] || '') ? 2 : s[2] ? 3 : 1) : '', resistencia: r ? r[1][0].toUpperCase() + r[1].slice(1).toLowerCase() : 'Nenhum', dano: d ? d[1].replace(/\s+/g, '') : '' };
   }
 
   /**

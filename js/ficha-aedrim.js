@@ -17,14 +17,17 @@
  *     <ataques><ataque nome="Adaga" ataque="+5" dano="1d4+2" tipo="perfurante"/></ataques>
  *     <conjuracao classe="Mago" habilidade="int" cd="14" ataque="+6">
  *       <espacos circulo="1" total="4" gastos="1"/>
- *       <secundaria id="site-1" nome="Iniciado em Magia" habilidade="sab"/>   (talento ou traço com atributo próprio)
- *       <magia nome="Névoa" nivel="1" preparada="1" concentra="sim" origem="site-1" ...>descrição</magia>
+ *       <pacto total="2" nivel="3" gastos="1"/>                    (Magia de Pacto do Bruxo, fora dos espaços comuns)
+ *       <secundaria id="site-1" nome="Iniciado em Magia" habilidade="sab" usos="1" gastos="0" recarga="longo" comEspaco="nao"/>
+ *                                                                  (talento ou traço com atributo e usos próprios)
+ *       <magia nome="Névoa" nivel="1" preparada="1" concentra="sim" origem="site-1" dadosExtra="1d6" dadosCada="1" ...>descrição</magia>
  *     </conjuracao>
  *     <textos><texto nome="historia">...</texto></textos>
  *     <criador>{json}</criador>   (dados só do site: livro extra, grimório, escolhas da criação)
  *   </fichaAedrim>
  *
  * A versão 2 (ficha 1.4.0) trouxe <armaduras>, <secundaria>, o bônus das perícias, "origem" e "concentra".
+ * A ficha 1.6.0 somou <pacto>, os usos de <secundaria> e os dados por círculo acima, tudo opcional.
  * Arquivos da versão 1 continuam entrando.
  *
  * O outro lado da conversa é firecast/ficha-aedrim/xml-aedrim.lua. Mudou um nome aqui, mude lá também.
@@ -69,11 +72,15 @@ window.FichaAedrim = (function () {
       bloco('ataques', String(f.ataques || '').split('\n').filter(l => l.trim()).map(l => el('ataque', U.lerAtaque(l)))),
       bloco('conjuracao', [
         ...(extra.espacos || []).map((q, i) => q ? el('espacos', { circulo: i + 1, total: q, gastos: (extra.gastos || {})[i + 1] || 0 }) : '').filter(Boolean),
-        ...(extra.secundarias || []).map(s => el('secundaria', { id: s.id, nome: s.nome, habilidade: s.habilidade, cdExtra: s.cdExtra, ataqueExtra: s.ataqueExtra })),
+        ...(extra.pacto ? [el('pacto', extra.pacto)] : []),
+        ...(extra.secundarias || []).map(s => el('secundaria', { id: s.id, nome: s.nome, habilidade: s.habilidade, cdExtra: s.cdExtra, ataqueExtra: s.ataqueExtra,
+          ...(s.usos ? { usos: s.usos, gastos: s.gastos || 0, recarga: s.recarga || 'longo', comEspaco: s.comEspaco || 'nao' } : {}) })),
         ...(extra.magias || []).map(g => {
-          const d = U.detalhesMagia(g.texto);
+          const d = U.detalhesMagia(g.texto), hab = (extra.secundarias || []).find(s => s.id === g.origem)?.habilidade || h;
+          const efeito = d.efeito + (d.efeito && d.efeitoMod && /^(for|des|con|int|sab|car)$/.test(hab) ? '+' + hab.toUpperCase() : ''); // a ficha troca SAB pelo modificador
           return el('magia', { nome: g.nome, nivel: Math.min(9, g.nivel || 0), preparada: g.marcada && g.nivel ? 1 : '', tempo: g.tempo, alcance: g.alcance,
-            componentes: U.fmtComp(g.comp), duracao: g.dur, ataque: d.ataque, resistencia: d.resistencia, dano: d.dano,
+            componentes: U.fmtComp(g.comp), duracao: g.dur, ataque: d.ataque, resistencia: d.resistencia, dano: d.dano || efeito,
+            dadosExtra: d.extra, dadosCada: d.cada,
             origem: g.origem, concentra: g.conc ? 'sim' : '' }, txt(U.descricaoMagia(g)));
         })
       ], h ? { classe: f.classe, habilidade: h, cd: 8 + calc.pb + U.mod(f.atributos[h]), ataque: U.sinal(calc.pb + U.mod(f.atributos[h])) } : {}),
@@ -128,7 +135,9 @@ window.FichaAedrim = (function () {
     }
     if (um(r, 'armaduras')) ficha.defesas = todos(um(r, 'armaduras'), 'defesa').filter(e => a(e, 'nome') !== DEFESA_SITE).map(e => ({ nome: a(e, 'nome'), tipo: a(e, 'tipo') || 'outro', ca: a(e, 'ca'),
       peso: a(e, 'peso'), emUso: a(e, 'emUso') === '1', semArmadura: a(e, 'semArmadura') === '1', furtDesv: a(e, 'furtividade') === 'desvantagem' }));
-    const sec = todos(cj, 'secundaria').map(e => Object.fromEntries(['id', 'nome', 'habilidade', 'cdExtra', 'ataqueExtra'].map(k => [k, a(e, k)])));
+    const pc = um(cj, 'pacto');
+    if (pc) ficha.pacto = { total: num(a(pc, 'total')), nivel: num(a(pc, 'nivel')), gastos: num(a(pc, 'gastos')) };
+    const sec = todos(cj, 'secundaria').map(e => Object.fromEntries(['id', 'nome', 'habilidade', 'cdExtra', 'ataqueExtra', 'usos', 'gastos', 'recarga', 'comEspaco'].map(k => [k, a(e, k)])));
     if (sec.length || Number(a(r, 'versao')) >= 2) ficha.secundarias = sec;
     const magias = todos(cj, 'magia').map(e => ({ nome: a(e, 'nome').trim(), nivel: num(a(e, 'nivel')), marcada: a(e, 'preparada') === '1', texto: e.textContent,
       tempo: a(e, 'tempo'), alcance: a(e, 'alcance'), comp: a(e, 'componentes'), dur: a(e, 'duracao'),
