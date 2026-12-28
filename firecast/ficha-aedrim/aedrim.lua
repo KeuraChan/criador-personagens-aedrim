@@ -870,16 +870,23 @@ function Aedrim.cabeNaFicha(pop, quadro, fundo)
 	if quadro == "popAedMagia" then larguraMagia, alturaMagia = largura, altura; end;
 end;
 --- Uma linha de rolagem: os quatro campos lado a lado ou, na janela estreita, em duas fileiras.
-function Aedrim.alturaDaRolagem() return larguraMagia < 490 and 150 or 98; end;
---- Reparte a altura livre da janela da magia: a lista cresce com as rolagens, mas a descrição nunca some.
+function Aedrim.alturaDaRolagem() return larguraMagia < 500 and 150 or 98; end;
+function Aedrim.cabeANota() return larguraMagia >= 420; end; -- sem lugar, a nota passaria por cima do ✕
+local DESCRICAO_MIN = 200; -- altura mínima da descrição da magia (pedido de Keura)
+--- Dá a altura de cada parte do miolo da janela da magia. Se tudo couber, a descrição ocupa a sobra; senão, a janela rola.
 function Aedrim.arrumaPopMagia(pop)
-	local magia, lista = pop:getNodeObject(), pop:findControlByName("aedListaEfeitos");
-	if magia == nil or lista == nil then return; end;
-	local colunas = math.max(1, math.min(7, math.floor((larguraMagia - 28) / 156)));
-	-- nome 44, marcas 34, campos 52 por linha, título das rolagens 42, rótulo da descrição 16, botões 46, bordas 22
-	local livre = alturaMagia - 204 - 52 * math.ceil(7 / colunas);
-	local n, linha = #NDB.getChildNodes(magia.efeitos), Aedrim.alturaDaRolagem();
-	lista:setHeight(n == 0 and 6 or math.min(n * linha, math.max(98, livre - 130)));
+	local function acha(nome) return pop:findControlByName(nome); end;
+	local magia, miolo = pop:getNodeObject(), acha("aedPopMagMiolo");
+	if magia == nil or miolo == nil then return; end;
+	local colunas = math.max(1, math.min(7, math.floor((larguraMagia - 46) / 146)));
+	local campos = 52 * math.ceil(7 / colunas);
+	local n = #NDB.getChildNodes(magia.efeitos);
+	local lista = n * Aedrim.alturaDaRolagem() + 6;
+	-- marcas 34, título das rolagens 42, rótulo da descrição 16; por fora, nome 44, botões 46 e bordas 22
+	local fixo = 34 + campos + 42 + lista + 16;
+	acha("aedPopMagLin"):setHeight(campos);
+	acha("aedListaEfeitos"):setHeight(lista);
+	miolo:setHeight(fixo + math.max(DESCRICAO_MIN, alturaMagia - 112 - fixo));
 end;
 --- Abre o quadro de detalhes de um item. O quadro fica na aba; o item só diz de quem são os dados.
 function Aedrim.detalhes(item, quadro)
@@ -887,6 +894,10 @@ function Aedrim.detalhes(item, quadro)
 	if pop == nil or item.sheet == nil then return; end;
 	Aedrim.cabeNaFicha(pop, quadro, item:findControlByName("aedFundo")); -- antes dos dados: a largura muda as linhas
 	if quadro == "popAedMagia" then Aedrim.efeitosDaMagia(item.sheet); end;
+	if quadro == "popAedMagia" then -- encolher o miolo leva a rolagem de volta ao topo
+		local miolo = pop:findControlByName("aedPopMagMiolo");
+		if miolo then miolo:setHeight(10); end;
+	end;
 	if quadro == "popAedMagia" then -- as opções entram antes da ficha, para a caixa já abrir com a escolhida
 		pop:setNodeObject(nil);
 		local combo, nomes, ids = pop:findControlByName("aedCmbPopMagOrigem"), {"Principal"}, {""};
@@ -1514,10 +1525,7 @@ function Aedrim.novoEfeito(e, pop)
 	e.cada = "1";
 	local magia = NDB.getParent(NDB.getParent(e));
 	magia.efeitosProntos = true;
-	if pop then -- a linha nova entra embaixo: mostra ela, mesmo com a lista rolando
-		Aedrim.arrumaPopMagia(pop);
-		pop:findControlByName("aedListaEfeitos"):scrollToNode(e);
-	end;
+	if pop then Aedrim.arrumaPopMagia(pop); end;
 end;
 function Aedrim.tipoEfeito(e, cura)
 	if e then e.cura = cura or nil; end;
