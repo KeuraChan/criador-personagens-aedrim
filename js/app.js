@@ -2055,6 +2055,45 @@ function abrirListaMagias() {
   $('#bm-q').focus();
 }
 // Botões da aba de consulta do topo (fora do #app, então têm tratador próprio).
+/** Arquivo do plugin da Ficha de Aedrim para o Firecast (gerado na pasta firecast/ do repositório e copiado para downloads/). */
+const ARQ_FICHA_FC = 'downloads/Ficha-de-Aedrim.rpk';
+/**
+ * Aba "Ficha do Firecast" (pedido de Keura, 28/12): baixa o plugin e mostra, com as imagens de img/firecast/,
+ * o caminho para instalar: Configurações → Plugins → Instalar um plugin → escolher o arquivo → Abrir.
+ */
+function abrirDownloadFicha() {
+  modal('Ficha de Aedrim para o Firecast', `<div class="dl-ficha">
+    <p>A Ficha de Aedrim é um plugin do Firecast com o mesmo formato que este site exporta: o XML do menu "Exportar" (ou o "Copiar para o Firecast") abre nela sem perder nada, e o que você muda lá volta para cá pela importação.</p>
+    <p><a class="btn pri" id="dl-ficha-baixar" href="${ARQ_FICHA_FC}" download="Ficha-de-Aedrim.rpk">⬇ Baixar a Ficha de Aedrim (.rpk)</a> <span class="nota" id="dl-ficha-msg"></span></p>
+    <h4>Como instalar</h4>
+    <ol>
+      <li>No Firecast, clique em <b>Configurações</b> (a engrenagem, à esquerda).</li>
+      <li>Abra <b>Plugins</b>.</li>
+      <li>Clique em <b>+ Instalar um plugin</b>.</li>
+    </ol>
+    <figure><img src="img/firecast/passo1.png" alt="Firecast: Configurações, Plugins e o botão Instalar um plugin, marcados com setas 1, 2 e 3" loading="lazy"></figure>
+    <ol start="4">
+      <li>Na janela que abrir, ache o arquivo <b>Ficha-de-Aedrim.rpk</b> que você baixou (se veio num .zip, descompacte antes).</li>
+      <li>Clique em <b>Abrir</b>. A ficha aparece na lista como "Ficha de Aedrim".</li>
+    </ol>
+    <figure><img src="img/firecast/passo2.png" alt="Janela Abrir do Windows com o arquivo Ficha-de-Aedrim.rpk e o botão Abrir, marcados com setas 4 e 5" loading="lazy"></figure>
+    <p class="nota">Para atualizar, instale o arquivo novo do mesmo jeito: o Firecast troca a versão antiga.</p>
+  </div>`);
+}
+$('#baixar-ficha-fc').addEventListener('click', abrirDownloadFicha);
+document.addEventListener('click', async e => {
+  if (e.target.id !== 'dl-ficha-baixar') return;
+  // Aberto direto do computador, o link baixa o arquivo sozinho. No visualizador do Claude o download
+  // passa pela capacidade downloads (que entrega um .zip, porque não aceita .rpk).
+  if (!downloadsNS) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const msg = $('#dl-ficha-msg');
+  try {
+    const r = await fetch(ARQ_FICHA_FC); if (!r.ok) throw new Error(r.status);
+    const ok = await baixar('Ficha-de-Aedrim.rpk', new Uint8Array(await r.arrayBuffer()), 'application/octet-stream');
+    if (msg) msg.textContent = ok ? 'Pronto. Se veio um .zip, descompacte para obter o .rpk.' : 'Não foi possível baixar.';
+  } catch (err) { if (msg) msg.textContent = 'Não foi possível baixar o arquivo da ficha.'; }
+}, true);
 $('#consulta-itens').addEventListener('click', abrirCatalogoItens);
 $('#consulta-magias').addEventListener('click', abrirListaMagias);
 $('#modal-corpo').addEventListener('input', e => {
@@ -2137,7 +2176,7 @@ const CRC_TAB = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 
  * Sem compressão o código fica curto e não precisa de biblioteca; uma ficha tem poucos KB.
  */
 function zipUmArquivo(nome, texto) {
-  const dados = new TextEncoder().encode(texto), nomeB = new TextEncoder().encode(nome);
+  const dados = typeof texto === 'string' ? new TextEncoder().encode(texto) : texto, nomeB = new TextEncoder().encode(nome); // texto ou bytes (o plugin .rpk)
   let crc = 0xFFFFFFFF; for (const b of dados) crc = CRC_TAB[(crc ^ b) & 0xFF] ^ (crc >>> 8); crc = (crc ^ 0xFFFFFFFF) >>> 0;
   const local = new DataView(new ArrayBuffer(30)), central = new DataView(new ArrayBuffer(46)), fim = new DataView(new ArrayBuffer(22));
   // cabeçalho local: assinatura, versão 20, flag 0x0800 (nome em UTF-8), método 0, CRC e tamanhos
