@@ -650,7 +650,7 @@ function Aedrim.mostraDadosDeVida(sheet, form)
 		local x = lista[i];
 		form["aedParteDV" .. i]:setVisible(x ~= nil);
 		if x then
-			form["aedRolaDV" .. i]:setText("🎲 d" .. x.dado);
+			form["aedRolaDV" .. i]:setText("d" .. x.dado);
 			form["aedValDV" .. i]:setText((x.total - x.gastos) .. " de " .. x.total);
 		end;
 	end;
@@ -1422,10 +1422,10 @@ function Aedrim.mostraConcentracao(magia, form)
 	local pede = Aedrim.pedeConcentracao(magia);
 	if vazio(magia.concentra) and pede then magia.concentra = "sim"; end; -- para o quadro de detalhes já mostrar
 	form.aedRitual:setVisible(Aedrim.podeRitual(magia));
-	form.aedPedeConcTexto:setFontColor(pede and "#F0BC5E" or "#8E8290");
+	form.aedPedeConc:setFontColor(pede and "#F0BC5E" or "#8E8290");
 	form.aedConcentrar:setVisible(pede or magia.concentrando == true);
-	form.aedConcentrarTexto:setText(magia.concentrando == true and "◉" or "◎");
-	form.aedConcentrarTexto:setFontColor(magia.concentrando == true and "#FF6B80" or "#B3A8A6");
+	form.aedConcentrar:setText(magia.concentrando == true and "◉" or "◎");
+	form.aedConcentrar:setFontColor(magia.concentrando == true and "#FF6B80" or "#B3A8A6");
 end;
 
 -- ---------------------------------------------------------------- magias

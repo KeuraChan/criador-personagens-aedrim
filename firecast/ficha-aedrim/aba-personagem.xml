@@ -53,11 +53,12 @@
 			<flowPart name="aedParteDV$(id)" minWidth="128" maxWidth="600" height="38" margins="{left=3, right=3, bottom=4}">
 				<rectangle name="aedCxDV$(id)" align="client" color="#2A2230" xradius="8" yradius="8">
 					<rectangle name="aedBtnRolaDV$(id)" align="left" width="58" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="8" yradius="8" hitTest="true" cursor="handPoint" hint="Gasta um dado de vida: rola, soma a Constituição e recupera os PV">
-						<label name="aedRolaDV$(id)" align="client" text="🎲 d8" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
+						<image name="aedImgDV$(id)" align="left" width="16" margins="{left=7}" src="imagens/dado.png" style="proportional" hitTest="false"/>
+						<label name="aedRolaDV$(id)" align="client" margins="{left=2, right=4}" text="d8" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
 						<event name="onClick">Aedrim.rolaDadoDeVida(sheet, $(id));</event>
 					</rectangle>
-					<aedMenos nome="aedGastaDV$(id)" width="18" fontSize="16" margins="{left=3, right=3, top=9, bottom=9}" hint="Gastar um sem rolar" acao="Aedrim.dadoDeVida(sheet, $(id), 1);"/>
-					<aedMais nome="aedVoltaDV$(id)" align="right" width="18" fontSize="16" margins="{left=3, right=3, top=9, bottom=9}" hint="Devolver um" acao="Aedrim.dadoDeVida(sheet, $(id), -1);"/>
+					<aedMenos nome="aedGastaDV$(id)" width="18" folga="{left=4, right=4, top=4, bottom=4}" margins="{left=2, right=2, top=9, bottom=9}" hint="Gastar um sem rolar" acao="Aedrim.dadoDeVida(sheet, $(id), 1);"/>
+					<aedMais nome="aedVoltaDV$(id)" align="right" width="18" folga="{left=4, right=4, top=4, bottom=4}" margins="{left=2, right=2, top=9, bottom=9}" hint="Devolver um" acao="Aedrim.dadoDeVida(sheet, $(id), -1);"/>
 					<label name="aedValDV$(id)" align="client" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
 				</rectangle>
 			</flowPart>
@@ -94,7 +95,11 @@
 					<aedCampo id="Desl" text="Deslocamento" field="deslocamento" min="84" altura="66" fontSize="20"/>
 					<flowPart name="aedParteIni" minWidth="84" maxWidth="600" height="66" margins="{left=3, right=3, bottom=4}">
 						<aedRotulo id="Ini" text="Iniciativa"/>
-						<aedBotao id="Iniciativa" align="right" width="34" text="🎲" hint="Clique rola a iniciativa. Botão direito escolhe o tipo." cor="#9E1F32" borda="#E5566B" margins="{left=3}" acao="Aedrim.iniciativa(sheet, true);"/>
+						<rectangle name="aedBtnIniciativa" align="right" width="34" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="8" yradius="8" margins="{left=3}" padding="{left=7, right=7, top=7, bottom=7}" hitTest="true" cursor="handPoint" hint="Clique rola a iniciativa. Botão direito escolhe o tipo.">
+							<image name="aedImgIniciativa" align="client" src="imagens/dado.png" style="proportional" hitTest="false"/>
+							<event name="onClick">Aedrim.iniciativa(sheet, true);</event>
+							<event name="onMenu">Aedrim.iniciativa(sheet, false);</event>
+						</rectangle>
 						<aedCaixa id="Ini" field="iniciativa" fontSize="20"/>
 					</flowPart>
 				</flowLayout>

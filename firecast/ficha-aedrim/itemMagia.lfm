@@ -6,13 +6,17 @@
 		<aedMarca nome="aedPreparada" width="26" hint="Preparada" acao="Aedrim.alternaCampo(sheet, 'marcacao');"/>
 		<aedIcone id="Apagar" text="✕" hint="Apagar" acao="common.askForDelete(sheet);"/>
 		<aedIcone id="Detalhes" text="•••" hint="Alcance, duração, dano e descrição" acao="Aedrim.detalhes(self, 'popAedMagia');"/>
-		<rectangle name="aedLanca" align="right" width="28" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="6" yradius="6" margins="{left=2, right=2, top=3, bottom=3}" hitTest="true" cursor="handPoint" hint="Conjurar (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
-			<label name="aedLancaTexto" align="client" text="🎲" fontSize="14" fontColor="#FFFFFF" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
+		<rectangle name="aedLanca" align="right" width="28" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="6" yradius="6" margins="{left=2, right=2, top=3, bottom=3}" padding="{left=5, right=5, top=5, bottom=5}" hitTest="true" cursor="handPoint" hint="Conjurar (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
+			<image name="aedLancaImg" align="client" src="imagens/dado.png" style="proportional" hitTest="false"/>
 			<event name="onClick">Aedrim.conjura(sheet, true);</event>
 			<event name="onMenu">Aedrim.conjura(sheet, false);</event>
 		</rectangle>
-		<aedToque nome="aedConcentrar" width="22" text="◎" fontSize="15" cor="#B3A8A6" margins="{left=1, right=1, top=3, bottom=3}" hint="Concentrar nesta magia (clique de novo para parar)" visible="false" acao="Aedrim.concentra(sheet);"/>
-		<aedToque nome="aedPedeConc" width="20" text="C" fontFamily="Source Sans 3" fontStyle="bold" fontSize="13" cor="#8E8290" margins="{left=1, right=1, top=3, bottom=3}" hint="Marca se a magia pede concentração" acao="if sheet then sheet.concentra = Aedrim.pedeConcentracao(sheet) and 'nao' or 'sim'; end;"/>
+		<label name="aedConcentrar" align="right" width="24" text="◎" fontSize="17" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Concentrar nesta magia (clique de novo para parar)" visible="false">
+			<event name="onClick">Aedrim.concentra(sheet);</event>
+		</label>
+		<label name="aedPedeConc" align="right" width="22" text="C" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#8E8290" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Marca se a magia pede concentração">
+			<event name="onClick">if sheet then sheet.concentra = Aedrim.pedeConcentracao(sheet) and 'nao' or 'sim'; end;</event>
+		</label>
 		<label name="aedRitual" align="right" width="20" text="R" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#6FBF80" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" hint="Pode ser conjurada como ritual (marque em •••)" visible="false"/>
 		<label name="aedOrigem" align="right" width="90" textTrimming="character" field="origemNome" fontFamily="Source Sans 3" fontSize="12" fontColor="#D9A441" horzTextAlign="trailing" vertTextAlign="center" hitTest="false" visible="false"/>
 		<edit name="aedEdtNome" align="client" field="nome" transparent="true" textPrompt="Nome da magia" fontFamily="Source Sans 3" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=4, right=2}"/>

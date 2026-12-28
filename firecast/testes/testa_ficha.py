@@ -189,7 +189,7 @@ L.execute('''LANCES={}; common.onClick=function(no,f,args,hk,direto) assert(no,"
 def lance(ctrl, esperado):
     L.execute(f'dispara2({ctrl})'); confere(ctrl, ev('LANCES[#LANCES]'), esperado)
 lance('form.aedRolaforca', 'rolaPericia:forca'); lance('form.aedSalvacarisma', 'rolaPericia:resistencias.carisma'); lance('form.aedNomePerpercepcao', 'rolaPericia:pericias.percepcao'); lance('form.aedRolaPerpercepcao', 'rolaPericia:pericias.percepcao')
-faz('clica("Iniciativa")'); confere('iniciativa', ev('LANCES[#LANCES]'), 'rolaIniciativa:nil')
+lance('form.aedBtnIniciativa', 'rolaIniciativa:nil')
 faz('clica("Morte")'); confere('morte com PV', 'só vale com 0 PV' in aviso(), True)
 faz('dispara(form.aedMorte_f1)'); confere('falha marcada', ev('sheet.testesContraMorte.f1'), True); L.execute('sheet.testesContraMorte=nil')
 # itens das listas
@@ -443,7 +443,7 @@ poexml(xml4); confere('gastos do site', (ev('Z.DadosDeVida'), gastos()), ('4d10 
 confere('recursos do site', rec(), 'Recuperação Arcana 1/1s; Retomar o Fôlego 1/1s; Surto de Ação 0/1s; Dados de Superioridade 4/4s; Sentido Divino 2/4s; Cura pelas Mãos 5/5s')
 confere('recarga', ev('(function() local c=NDB.getChildNodes(Z.contadores)[2]; return c["resetsDescanso Curto"]..c["resetsDescanso Longo"]..c.rolagem..tostring(#c.descricao>50) end)()'), 'CompletaCompleta1d10+3true')
 L.execute('form:setNodeObject(Z); dispara(form)')
-confere('quadros', (ev('form.aedRolaDV1:getText()..form.aedValDV1:getText()'), ev('form.aedRolaDV2:getText()..form.aedValDV2:getText()'), ev('form.aedParteDV3:getVisible()')), ('🎲 d101 de 4', '🎲 d64 de 5', False))
+confere('quadros', (ev('form.aedRolaDV1:getText()..form.aedValDV1:getText()'), ev('form.aedRolaDV2:getText()..form.aedValDV2:getText()'), ev('form.aedParteDV3:getVisible()')), ('d101 de 4', 'd64 de 5', False))
 faz('Z.PV=5; ROLAGENS={}', 'dispara(form.aedBtnRolaDV1)', dados=[9]); confere('rola um d10', (ev('ROLAGENS[1]').startswith('1d10+2 | Dado de vida'), gastos(), ev('Z.PV')), (True, '4,1', 14))
 faz('dispara(form.aedBtnRolaDV1)'); confere('acabaram os d10', 'Não restam dados de vida d10' in aviso(), True)
 faz('Z.PV=27', 'dispara(form.aedBtnRolaDV2)'); confere('PV cheio não gasta', ('no máximo' in aviso(), gastos()), (True, '4,1'))
