@@ -3,6 +3,8 @@
 
   O formato está descrito em js/ficha-aedrim.js do site. As tabelas abaixo ligam cada nome do XML ao
   campo da ficha e valem para os dois sentidos: para um campo novo, basta uma linha aqui e uma no site.
+  A versão 2 do formato acrescentou <armaduras>, <secundaria>, o bônus das perícias e, nas magias, "origem" e "concentra".
+  Arquivos da versão 1 continuam valendo: o que falta neles fica como está na ficha.
   A importação só mexe nos campos do XML; o resto da ficha (retrato, aliados, contadores...) fica.
 ]]
 require("firecast.lua");
@@ -35,6 +37,10 @@ local MAGIA = {
 	{"nome", "nome"}, {"tempo", "tempoDeFormulacao"}, {"alcance", "alcance"}, {"componentes", "componentes"}, {"duracao", "duracao"},
 	{"ataque", "ataque"}, {"resistencia", "resistencia"}, {"dano", "damageValue"}
 };
+local SECUNDARIA = {{"id", "id"}, {"nome", "nome"}, {"habilidade", "habilidade"}, {"cdExtra", "cdExtra"}, {"ataqueExtra", "ataqueExtra"}};
+-- ca: a CA da armadura (16), o bônus do escudo e de outras defesas (+2) ou o atributo que soma (CON, SAB)
+local DEFESA = {{"nome", "nome"}, {"ca", "caBonus"}, {"peso", "peso"}};
+local TIPO_DEFESA = {leve = "lightArmor", media = "mediumArmor", pesada = "heavyArmor", escudo = "shield", outro = "other"};
 local MOEDAS = {"pc", "pp", "pe", "po", "pl"};
 -- atributo no XML → campo na ficha e perícias que usam esse atributo
 local ATRIBUTOS = {
@@ -45,7 +51,9 @@ local ATRIBUTOS = {
 	{"sab", "sabedoria", {"adestrarAnimais", "intuicao", "medicina", "percepcao", "sobrevivencia"}},
 	{"car", "carisma", {"atuacao", "enganacao", "intimidacao", "persuasao"}}
 };
-local DEFESA_SITE = "Defesa calculada no criador"; -- item que leva a CA do site para a aba Equipamento
+local DEFESA_SITE = "Defesa calculada no criador"; -- item que leva a CA do site para a lista de armaduras
+
+M.DEFESA_SITE = DEFESA_SITE;
 
 local function vazio(v) return v == nil or v == ""; end;
 local function num(v) return tonumber((tostring(v or ""):gsub(",", "."))) or 0; end;
@@ -86,37 +94,69 @@ local function texto(el)
 end;
 
 --- Deixa a lista igual à do XML. Itens de mesmo nome são aproveitados, para não perder o que o jogador
---- acrescentou neles no Firecast (munição, opções de ataque...).
+--- acrescentou neles no Firecast (munição, opções de ataque...). Magias de uma conjuração secundária ficam
+--- mesmo fora do XML: podem ter sido criadas no Firecast depois da última ida ao site.
 local function sincroniza(lista, elementos, mapa, extra)
 	local velhos = {};
 	for _, item in ipairs(NDB.getChildNodes(lista)) do
 		local nome = item.nome or "";
-		if velhos[nome] == nil then velhos[nome] = item; else NDB.deleteNode(item); end;
+		velhos[nome] = velhos[nome] or {};
+		table.insert(velhos[nome], item);
 	end;
 	for _, el in ipairs(elementos) do
-		local nome = atr(el, "nome") or "";
-		local item = velhos[nome] or NDB.createChildNode(lista, "item");
-		velhos[nome] = nil;
+		local iguais = velhos[atr(el, "nome") or ""];
+		local item = iguais and table.remove(iguais, 1) or NDB.createChildNode(lista, "item");
 		for _, par in ipairs(mapa) do grava(item, par[2], atr(el, par[1])); end;
 		if extra then extra(item, el); end;
 	end;
-	for _, item in pairs(velhos) do NDB.deleteNode(item); end;
+	for _, iguais in pairs(velhos) do
+		for _, item in ipairs(iguais) do
+			if vazio(item.origem) then NDB.deleteNode(item); end;
+		end;
+	end;
 end;
 
---- CA: a ficha soma 10 + Destreza + defesas ativas. Um item com o que falta reproduz a CA do site.
---- Ao atualizar, se o jogador já montou as defesas dele no Firecast, elas mandam.
-local function importaCA(sheet, ca, modDes, manterJogo)
+--- CA: a ficha soma 10 + Destreza + defesas ativas. As armaduras do XML entram na lista e, se ainda faltar algo para
+--- a CA do site, um item com a diferença completa a conta.
+--- Ao atualizar, se o jogador já montou as defesas dele no Firecast, elas mandam: as novas entram fora de uso.
+local function importaCA(sheet, ca, modDes, manterJogo, armaduras)
 	local defesas = no(no(sheet, "equipamentos"), "defesas");
 	local doSite, outras = nil, {};
 	for _, d in ipairs(NDB.getChildNodes(defesas)) do
 		if d.nome == DEFESA_SITE then doSite = d; elseif d.active == true then outras[#outras + 1] = d; end;
 	end;
-	if manterJogo and #outras > 0 then return; end;
-	for _, d in ipairs(outras) do d.active = false; end;
+	local mandaFicha = manterJogo and #outras > 0;
+	if not mandaFicha then
+		for _, d in ipairs(outras) do d.active = false; end;
+	end;
+	if doSite then doSite.active = false; end;
+	for _, el in ipairs(armaduras) do
+		local item = nil;
+		for _, d in ipairs(NDB.getChildNodes(defesas)) do
+			if d.nome == atr(el, "nome") then item = d; end;
+		end;
+		if not (item and mandaFicha) then
+			item = item or NDB.createChildNode(defesas, "item");
+			for _, p in ipairs(DEFESA) do grava(item, p[2], atr(el, p[1])); end;
+			item.typeEnum = TIPO_DEFESA[atr(el, "tipo") or ""] or "other";
+			item.semArmadura = atr(el, "semArmadura") == "1" or nil;
+			item.penalidade = atr(el, "furtividade") == "desvantagem" or nil;
+			item.active = atr(el, "emUso") == "1" and not mandaFicha;
+		end;
+	end;
+	Aedrim.somaDefesas(sheet);
+	if mandaFicha then return; end;
+	local modo = sheet.caEquipDexMode;
+	if modo == "heavyArmor" then modDes = 0; elseif modo == "mediumArmor" then modDes = math.min(modDes, 2); end;
+	local bonus = ca - 10 - modDes - int(sheet.caEquip);
+	sheet.CA = ca;
+	if bonus == 0 and #armaduras > 0 then -- as armaduras já dão a CA inteira
+		if doSite then NDB.deleteNode(doSite); end;
+		return;
+	end;
 	doSite = doSite or NDB.createChildNode(defesas, "item");
-	local bonus = ca - 10 - modDes;
 	doSite.nome = DEFESA_SITE; doSite.typeEnum = "other"; doSite.caBonus = sinal(bonus); doSite.active = true;
-	sheet.caEquipDexMode = nil; sheet.caEquip = bonus; sheet.CA = ca;
+	Aedrim.somaDefesas(sheet);
 end;
 
 local function importaDadosDeVida(sheet)
@@ -152,8 +192,12 @@ function M.importa(sheet, xml, manterJogo)
 	-- Atributos, perícias e salvaguardas. Os bônus são refeitos aqui para já estarem certos com a aba fechada.
 	local proficientes = " " .. (atr(filho(raiz, "salvaguardas"), "proficientes") or "") .. " ";
 	local niveis = {};
-	for _, p in ipairs(filhos(filho(raiz, "pericias"), "pericia")) do niveis[atr(p, "id") or ""] = num(atr(p, "nivel")); end;
 	local atributos, pericias, resist = no(sheet, "atributos"), no(sheet, "pericias"), no(sheet, "resistencias");
+	for _, p in ipairs(filhos(filho(raiz, "pericias"), "pericia")) do
+		local id, bonus = atr(p, "id") or "", atr(p, "bonus");
+		niveis[id] = num(atr(p, "nivel"));
+		if bonus then pericias["extra" .. id] = int(bonus) ~= 0 and sinal(int(bonus)) or nil; end;
+	end;
 	local prof = int(sheet.bonusProficiencia);
 	for _, a in ipairs(ATRIBUTOS) do
 		local id, campo = a[1], a[2];
@@ -164,13 +208,13 @@ function M.importa(sheet, xml, manterJogo)
 		resist[campo] = tem and 1 or 0; resist["bonus" .. campo] = salva; resist["bonus" .. campo .. "str"] = sinal(salva);
 		for _, p in ipairs(a[3]) do
 			local n = niveis[p] or 0;
-			local total = mod + math.floor(prof * n) + int(sheet.bonusHabilidades);
+			local total = mod + math.floor(prof * n) + int(pericias["extra" .. p]);
 			pericias[p] = n == 0.5 and 3 or int(n); -- na ficha, 3 é a meia proficiência
 			pericias["bonus" .. p] = total; pericias["bonus" .. p .. "str"] = sinal(total);
 		end;
 		atributos[campo] = valor; atributos["mod" .. campo] = mod; atributos["mod" .. campo .. "str"] = sinal(mod);
 	end;
-	importaCA(sheet, int(atr(combate, "ca") or 10), int(atributos.moddestreza), manterJogo);
+	importaCA(sheet, int(atr(combate, "ca") or 10), int(atributos.moddestreza), manterJogo, filhos(filho(raiz, "armaduras"), "defesa"));
 	importaDadosDeVida(sheet);
 
 	local moedas = filho(raiz, "moedas");
@@ -186,12 +230,26 @@ function M.importa(sheet, xml, manterJogo)
 		local n = int(atr(e, "circulo"));
 		magias["espacosTotais" .. n] = atr(e, "total"); magias["espacosGastos" .. n] = atr(e, "gastos") or "0";
 	end;
+	local fontes = {}; -- id no XML → id na ficha, que muda se o jogador já tinha criado a mesma fonte aqui
+	for _, e in ipairs(filhos(conj, "secundaria")) do
+		local fonte = nil;
+		for _, o in ipairs(NDB.getChildNodes(no(magias, "secundarias"))) do
+			if o.id == atr(e, "id") or (fonte == nil and o.nome == atr(e, "nome")) then fonte = o; end;
+		end;
+		fonte = fonte or NDB.createChildNode(no(magias, "secundarias"), "item");
+		local id = fonte.id;
+		for _, p in ipairs(SECUNDARIA) do grava(fonte, p[2], atr(e, p[1])); end;
+		fonte.id = id or fonte.id;
+		fontes[atr(e, "id") or ""] = fonte.id;
+	end;
 	local porNivel = {};
 	for n = 0, 9 do porNivel[n] = {}; end;
 	for _, m in ipairs(filhos(conj, "magia")) do table.insert(porNivel[math.max(0, math.min(9, int(atr(m, "nivel"))))], m); end;
 	for n = 0, 9 do
 		sincroniza(no(no(magias, "magias"), "nivel" .. n), porNivel[n], MAGIA, function(item, el)
 			item.descricao = texto(el);
+			if atr(el, "concentra") then item.concentra = atr(el, "concentra"); end;
+			if atr(el, "origem") then item.origem = fontes[atr(el, "origem")] or atr(el, "origem"); end;
 			item.damageType = vazio(item.damageValue) and "Sem dano" or "Dano";
 			if n > 0 then item.marcacao = atr(el, "preparada") == "1"; end;
 		end);
@@ -261,13 +319,30 @@ function M.exporta(sheet)
 		for _, p in ipairs(a[3]) do
 			local n = le(sheet, {"pericias", p});
 			n = n == true and 1 or int(n);
-			if n > 0 then table.insert(pericias, el("pericia", {{"id", p}, {"nivel", n == 3 and "0.5" or n}})); end;
+			local extra = int(le(sheet, {"pericias", "extra" .. p}));
+			-- o bônus zerado também vai, para o site não ficar com um antigo
+			if n > 0 or extra ~= 0 or not vazio(le(sheet, {"criadorAedrim", "dados"})) then
+				table.insert(pericias, el("pericia", {{"id", p}, {"nivel", n == 3 and "0.5" or n}, {"bonus", extra}}));
+			end;
 		end;
 	end;
 
 	local moedas = {};
 	local dinheiro = le(sheet, {"equipamento", "dinheiro"});
 	for i, k in ipairs(MOEDAS) do moedas[i] = {k, dinheiro and dinheiro[k]}; end;
+	local armaduras = {};
+	for _, d in ipairs(itens(sheet, "equipamentos", "defesas")) do
+		if not vazio(d.nome) then
+			local at = pares(d, DEFESA);
+			for tipo, enum in pairs(TIPO_DEFESA) do
+				if d.typeEnum == enum then table.insert(at, 2, {"tipo", tipo}); end;
+			end;
+			table.insert(at, {"emUso", d.active == true and "1" or nil});
+			table.insert(at, {"semArmadura", d.semArmadura == true and "1" or nil});
+			table.insert(at, {"furtividade", d.penalidade == true and "desvantagem" or nil});
+			table.insert(armaduras, el("defesa", at));
+		end;
+	end;
 	local ataques = {};
 	for _, a in ipairs(itens(sheet, "equipamentos", "ataques")) do
 		if not vazio(a.nome) then table.insert(ataques, el("ataque", pares(a, ATAQUE))); end;
@@ -280,12 +355,15 @@ function M.exporta(sheet)
 			table.insert(conj, el("espacos", {{"circulo", n}, {"total", total}, {"gastos", int(le(sheet, {"magias", "espacosGastos" .. n}))}}));
 		end;
 	end;
+	for _, o in ipairs(itens(sheet, "magias", "secundarias")) do table.insert(conj, el("secundaria", pares(o, SECUNDARIA))); end;
 	for n = 0, 9 do
 		for _, m in ipairs(itens(sheet, "magias", "magias", "nivel" .. n)) do
 			if not vazio(m.nome) then
 				local at = pares(m, MAGIA);
 				table.insert(at, 2, {"nivel", n});
 				table.insert(at, 3, {"preparada", m.marcacao == true and "1" or nil});
+				table.insert(at, {"origem", m.origem});
+				table.insert(at, {"concentra", m.concentra});
 				table.insert(conj, el("magia", at, escapa(m.descricao or "")));
 			end;
 		end;
@@ -296,10 +374,10 @@ function M.exporta(sheet)
 		if not vazio(v) then table.insert(textos, el("texto", {{"nome", p[1]}}, escapa(v))); end;
 	end;
 
-	return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="1">\n  ' .. table.concat({
+	return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="2">\n  ' .. table.concat({
 		el("personagem", personagem), el("combate", combate), el("atributos", atributos),
 		el("salvaguardas", {{"proficientes", table.concat(proficientes, " ")}}), bloco("pericias", pericias), el("moedas", moedas),
-		bloco("ataques", ataques), bloco("conjuracao", conj, pares(sheet, CONJURACAO)), bloco("textos", textos),
+		bloco("armaduras", armaduras), bloco("ataques", ataques), bloco("conjuracao", conj, pares(sheet, CONJURACAO)), bloco("textos", textos),
 		el("criador", {}, escapa(le(sheet, {"criadorAedrim", "dados"}) or "{}"))
 	}, "\n  ") .. "\n</fichaAedrim>\n";
 end;

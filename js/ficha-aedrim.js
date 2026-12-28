@@ -6,28 +6,35 @@
  *   ids e o tipo de cada campo. Na nossa ficha quem faz as contas é a própria ficha, então o arquivo só
  *   leva o que define o personagem. Dá para ler e editar à mão:
  *
- *   <fichaAedrim versao="1">
+ *   <fichaAedrim versao="2">
  *     <personagem nome="Morwen" raca="Croaxar" classes="Mago 5 (Evocação)" xp="6500" .../>
  *     <combate ca="12" pv="27" pvMax="27" dadosVida="5d6" deslocamento="9" .../>
  *     <atributos for="8" des="14" con="14" int="17" sab="12" car="10"/>
  *     <salvaguardas proficientes="int sab"/>
- *     <pericias><pericia id="arcanismo" nivel="1"/></pericias>          (0.5 meia, 1 proficiente, 2 especialista)
+ *     <pericias><pericia id="arcanismo" nivel="1" bonus="2"/></pericias>   (0.5 meia, 1 proficiente, 2 especialista; bonus só dela)
  *     <moedas po="10"/>
+ *     <armaduras><defesa nome="Brunea" tipo="media" ca="14" emUso="1"/></armaduras>   (tipo: leve, media, pesada, escudo, outro)
  *     <ataques><ataque nome="Adaga" ataque="+5" dano="1d4+2" tipo="perfurante"/></ataques>
  *     <conjuracao classe="Mago" habilidade="int" cd="14" ataque="+6">
  *       <espacos circulo="1" total="4" gastos="1"/>
- *       <magia nome="Névoa" nivel="1" preparada="1" ...>descrição</magia>
+ *       <secundaria id="site-1" nome="Iniciado em Magia" habilidade="sab"/>   (talento ou traço com atributo próprio)
+ *       <magia nome="Névoa" nivel="1" preparada="1" concentra="sim" origem="site-1" ...>descrição</magia>
  *     </conjuracao>
  *     <textos><texto nome="historia">...</texto></textos>
  *     <criador>{json}</criador>   (dados só do site: livro extra, grimório, escolhas da criação)
  *   </fichaAedrim>
  *
- * O outro lado da conversa é firecast/ficha-aedrim/aedrim.lua. Mudou um nome aqui, mude lá também.
+ * A versão 2 (ficha 1.4.0) trouxe <armaduras>, <secundaria>, o bônus das perícias, "origem" e "concentra".
+ * Arquivos da versão 1 continuam entrando.
+ *
+ * O outro lado da conversa é firecast/ficha-aedrim/xml-aedrim.lua. Mudou um nome aqui, mude lá também.
  *
  * Exposto como window.FichaAedrim = { exportar, importar, ehAedrim }, com a mesma assinatura de FichaFirecast.
  */
 window.FichaAedrim = (function () {
   const U = window.FichaFirecast.util;
+  /** Item que a ficha cria para completar a CA; é refeito a cada importação, então não volta para cá. */
+  const DEFESA_SITE = 'Defesa calculada no criador';
   const ATRIBUTOS = ['for', 'des', 'con', 'int', 'sab', 'car'];
 
   /** Elemento com atributos (os vazios são omitidos) e conteúdo já pronto. */
@@ -55,21 +62,25 @@ window.FichaAedrim = (function () {
         percepcaoPassiva: calc.percepcaoPassiva, inspiracao: f.inspiracao ? 1 : '' }),
       el('atributos', Object.fromEntries(ATRIBUTOS.map(a => [a, Number(f.atributos[a]) || 10]))),
       el('salvaguardas', { proficientes: calc.salvaguardas.filter(s => s.prof).map(s => s.id).join(' ') }),
-      bloco('pericias', calc.pericias.filter(p => p.nivel && U.PER_FC[p.nome]).map(p => el('pericia', { id: U.PER_FC[p.nome], nivel: p.nivel }))),
+      bloco('pericias', calc.pericias.filter(p => (p.nivel || p.bonus !== undefined) && U.PER_FC[p.nome]).map(p => el('pericia', { id: U.PER_FC[p.nome], nivel: p.nivel, bonus: p.bonus }))),
       el('moedas', { pc: m.pc, pp: m.pp, pe: m.pe, po: m.po, pl: m.pl }),
+      bloco('armaduras', (extra.defesas || []).map(d => el('defesa', { nome: d.nome, tipo: d.tipo, ca: d.ca, peso: d.peso, emUso: d.emUso ? 1 : '',
+        semArmadura: d.semArmadura ? 1 : '', furtividade: d.furtDesv ? 'desvantagem' : '' }))),
       bloco('ataques', String(f.ataques || '').split('\n').filter(l => l.trim()).map(l => el('ataque', U.lerAtaque(l)))),
       bloco('conjuracao', [
         ...(extra.espacos || []).map((q, i) => q ? el('espacos', { circulo: i + 1, total: q, gastos: (extra.gastos || {})[i + 1] || 0 }) : '').filter(Boolean),
+        ...(extra.secundarias || []).map(s => el('secundaria', { id: s.id, nome: s.nome, habilidade: s.habilidade, cdExtra: s.cdExtra, ataqueExtra: s.ataqueExtra })),
         ...(extra.magias || []).map(g => {
           const d = U.detalhesMagia(g.texto);
           return el('magia', { nome: g.nome, nivel: Math.min(9, g.nivel || 0), preparada: g.marcada && g.nivel ? 1 : '', tempo: g.tempo, alcance: g.alcance,
-            componentes: U.fmtComp(g.comp), duracao: g.dur, ataque: d.ataque, resistencia: d.resistencia, dano: d.dano }, txt(U.descricaoMagia(g)));
+            componentes: U.fmtComp(g.comp), duracao: g.dur, ataque: d.ataque, resistencia: d.resistencia, dano: d.dano,
+            origem: g.origem, concentra: g.conc ? 'sim' : '' }, txt(U.descricaoMagia(g)));
         })
       ], h ? { classe: f.classe, habilidade: h, cd: 8 + calc.pb + U.mod(f.atributos[h]), ataque: U.sinal(calc.pb + U.mod(f.atributos[h])) } : {}),
       bloco('textos', Object.entries(textos).filter(([, v]) => v).map(([nome, v]) => el('texto', { nome }, txt(v)))),
       el('criador', {}, txt(JSON.stringify(extra.dadosCriador || {})))
     ];
-    return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="1">\n  ' + partes.join('\n  ') + '\n</fichaAedrim>\n';
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="2">\n  ' + partes.join('\n  ') + '\n</fichaAedrim>\n';
   }
 
   const ehAedrim = doc => doc.documentElement && doc.documentElement.tagName === 'fichaAedrim';
@@ -88,7 +99,9 @@ window.FichaAedrim = (function () {
 
     const p = um(r, 'personagem'), c = um(r, 'combate'), cj = um(r, 'conjuracao'), mo = um(r, 'moedas');
     const profs = a(um(r, 'salvaguardas'), 'proficientes').split(/\s+/);
-    const niveis = Object.fromEntries(todos(um(r, 'pericias'), 'pericia').map(e => [a(e, 'id'), num(a(e, 'nivel'))]));
+    const pers = todos(um(r, 'pericias'), 'pericia');
+    const niveis = Object.fromEntries(pers.map(e => [a(e, 'id'), num(a(e, 'nivel'))]));
+    const bonus = Object.fromEntries(pers.filter(e => e.hasAttribute('bonus')).map(e => [a(e, 'id'), num(a(e, 'bonus'))]));
     const t = Object.fromEntries(todos(um(r, 'textos'), 'texto').map(e => [a(e, 'nome'), e.textContent]));
     const cl = U.separaClasse(t.classe);
     const ficha = {
@@ -98,6 +111,7 @@ window.FichaAedrim = (function () {
       atributos: Object.fromEntries(ATRIBUTOS.map(k => [k, num(a(um(r, 'atributos'), k)) || 10])),
       salvaguardas: Object.fromEntries(ATRIBUTOS.map(k => [k, profs.includes(k)])),
       pericias: Object.fromEntries(Object.entries(U.PER_FC).map(([nome, id]) => [nome, niveis[id] || 0])),
+      ...(Object.keys(bonus).length ? { periciasBonus: Object.fromEntries(Object.entries(U.PER_FC).filter(([, id]) => bonus[id]).map(([nome, id]) => [nome, bonus[id]])) } : {}),
       ca: num(a(c, 'ca')) || 10, deslocamento: a(c, 'deslocamento') ? a(c, 'deslocamento').replace('.', ',') + ' m' : '',
       pvAtual: num(a(c, 'pv')), pvMax: num(a(c, 'pvMax')), pvTemp: num(a(c, 'pvTemp')), dadosVida: a(c, 'dadosVida'), inspiracao: a(c, 'inspiracao') === '1',
       habConjuracao: a(cj, 'habilidade'), moedas: Object.fromEntries(['pc', 'pp', 'pe', 'po', 'pl'].map(k => [k, num(a(mo, k))])),
@@ -112,8 +126,13 @@ window.FichaAedrim = (function () {
       ficha.espacos = Array(9).fill(0); ficha.espacosGastos = {};
       esp.forEach(e => { const n = num(a(e, 'circulo')); if (n < 1 || n > 9) return; ficha.espacos[n - 1] = num(a(e, 'total')); const g = num(a(e, 'gastos')); if (g) ficha.espacosGastos[n] = g; });
     }
+    if (um(r, 'armaduras')) ficha.defesas = todos(um(r, 'armaduras'), 'defesa').filter(e => a(e, 'nome') !== DEFESA_SITE).map(e => ({ nome: a(e, 'nome'), tipo: a(e, 'tipo') || 'outro', ca: a(e, 'ca'),
+      peso: a(e, 'peso'), emUso: a(e, 'emUso') === '1', semArmadura: a(e, 'semArmadura') === '1', furtDesv: a(e, 'furtividade') === 'desvantagem' }));
+    const sec = todos(cj, 'secundaria').map(e => Object.fromEntries(['id', 'nome', 'habilidade', 'cdExtra', 'ataqueExtra'].map(k => [k, a(e, k)])));
+    if (sec.length || Number(a(r, 'versao')) >= 2) ficha.secundarias = sec;
     const magias = todos(cj, 'magia').map(e => ({ nome: a(e, 'nome').trim(), nivel: num(a(e, 'nivel')), marcada: a(e, 'preparada') === '1', texto: e.textContent,
-      tempo: a(e, 'tempo'), alcance: a(e, 'alcance'), comp: a(e, 'componentes'), dur: a(e, 'duracao') }));
+      tempo: a(e, 'tempo'), alcance: a(e, 'alcance'), comp: a(e, 'componentes'), dur: a(e, 'duracao'),
+      conc: a(e, 'concentra') ? a(e, 'concentra') === 'sim' : undefined, origem: (sec.find(s => s.id === a(e, 'origem')) || {}).nome || '' }));
     return { ficha, magias, criador };
   }
 

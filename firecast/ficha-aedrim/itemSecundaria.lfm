@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Uma conjuração secundária: talento, traço de raça, item... com atributo próprio -->
+<form name="frmAedSecundaria" height="160" cacheMode="time">
+	<import file="estilo.xml"/>
+	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=8}" padding="{left=8, right=8, top=6, bottom=4}">
+		<layout name="aedLinNome" align="top" height="30">
+			<label name="aedIcoApagar" align="right" width="28" text="✕" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Apagar. As magias dela continuam na lista e passam a usar a conjuração principal">
+				<event name="onClick">common.askForDelete(sheet);</event>
+			</label>
+			<aedBotao id="MagiaSec" align="right" width="76" fontSize="13" margins="{top=2, bottom=2, left=4}" text="+ Magia" hint="Adiciona uma magia que usa esta conjuração" acao="Aedrim.novaMagiaSecundaria(sheet);"/>
+			<edit name="aedEdtNome" align="client" field="nome" transparent="true" textPrompt="Talento, traço, item..." fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=4, right=4}"/>
+		</layout>
+		<flowLayout name="aedLinSec1" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=4}">
+			<aedOpcoes id="SecHab" text="Atributo" field="habilidade" min="108" max="200" items="{'Inteligência', 'Sabedoria', 'Carisma', 'Constituição', 'Força', 'Destreza', 'Valor fixo'}" values="{'int', 'sab', 'car', 'con', 'for', 'des', 'fixo'}"/>
+			<aedValor id="SecCD" text="CD" field="cd" min="52" max="100"/>
+			<aedValor id="SecAtq" text="Ataque" field="ataqueSTR" min="52" max="100"/>
+		</flowLayout>
+		<flowLayout name="aedLinSec2" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+			<aedCampo id="SecCDExtra" text="CD extra" field="cdExtra" min="100" max="200" exemplo="0"/>
+			<aedCampo id="SecAtqExtra" text="Ataque extra" field="ataqueExtra" min="100" max="200" exemplo="0"/>
+		</flowLayout>
+	</rectangle>
+	<dataLink name="aedLinkSec" fields="{'nome', 'habilidade', 'cdExtra', 'ataqueExtra'}">
+		<event name="onChange">Aedrim.mostraSecundaria(sheet, self);</event>
+	</dataLink>
+	<event name="onNodeReady">Aedrim.mostraSecundaria(sheet, self);</event>
+</form>

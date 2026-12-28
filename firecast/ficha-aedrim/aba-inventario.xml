@@ -1,28 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Aba Inventário: moedas, carga e equipamento. -->
+<!-- Aba Inventário: armaduras, moedas, carga e equipamento. -->
 <scrollBox name="aedRolInventario" align="client">
 	<flowLayout name="aedFluInventario" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
-		<flowPart name="aedParteMoedas" minWidth="300" maxWidth="420" height="420" margins="{left=6, right=6, top=6, bottom=6}">
-			<rectangle name="aedCartaoMoedas" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
-				<aedTitulo id="Moedas" text="Moedas"/>
-				<flowLayout name="aedLinMoedas" align="top" height="128" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
-					<aedCampo id="Moedapc" text="Cobre" field="equipamento.dinheiro.pc" min="96" altura="60" fontSize="20" exemplo="0"/>
-					<aedCampo id="Moedapp" text="Prata" field="equipamento.dinheiro.pp" min="96" altura="60" fontSize="20" exemplo="0"/>
-					<aedCampo id="Moedape" text="Electro" field="equipamento.dinheiro.pe" min="96" altura="60" fontSize="20" exemplo="0"/>
-					<aedCampo id="Moedapo" text="Ouro" field="equipamento.dinheiro.po" min="96" altura="60" fontSize="20" exemplo="0"/>
-					<aedCampo id="Moedapl" text="Platina" field="equipamento.dinheiro.pl" min="96" altura="60" fontSize="20" exemplo="0"/>
-				</flowLayout>
-				<aedTitulo id="Carga" text="Carga"/>
-				<flowLayout name="aedLinCarga" align="top" height="156" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
-					<aedCampo id="Peso" text="Peso carregado (kg)" field="weight" min="130"/>
-					<aedValor id="Capacidade" text="Capacidade (kg)" field="weightCapacity" min="130"/>
-					<aedCampo id="Mochila" text="Capacidade extra (kg)" field="weightAdd" min="130" exemplo="0"/>
-					<aedValor id="Levantar" text="Empurra ou levanta (kg)" field="weightLift" min="130"/>
-					<aedOpcoes id="Tamanho" text="Tamanho" field="weightSize" min="130" items="{'Miúdo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Imenso'}" values="{'0.5', '1', '1.0', '2', '4', '8'}"/>
-				</flowLayout>
-			</rectangle>
-		</flowPart>
+		<flowLayout name="aedColunaInv" minWidth="312" maxWidth="652" height="300" autoHeight="true" maxControlsPerLine="1" horzAlign="center" vertAlign="leading" lineSpacing="0">
+			<flowPart name="aedParteDefesas" minWidth="300" maxWidth="640" height="160" margins="{left=6, right=6, top=6, bottom=6}">
+				<rectangle name="aedCartaoDefesas" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+					<layout name="aedTitDefesas" align="top" height="30" margins="{bottom=6}">
+						<rectangle name="aedTitMarcaDefesas" align="left" width="4" color="#D2384F" xradius="2" yradius="2" margins="{top=5, bottom=5, right=8}"/>
+						<label name="aedTitTextoDefesas" align="client" text="Armaduras e defesas" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
+					</layout>
+					<flowLayout name="aedLinNovaDef" align="top" height="38" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{bottom=6}">
+						<aedBotaoFlex id="NovaArmadura" text="+ Armadura" acao="Aedrim.novaArmadura(sheet, self.aedListaDefesas);"/>
+						<aedBotaoFlex id="NovoEscudo" text="+ Escudo" acao="Aedrim.novoEscudo(sheet, self.aedListaDefesas);"/>
+						<aedBotaoFlex id="NovaOutra" text="+ Outro" hint="Característica de classe, item, magia, defesa sem armadura..." acao="Aedrim.novaOutraDefesa(sheet, self.aedListaDefesas);"/>
+					</flowLayout>
+					<rectangle name="aedCxConta" align="top" height="38" color="#2A2230" xradius="6" yradius="6" margins="{bottom=6}" padding="{left=8, right=8}">
+						<label name="aedValConta" align="client" field="caConta" fontFamily="Source Sans 3" fontStyle="bold" fontSize="13" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" wordWrap="true" hint="Como a CA foi calculada"/>
+					</rectangle>
+					<recordList name="aedListaDefesas" align="top" height="10" field="equipamentos.defesas" templateForm="frmAedDefesa" autoHeight="true" minHeight="10" hitTest="false">
+						<event name="onResize">self.aedParteDefesas:setHeight(self.aedListaDefesas:getHeight() + 150);</event>
+						<event name="onItemRemoved">if sheet then Aedrim.somaDefesas(sheet); end;</event>
+					</recordList>
+				</rectangle>
+			</flowPart>
 
-		<aedTextoRico id="Equip" text="Equipamento" no="equipamento" simples="outros" rico="outros2" liga="outros_melhorado" min="300" max="850" height="640"/>
+			<flowPart name="aedParteMoedas" minWidth="300" maxWidth="640" height="380" margins="{left=6, right=6, top=6, bottom=6}">
+				<rectangle name="aedCartaoMoedas" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+					<aedTitulo id="Moedas" text="Moedas"/>
+					<flowLayout name="aedLinMoedas" align="top" height="128" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+						<aedCampo id="Moedapc" text="Cobre" field="equipamento.dinheiro.pc" min="80" altura="60" fontSize="20" exemplo="0"/>
+						<aedCampo id="Moedapp" text="Prata" field="equipamento.dinheiro.pp" min="80" altura="60" fontSize="20" exemplo="0"/>
+						<aedCampo id="Moedape" text="Electro" field="equipamento.dinheiro.pe" min="80" altura="60" fontSize="20" exemplo="0"/>
+						<aedCampo id="Moedapo" text="Ouro" field="equipamento.dinheiro.po" min="80" altura="60" fontSize="20" exemplo="0"/>
+						<aedCampo id="Moedapl" text="Platina" field="equipamento.dinheiro.pl" min="80" altura="60" fontSize="20" exemplo="0"/>
+					</flowLayout>
+					<aedTitulo id="Carga" text="Carga"/>
+					<flowLayout name="aedLinCarga" align="top" height="156" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+						<aedCampo id="Peso" text="Peso carregado (kg)" field="weight" min="130"/>
+						<aedValor id="Capacidade" text="Capacidade (kg)" field="weightCapacity" min="130"/>
+						<aedCampo id="Mochila" text="Capacidade extra (kg)" field="weightAdd" min="130" exemplo="0"/>
+						<aedValor id="Levantar" text="Empurra ou levanta (kg)" field="weightLift" min="130"/>
+						<aedOpcoes id="Tamanho" text="Tamanho" field="weightSize" min="130" items="{'Miúdo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Imenso'}" values="{'0.5', '1', '1.0', '2', '4', '8'}"/>
+					</flowLayout>
+				</rectangle>
+			</flowPart>
+		</flowLayout>
+
+		<aedTextoRico id="Equip" text="Equipamento" no="equipamento" simples="outros" rico="outros2" liga="outros_melhorado" min="300" max="640" height="640"/>
 	</flowLayout>
 </scrollBox>

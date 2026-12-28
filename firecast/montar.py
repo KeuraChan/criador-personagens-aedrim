@@ -17,7 +17,7 @@ from pathlib import Path
 
 PASTA = Path(__file__).parent / 'ficha-aedrim'
 TEXTOS = {'text', 'hint', 'textPrompt', 'title', 'description', 'name', 'field'}  # sempre texto, mesmo se parecer número
-PARAMS = {'onClick': 'event', 'onMenu': 'x, y, event', 'onChange': 'field, oldValue, newValue', 'onCompare': 'nodeA, nodeB',
+PARAMS = {'onClick': 'event', 'onMenu': 'x, y, event', 'onChange': 'field, oldValue, newValue', 'onUserChange': 'field, oldValue, newValue', 'onCompare': 'nodeA, nodeB',
           'onItemAdded': 'node, form', 'onItemRemoved': 'node, form', 'onResize': '', 'onNodeReady': ''}
 # O RDK grava estas propriedades direto, sem setX: elas não têm um método próprio no SDK.
 DIRETAS = {'cacheMode', 'autoScopeNode', 'backgroundColor', 'defaultFontColor', 'defaultFontSize', 'hideSelection', 'animateImages', 'animate'}
@@ -212,15 +212,15 @@ def monta_module(oficial, nome):
     x = troca(x, '<module sdkVersion="3.7b">', f'<module sdkVersion="3.7b" originalPluginFileName="{nome}" compilationDate="{data}" '
               f'sdkApiVersion="{api["sdkApiVersion"]}" sdkMinorApiVersion="{api["sdkMinorApiVersion"]}">')
     info = re.search(r'<info lang="pt-BR">(.*?)\n    </info>', x, re.S).group(1).replace('\n        ', '\n    ')
-    desc = 'Ficha de Aedrim (D&amp;D 5e)'
+    desc = 'Ficha de D&amp;D 5e, com importar e exportar'
     return troca(x, '</module>', f'''    <dataTypes>
-        <dataType title="Ficha de Aedrim" name="frmAedrim" lfmFile="fichaAedrim.lfm">br.com.aedrim.ficha5e</dataType>
+        <dataType title="Ficha de D&amp;D 5e" name="frmAedrim" lfmFile="fichaAedrim.lfm">br.com.aedrim.ficha5e</dataType>
     </dataTypes>
     <assembledFeatures>
         <dataTypes>
             <dataType id="br.com.aedrim.ficha5e" formType="sheetTemplate" lfmFile="fichaAedrim.lfm" formName="frmAedrim">
-                <info lang="pt" title="Ficha de Aedrim" formDescription="{desc}"/>
-                <info lang="en" title="Ficha de Aedrim" formDescription="{desc}"/>
+                <info lang="pt" title="Ficha de D&amp;D 5e" formDescription="{desc}"/>
+                <info lang="en" title="Ficha de D&amp;D 5e" formDescription="{desc}"/>
             </dataType>
         </dataTypes>
     </assembledFeatures>{info}

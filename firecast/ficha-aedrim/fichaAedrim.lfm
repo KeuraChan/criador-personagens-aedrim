@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Ficha de Aedrim: cabeçalho e navegação próprios, com uma página por aba. A lógica fica em aedrim.lua. -->
-<form dataType="br.com.aedrim.ficha5e" formType="sheetTemplate" title="Ficha de Aedrim" description="Ficha de Aedrim (D&amp;D 5e)" name="frmAedrim" theme="dark" cacheMode="time">
+<form dataType="br.com.aedrim.ficha5e" formType="sheetTemplate" title="Ficha de D&amp;D 5e" description="Ficha de D&amp;D 5e, com importar e exportar" name="frmAedrim" theme="dark" cacheMode="time">
 	<import file="estilo.xml"/>
 	<script>
 		require("common.lua");
@@ -8,11 +8,13 @@
 	</script>
 
 	<template name="aedAba">
-		<rectangle name="aedAba$(id)" align="left" width="$(width)" color="#0E0B12" hitTest="true" cursor="handPoint">
-			<rectangle name="aedAbaLinha$(id)" align="bottom" height="3" color="#EFE6D8" margins="{left=10, right=10}" hitTest="false" visible="false"/>
-			<label name="aedAbaTexto$(id)" align="client" text="$(text)" fontFamily="Source Sans 3" fontStyle="bold" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
-			<event name="onClick">Aedrim.abre(self, '$(id)');</event>
-		</rectangle>
+		<flowPart name="aedParteAba$(id)" minWidth="$(width)" height="42">
+			<rectangle name="aedAba$(id)" align="client" color="#0E0B12" hitTest="true" cursor="handPoint">
+				<rectangle name="aedAbaLinha$(id)" align="bottom" height="3" color="#EFE6D8" margins="{left=8, right=8}" hitTest="false" visible="false"/>
+				<label name="aedAbaTexto$(id)" align="client" text="$(text)" fontFamily="Source Sans 3" fontStyle="bold" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
+				<event name="onClick">Aedrim.abre(self, '$(id)');</event>
+			</rectangle>
+		</flowPart>
 	</template>
 	<template name="aedMedalha">
 		<layout name="aedMed$(id)" align="left" width="$(width)" margins="{left=8}">
@@ -33,19 +35,21 @@
 				<aedMedalha id="CA" text="CA" width="60" cor="#2A2230"/>
 			</layout>
 			<layout name="aedCabecaNome" align="client" margins="{top=10, bottom=8}">
-				<label name="aedCabTitulo" align="top" height="32" text="Ficha de Aedrim" fontFamily="Cinzel" fontStyle="bold" fontSize="24" fontColor="#EFE6D8" vertTextAlign="center"/>
-				<label name="aedCabSub" align="client" text="Criação de personagem · 5e (2014)" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6" vertTextAlign="center"/>
+				<label name="aedCabTitulo" align="top" height="32" text="Personagem sem nome" fontFamily="Cinzel" fontStyle="bold" fontSize="24" fontColor="#EFE6D8" vertTextAlign="center"/>
+				<label name="aedCabSub" align="client" text="Importe um personagem ou preencha à mão" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6" vertTextAlign="center"/>
 			</layout>
 		</rectangle>
-		<rectangle name="aedNav" align="top" height="42" color="#0E0B12" padding="{left=8, right=8}">
-			<aedAba id="Personagem" text="Personagem" width="112"/>
-			<aedAba id="Combate" text="Combate" width="92"/>
-			<aedAba id="Magias" text="Magias" width="84"/>
-			<aedAba id="Tracos" text="Traços" width="80"/>
-			<aedAba id="Inventario" text="Inventário" width="104"/>
-			<aedAba id="Historia" text="História" width="90"/>
-			<aedAba id="Site" text="Site" width="64"/>
-		</rectangle>
+		<!-- As abas dividem a largura e, numa janela estreita, passam para uma segunda linha -->
+		<flowLayout name="aedNav" align="top" height="42" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+			<aedAba id="Personagem" text="Personagem" width="100"/>
+			<aedAba id="Combate" text="Combate" width="78"/>
+			<aedAba id="Magias" text="Magias" width="70"/>
+			<aedAba id="Tracos" text="Traços" width="68"/>
+			<aedAba id="Inventario" text="Inventário" width="90"/>
+			<aedAba id="Historia" text="História" width="76"/>
+			<aedAba id="Anotacoes" text="Anotações" width="92"/>
+			<aedAba id="Site" text="Exportar/Importar" width="138"/>
+		</flowLayout>
 		<rectangle name="aedFio" align="top" height="3" color="#9E1F32"/>
 
 		<layout name="aedPaginaPersonagem" align="client" visible="true">
@@ -66,6 +70,9 @@
 		<layout name="aedPaginaHistoria" align="client" visible="false">
 			<import file="aba-historia.xml"/>
 		</layout>
+		<layout name="aedPaginaAnotacoes" align="client" visible="false">
+			<import file="aba-anotacoes.xml"/>
+		</layout>
 		<layout name="aedPaginaSite" align="client" visible="false">
 			<import file="aba-site.xml"/>
 		</layout>
@@ -77,7 +84,8 @@
 			'resistencias.forca', 'resistencias.destreza', 'resistencias.constituicao', 'resistencias.inteligencia', 'resistencias.sabedoria', 'resistencias.carisma',
 			'resistencias.bonusforcastrAltAtr', 'resistencias.bonusdestrezastrAltAtr', 'resistencias.bonusconstituicaostrAltAtr', 'resistencias.bonusinteligenciastrAltAtr', 'resistencias.bonussabedoriastrAltAtr', 'resistencias.bonuscarismastrAltAtr',
 			'pericias.acrobacia', 'pericias.adestrarAnimais', 'pericias.arcanismo', 'pericias.atletismo', 'pericias.atuacao', 'pericias.enganacao', 'pericias.furtividade', 'pericias.historia', 'pericias.intimidacao', 'pericias.intuicao', 'pericias.investigacao', 'pericias.medicina', 'pericias.natureza', 'pericias.percepcao', 'pericias.persuasao', 'pericias.prestidigitacao', 'pericias.religiao', 'pericias.sobrevivencia',
-			'pericias.bonusacrobaciastrAltAtr', 'pericias.bonusadestrarAnimaisstrAltAtr', 'pericias.bonusarcanismostrAltAtr', 'pericias.bonusatletismostrAltAtr', 'pericias.bonusatuacaostrAltAtr', 'pericias.bonusenganacaostrAltAtr', 'pericias.bonusfurtividadestrAltAtr', 'pericias.bonushistoriastrAltAtr', 'pericias.bonusintimidacaostrAltAtr', 'pericias.bonusintuicaostrAltAtr', 'pericias.bonusinvestigacaostrAltAtr', 'pericias.bonusmedicinastrAltAtr', 'pericias.bonusnaturezastrAltAtr', 'pericias.bonuspercepcaostrAltAtr', 'pericias.bonuspersuasaostrAltAtr', 'pericias.bonusprestidigitacaostrAltAtr', 'pericias.bonusreligiaostrAltAtr', 'pericias.bonussobrevivenciastrAltAtr'}">
+			'pericias.bonusacrobaciastrAltAtr', 'pericias.bonusadestrarAnimaisstrAltAtr', 'pericias.bonusarcanismostrAltAtr', 'pericias.bonusatletismostrAltAtr', 'pericias.bonusatuacaostrAltAtr', 'pericias.bonusenganacaostrAltAtr', 'pericias.bonusfurtividadestrAltAtr', 'pericias.bonushistoriastrAltAtr', 'pericias.bonusintimidacaostrAltAtr', 'pericias.bonusintuicaostrAltAtr', 'pericias.bonusinvestigacaostrAltAtr', 'pericias.bonusmedicinastrAltAtr', 'pericias.bonusnaturezastrAltAtr', 'pericias.bonuspercepcaostrAltAtr', 'pericias.bonuspersuasaostrAltAtr', 'pericias.bonusprestidigitacaostrAltAtr', 'pericias.bonusreligiaostrAltAtr', 'pericias.bonussobrevivenciastrAltAtr',
+			'pericias.extraacrobacia', 'pericias.extraadestrarAnimais', 'pericias.extraarcanismo', 'pericias.extraatletismo', 'pericias.extraatuacao', 'pericias.extraenganacao', 'pericias.extrafurtividade', 'pericias.extrahistoria', 'pericias.extraintimidacao', 'pericias.extraintuicao', 'pericias.extrainvestigacao', 'pericias.extramedicina', 'pericias.extranatureza', 'pericias.extrapercepcao', 'pericias.extrapersuasao', 'pericias.extraprestidigitacao', 'pericias.extrareligiao', 'pericias.extrasobrevivencia'}">
 		<event name="onChange">if sheet then Aedrim.recalcula(sheet, self); end;</event>
 	</dataLink>
 	<dataLink name="aedLinkCabeca" fields="{'nome', 'raca', 'classeENivel', 'PV', 'PVMax', 'PVTemporario', 'CA'}">
@@ -86,7 +94,22 @@
 	<dataLink name="aedLinkMorte" fields="{'testesContraMorte.s0', 'testesContraMorte.s1', 'testesContraMorte.s2', 'testesContraMorte.f0', 'testesContraMorte.f1', 'testesContraMorte.f2'}">
 		<event name="onChange">if sheet then Aedrim.marcaMorte(sheet, self); end;</event>
 	</dataLink>
+	<!-- onUserChange só dispara para quem fez a mudança: assim o comando sai uma vez, mesmo com a ficha aberta em dois lugares -->
+	<dataLink name="aedAvisaPV" field="PV">
+		<event name="onUserChange">if sheet then Aedrim.pvMudou(sheet, self, oldValue); end;</event>
+	</dataLink>
+	<dataLink name="aedAvisaPVMax" field="PVMax">
+		<event name="onUserChange">if sheet then Aedrim.pvMaxMudou(sheet, self); end;</event>
+	</dataLink>
+	<dataLink name="aedAvisaXP" field="experiencia.valor">
+		<event name="onUserChange">if sheet then Aedrim.xpMudou(sheet, self); end;</event>
+	</dataLink>
+	<dataLink name="aedLinkConcentracao" field="concentracao">
+		<event name="onChange">if sheet then Aedrim.marcaConcentracao(sheet); end;</event>
+	</dataLink>
 	<event name="onNodeReady">
+		Aedrim.marcaConcentracao(sheet);
+		Aedrim.escolheBarras(sheet);
 		Aedrim.recalcula(sheet, self);
 		Aedrim.cabecalho(sheet, self);
 		Aedrim.marcaMorte(sheet, self);

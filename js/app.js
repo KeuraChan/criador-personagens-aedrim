@@ -847,6 +847,7 @@ document.addEventListener('click', e => {
   const f = E.ficha;
   if (!pagarComMoedas(f, custoPc(it) * q)) { $('#loja-saldo').innerHTML = `<b>${fmtPc(saldoFichaPc(f))}</b> nas moedas da ficha <span class="aviso">Dinheiro insuficiente para ${q}× ${esc(it.nome)}.</span>`; return; }
   f.equipamento = (String(f.equipamento || '').replace(/\s+$/, '') + (f.equipamento ? '\n' : '') + q + '× ' + it.nome);
+  if (it.cat === 'armor' && f.defesas && !f.defesas.some(d => d.nome === it.nome)) f.defesas.push(defesaDoItem(it));
   if (it.cat === 'weapon') f.ataques = (String(f.ataques || '').replace(/\s+$/, '') + (f.ataques ? '\n' : '') + linhaAtaque(it, f.atributos, prof(Number(f.nivel) || 1), [f.proficiencias].join(', ')));
   salvar(); render(true);
   $('#loja-saldo').innerHTML = `<b>${fmtPc(saldoFichaPc(f))}</b> nas moedas da ficha · comprado: ${q}× ${esc(it.nome)}`;
@@ -1572,12 +1573,16 @@ function calcFicha(f) {
   const atributos = ATR.map(a => ({ id: a.id, nome: a.nome, valor: Number(f.atributos[a.id]) || 0, modTxt: sinal(mod(Number(f.atributos[a.id]) || 0)) }));
   const mm = id => mod(Number(f.atributos[id]) || 0);
   const salvaguardas = ATR.map(a => ({ id: a.id, nome: a.nome, prof: !!f.salvaguardas[a.id], totalTxt: sinal(mm(a.id) + (f.salvaguardas[a.id] ? pb : 0)) }));
-  const pericias = window.PERICIAS.map(p => { const n = Number(f.pericias[p.nome]) || 0; return { nome: p.nome, attr: p.attr, attrAbrev: ABREV[p.attr], nivel: n, totalTxt: sinal(mm(p.attr) + Math.floor(n * pb)) }; });
+  const pericias = window.PERICIAS.map(p => {
+    // bonus: valor avulso só desta perícia (item, talento...); undefined = nunca preenchido
+    const n = Number(f.pericias[p.nome]) || 0, bonus = f.periciasBonus?.[p.nome], total = mm(p.attr) + Math.floor(n * pb) + (Number(bonus) || 0);
+    return { nome: p.nome, attr: p.attr, attrAbrev: ABREV[p.attr], nivel: n, bonus, total, totalTxt: sinal(total) };
+  });
   const perc = pericias.find(p => p.nome === 'Percepção');
   const h = f.habConjuracao;
   return {
     pb, profTxt: sinal(pb), atributos, salvaguardas, pericias, iniciativa: sinal(mm('des')),
-    percepcaoPassiva: 10 + mm('sab') + Math.floor(perc.nivel * pb),
+    percepcaoPassiva: 10 + perc.total,
     grimorio: textoGrimorio(f),
     espacos: espacosDaFicha(f).map((q, i) => q ? `${i + 1}º: ${q}${(f.espacosGastos || {})[i + 1] ? ' (' + f.espacosGastos[i + 1] + ' gastos)' : ''}` : '').filter(Boolean).join('   '),
     conjuracao: h ? `Habilidade: ${ATR_NOME[h]} · CD ${8 + pb + mm(h)} · Ataque ${sinal(pb + mm(h))}` : '',
@@ -1650,7 +1655,7 @@ function telaFicha() {
             <div class="caixinha"><label for="f-insp">Inspiração</label><input id="f-insp" type="checkbox" data-fb="inspiracao" ${f.inspiracao ? 'checked' : ''} style="width:24px;min-height:24px;margin:8px auto 0;display:block;accent-color:var(--acc)"></div>
           </div>
           <div class="lista"><h4>Salvaguardas</h4>${k.salvaguardas.map(s => `<div class="it"><input type="checkbox" data-salv="${s.id}" ${s.prof ? 'checked' : ''} aria-label="Proficiente em ${s.nome}"><span class="n" data-st="${s.id}">${s.totalTxt}</span>${s.nome}</div>`).join('')}</div>
-          <div class="lista"><h4>Perícias</h4>${k.pericias.map(p => `<div class="it"><select data-per="${esc(p.nome)}" aria-label="Proficiência em ${esc(p.nome)}"><option value="0" ${p.nivel === 0 ? 'selected' : ''}>—</option><option value="0.5" ${p.nivel === 0.5 ? 'selected' : ''}>Meia</option><option value="1" ${p.nivel === 1 ? 'selected' : ''}>Prof.</option><option value="2" ${p.nivel === 2 ? 'selected' : ''}>Esp.</option></select><span class="n" data-sk="${esc(p.nome)}">${p.totalTxt}</span>${esc(p.nome)} <span class="a">(${p.attrAbrev})</span></div>`).join('')}</div>
+          <div class="lista"><h4>Perícias</h4>${k.pericias.map(p => `<div class="it"><select data-per="${esc(p.nome)}" aria-label="Proficiência em ${esc(p.nome)}"><option value="0" ${p.nivel === 0 ? 'selected' : ''}>—</option><option value="0.5" ${p.nivel === 0.5 ? 'selected' : ''}>Meia</option><option value="1" ${p.nivel === 1 ? 'selected' : ''}>Prof.</option><option value="2" ${p.nivel === 2 ? 'selected' : ''}>Esp.</option></select><span class="n" data-sk="${esc(p.nome)}">${p.totalTxt}</span>${esc(p.nome)} <span class="a">(${p.attrAbrev})</span><input class="per-bonus" type="number" data-perb="${esc(p.nome)}" value="${Number(p.bonus) || ''}" placeholder="+0" title="Bônus só desta perícia" aria-label="Bônus em ${esc(p.nome)}"></div>`).join('')}</div>
         </div>
         <div class="col3">
           ${ta('ataques', 'Ataques e armas', 90)}
@@ -1799,7 +1804,7 @@ function seletorMagias(f) {
   const circ = [...new Set(d.conhecidas.map(x => x.nivel))];
   const linha = x => {
     const sem = d.sempre.has(x.nome), p = sem || d.prep.has(x.nome);
-    return `<div class="it mag"><span class="mn"><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span>${x.ritual ? ' <span class="a">(ritual)</span>' : ''}${sem ? ' <span class="a">(sempre preparada)</span>' : ''}${x.extra ? ` <span class="a">(${esc(x.extra)})</span>` : ''}</span>
+    return `<div class="it mag"><span class="mn"><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span>${x.ritual ? ' <span class="a">(ritual)</span>' : ''}${pedeConcentracao(x) ? ' <span class="a">(concentração)</span>' : ''}${sem ? ' <span class="a">(sempre preparada)</span>' : ''}${x.extra ? ` <span class="a">(${esc(x.extra)})</span>` : ''}</span>
       ${prepara && x.nivel > 0 && !x.extra ? `<label class="mp"><input type="checkbox" data-mag-prep="${esc(x.nome)}" ${p ? 'checked' : ''} ${sem ? 'disabled' : ''}> Preparada</label>` : ''}
       ${x.avulsa ? '' : `<span data-livre><button type="button" class="btn mini ver" data-mag-ver="${esc(x.nome)}" aria-label="Ver ${esc(x.nome)}">Ver</button></span>`}
       ${x.auto ? '' : `<button type="button" class="btn mini" data-mag-rem="${esc(x.nome)}" aria-label="Remover ${esc(x.nome)}">Remover</button>`}</div>`;
@@ -2107,6 +2112,55 @@ function importarTexto(txt) {
   } catch (e) { modal('Não foi possível importar', `<p>${esc(e.message)}</p>`); }
 }
 // ===================== Firecast =====================
+/** A magia pede concentração? Vale a marca dos dados ou, sem ela, o texto da duração. */
+const pedeConcentracao = x => x.conc ?? /^\s*concentra/i.test(x.dur || '');
+/** Armadura ou escudo da loja no formato da lista de armaduras da Ficha de Aedrim. */
+const defesaDoItem = e => ({ nome: e.nome, tipo: { Light: 'leve', Medium: 'media', Heavy: 'pesada', Shield: 'escudo' }[e.subEn], ca: e.subEn === 'Shield' ? '+' + e.ca : String(e.ca),
+  peso: String(e.peso).replace('.', ','), emUso: false, furtDesv: !!e.furtDesv });
+/**
+ * Armaduras, escudos e defesas naturais que vão para o Inventário da Ficha de Aedrim.
+ * Se a ficha já voltou do Firecast, vale a lista de lá. Senão, ela sai do texto do equipamento, da raça e da
+ * classe, e fica em uso a combinação que dá a CA da ficha. Se nenhuma der, todas vão guardadas e a Ficha de
+ * Aedrim completa a CA com um item de ajuste.
+ */
+function defesasDaFicha(f) {
+  if (f.defesas) return f.defesas;
+  let texto = String(f.equipamento || '');
+  const itens = SRD.equipamento.filter(e => e.cat === 'armor').sort((a, b) => b.nome.length - a.nome.length).filter(e => { // "couro batido" antes de "couro"
+    const re = new RegExp('(?<!\\p{L})' + e.nome + '(?!\\p{L})', 'giu'), tem = re.test(texto);
+    texto = texto.replace(re, ''); return tem;
+  });
+  const dm = mod(Number(f.atributos.des) || 10), r = window.RACAS.find(x => x.id === f.criacao?.racaId), c = classeDaFicha(f);
+  const escudo = itens.find(e => e.subEn === 'Shield');
+  const corpo = itens.filter(e => e !== escudo).map(e => ({ d: defesaDoItem(e), total: e.ca + (e.dexBonus ? (e.dexMax ? Math.min(dm, e.dexMax) : dm) : 0) }));
+  if (r?.caBase) corpo.push({ d: { nome: 'Armadura natural', tipo: 'pesada', ca: String(r.caBase) }, total: r.caBase });
+  if (r?.caNatural) corpo.push({ d: { nome: 'Armadura natural', tipo: 'outro', ca: String(r.caNatural), semArmadura: true }, total: r.caNatural + dm });
+  if (c?.defesaSemArmadura) corpo.push({ d: { nome: 'Defesa sem armadura', tipo: 'outro', ca: c.defesaSemArmadura.toUpperCase(), semArmadura: true }, total: 10 + dm + mod(Number(f.atributos[c.defesaSemArmadura]) || 10) });
+  const es = escudo && Object.assign(defesaDoItem(escudo), { ca: '+' + escudo.ca }), alvo = Number(f.ca) || 10;
+  const opcoes = [...corpo, { total: 10 + dm }];
+  const com = es && opcoes.find(o => o.total + escudo.ca === alvo), sem = com ? null : opcoes.find(o => o.total === alvo);
+  if (com) es.emUso = true;
+  if ((com || sem)?.d) (com || sem).d.emUso = true;
+  return corpo.map(o => o.d).concat(es || []);
+}
+/**
+ * Conjurações secundárias: cada talento ou traço que dá magias (grimorio.extras) vira uma fonte com o atributo
+ * dele. As que voltaram do Firecast ficam em f.secundarias. As disciplinas do Monge usam a conjuração principal.
+ */
+function secundariasDaFicha(f) {
+  const l = arr(f.secundarias).map(s => ({ ...s }));
+  arr(grim(f).extras).forEach(({ fonte }) => {
+    if (!fonte || l.some(s => s.nome === fonte)) return;
+    const [talento, lista] = fonte.split(' — '), regra = FONTES_MAGIA[talento]; if (!regra) return;
+    const classeLista = window.CLASSES.find(c => c.nome === (lista || regra.lista));
+    // "Tocado pelas Fadas/Sombras": o atributo é o que o talento aumentou; vai o maior dos três, e dá para trocar na ficha.
+    const maior = ['int', 'sab', 'car'].reduce((a, b) => (Number(f.atributos[b]) || 0) > (Number(f.atributos[a]) || 0) ? b : a);
+    l.push({ id: 'site-' + (l.length + 1), nome: fonte, habilidade: classeLista?.conjuracao || maior });
+  });
+  // Dois ids iguais só aconteceriam misturando fontes do site e do Firecast; renumera por garantia.
+  l.forEach((s, i) => { if (!s.id || l.findIndex(x => x.id === s.id) < i) s.id = 'site-x' + (i + 1); });
+  return l;
+}
 /**
  * Gera o XML no formato do Firecast para a ficha f.
  * Este arquivo junta o que só o app sabe calcular (magias com detalhes, dado de vida) e passa para
@@ -2114,7 +2168,7 @@ function importarTexto(txt) {
  * reimportação aqui recupere grimório, livro extra e ids de criação.
  */
 function xmlFirecast(f, formato = window.FichaFirecast) {
-  const calc = calcFicha(f);
+  const calc = calcFicha(f), secundarias = secundariasDaFicha(f);
   let magias = [];
   if (temMagias(f)) {
     const d = dadosGrimorio(f);
@@ -2123,9 +2177,10 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
     // No modo "todas" vão também as que o jogador pôs na lista de propósito (g.conhecidas).
     const lista = d.modo === 'todas' ? d.conhecidas.filter(x => !x.auto || d.prep.has(x.nome) || d.sempre.has(x.nome)) : d.conhecidas;
     magias = lista.map(x => ({ nome: x.nome, nivel: x.nivel, escola: x.escola, ritual: x.ritual, bruta: x.bruta, tempo: x.tempo, alcance: x.alcance, comp: x.comp, dur: x.dur, texto: x.texto,
+      conc: pedeConcentracao(x), origem: secundarias.find(s => s.nome === x.extra)?.id,
       marcada: d.prep.has(x.nome) || d.sempre.has(x.nome) }));
   }
-  return formato.exportar(f, calc, { magias, dv: dadoVidaFicha(f), espacos: espacosDaFicha(f), gastos: f.espacosGastos || {}, dadosCriador: f });
+  return formato.exportar(f, calc, { magias, dv: dadoVidaFicha(f), espacos: espacosDaFicha(f), gastos: f.espacosGastos || {}, defesas: defesasDaFicha(f), secundarias, dadosCriador: f });
 }
 /**
  * Converte um XML do Firecast numa ficha do criador.
@@ -2135,20 +2190,26 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
  */
 function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   const { ficha, magias, criador } = formato.importar(doc);
-  const JOGO = ['espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
+  const JOGO = ['periciasBonus', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
     'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
   // Magias que o criador não conhece (escritas à mão no Firecast) ficam guardadas com a descrição do arquivo.
   const conhecidasAqui = new Set(listaMagias().map(x => x.nome));
-  const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => ({ nome: m.nome, nivel: m.nivel, texto: m.texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, bruta: true }));
+  const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => ({ nome: m.nome, nivel: m.nivel, texto: m.texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, conc: m.conc, bruta: true }));
   if (novas.length) f.magiasExtras = (f.magiasExtras || []).filter(x => !novas.some(n => n.nome === x.nome)).concat(novas);
   // Grimório: as marcadas no Firecast são as preparadas; nomes novos entram como conhecidos.
   const g = grim(f);
   if (magias.length) {
     // Todas as magias listadas no Firecast entram como conhecidas, mesmo no modo "todas": assim a lista
     // que o jogador montou lá volta igual na próxima exportação.
-    magias.forEach(m => { if (!g.conhecidas.includes(m.nome)) g.conhecidas.push(m.nome); });
+    // As de talentos e traços ficam em "extras", com o nome da fonte, fora do limite da classe.
+    g.extras = arr(g.extras);
+    magias.forEach(m => {
+      const extra = g.extras.find(x => x.nome === m.nome);
+      if (m.origem) { if (extra) extra.fonte = m.origem; else if (!g.conhecidas.includes(m.nome)) g.extras.push({ nome: m.nome, fonte: m.origem }); }
+      else if (!extra && !g.conhecidas.includes(m.nome)) g.conhecidas.push(m.nome);
+    });
     g.preparadas = magias.filter(m => m.marcada).map(m => m.nome);
   }
   return f;
@@ -2767,6 +2828,7 @@ function fichaInput(t) {
   else if (d.atr) f.atributos[d.atr] = Number(t.value);
   else if (d.salv) f.salvaguardas[d.salv] = t.checked;
   else if (d.per) f.pericias[d.per] = Number(t.value);
+  else if (d.perb) (f.periciasBonus = f.periciasBonus || {})[d.perb] = Math.trunc(Number(t.value)) || 0;
   else if (d.moeda) f.moedas[d.moeda] = Number(t.value);
   else return;
   salvar(); atualizarCalculos();

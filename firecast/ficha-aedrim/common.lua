@@ -81,6 +81,12 @@ common.ficha_propriedades = {
 	}
 };
 
+function common.vazio(valor) return valor == nil or tostring(valor):match("^%s*$") ~= nil; end;
+--- Campo vazio numa conta vale zero: a ficha pode ser rolada antes de estar toda preenchida.
+function common.ouZero(valor)
+	if common.vazio(valor) then return 0; end;
+	return valor;
+end;
 function common.rolaD20(node, nRolagems, bonus, chat, texto, afterFunction)
 	-- Checa argumentos
 	if not node then return; end;
@@ -129,7 +135,7 @@ function common.rolaMagia(node, modo, args, chat)
 	modo = modo or 'normal';
 	args = args or {};
 	chat = chat or common.getMesa(node).chat;
-
+	local magias = node.magias or {};
 
 	-- Inicializa variaveis
 	if not args.init then
@@ -161,9 +167,9 @@ function common.rolaMagia(node, modo, args, chat)
 			else
 				Dialogs.confirmYesNo(Locale.lang("Dnd5e.messages.spellCast"), function (selected)
 					if selected then
-						local gastos = tonumber(node.magias["espacosGastos" .. args.nivel]);
-						local totais = tonumber(node.magias["espacosTotais" .. args.nivel]);
-						if (gastos == nil) or (totais == nil) or (gastos >= totais) then
+						local gastos = tonumber(magias["espacosGastos" .. args.nivel]) or 0;
+						local totais = tonumber(magias["espacosTotais" .. args.nivel]) or 0;
+						if gastos >= totais then
 							showMessage(Locale.lang("Dnd5e.messages.noSpellSlot"));
 							return;
 						end;
@@ -207,7 +213,7 @@ function common.rolaMagia(node, modo, args, chat)
 					args.rolls = 1;
 				end;
 
-				args.acerto = common.interpreta(args.ficha, args.rolls .. 'd20 + ' .. (node.magias.bonusAtaqueSTR or 0));
+				args.acerto = common.interpreta(args.ficha, args.rolls .. 'd20 + ' .. common.ouZero(args.bonusAtaque or magias.bonusAtaqueSTR));
 			else
 				args.ataque = 'nao';
 			end;
@@ -216,7 +222,7 @@ function common.rolaMagia(node, modo, args, chat)
 		if args.dano == nil then
 			if args.magia.damageType ~= 'Sem dano' then
 				args.dano = "sim"
-				args.danoRolagem = common.interpreta(node, args.magia.damageValue);
+				args.danoRolagem = common.interpreta(node, common.ouZero(args.magia.damageValue));
 			else
 				args.dano = "nao"
 			end
@@ -225,7 +231,7 @@ function common.rolaMagia(node, modo, args, chat)
 		if args.resistencia == nil then
 			if args.magia.resistencia and common.hasValue({'Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma'}, args.magia.resistencia) then
 				args.resistencia = args.magia.resistencia;
-				args.resistenciaCD = node.magias.cdDaMagia;
+				args.resistenciaCD = args.cdDaMagia or magias.cdDaMagia;
 			else
 				args.resistencia = 'nao';
 			end;
@@ -247,10 +253,11 @@ function common.rolaMagia(node, modo, args, chat)
 	else
 		texto = texto .. Locale.lang("Dnd5e.messages._oneSpell")
 	end;
+	if not common.vazio(args.fonte) then texto = texto .. ' (' .. args.fonte .. ')'; end; -- conjuração secundária
 
 	if args.gastaEspacoDeMagia == 'sim' then
 		texto = texto .. Locale.lang("Dnd5e.messages.oneSpellSlot") .. args.nivel;
-		node.magias["espacosGastos" .. args.nivel] = tonumber(node.magias["espacosGastos" .. args.nivel]) + 1;
+		node.magias["espacosGastos" .. args.nivel] = (tonumber(node.magias["espacosGastos" .. args.nivel]) or 0) + 1;
 	end;
 	chat:enviarAcao(texto);
 
@@ -523,22 +530,22 @@ function common.rolaPericia(node, modo, args, chat)
 		local suffix = args.field:gsub('.*%.', '');
 		if args.tipo == 'per' and prefix == 'resistencias' then args.tipo = 'res'; end;
 
+		-- Numa ficha nova estes grupos ainda não existem.
+		local atributos, pericias, resistencias = node.atributos or {}, node.pericias or {}, node.resistencias or {};
+
 		if args.tipo == 'attr' then
-			args.rolagem = node.atributos['mod'..suffix];
+			args.rolagem = common.ouZero(atributos['mod'..suffix]);
 			args.text = common.atributos[suffix];
-			if node.bonusHabilidades then 
-				args.rolagem = args.rolagem .. ' + ' .. (tonumber(node.bonusHabilidades) or 0);
-			end;
 		elseif args.tipo == 'per' then
-			args.rolagem = node.pericias['bonus'..suffix];
+			args.rolagem = common.ouZero(pericias['bonus'..suffix]);
 			args.text = common.pericias[suffix];
-			args.prof = node.pericias[suffix];
-			args.minRoll = node.pericias['bonus'..suffix..'strMinRoll'];
+			args.prof = pericias[suffix];
+			args.minRoll = pericias['bonus'..suffix..'strMinRoll'];
 		elseif args.tipo == 'res' then
-			args.rolagem = node.resistencias['bonus'..suffix];
+			args.rolagem = common.ouZero(resistencias['bonus'..suffix]);
 			args.text = Locale.lang("Dnd5e.messages.save") .. common.atributos[suffix];
-			args.prof = node.resistencias[suffix];
-			args.minRoll = node.resistencias['bonus'..suffix..'strMinRoll'];
+			args.prof = resistencias[suffix];
+			args.minRoll = resistencias['bonus'..suffix..'strMinRoll'];
 		else
 			showMessage(Locale.lang("Dnd5e.messages.invalidSKill") .. args.field .. '\'.');
 			return;
@@ -609,11 +616,11 @@ function common.rolaAtaque(node, modo, args, chat)
 			local qtd = tonumber(item.qtMunicao);
 			local contador = common.getContador(item, item.municao);
 			if contador and qtd then
-				if contador.valCur < qtd then
-					showMessage(Locale.lang("Dnd5e.messages.noCharges") .. item.municao .. Locale.lang("Dnd5e.messages.toUse") .. item.nome .. '\'');
+				if (tonumber(contador.valCur) or 0) < qtd then
+					showMessage(Locale.lang("Dnd5e.messages.noCharges") .. item.municao .. Locale.lang("Dnd5e.messages.toUse") .. (item.nome or 'Ataque') .. '\'');
 					return;
 				else
-					contador.valCur = contador.valCur - qtd;
+					contador.valCur = (tonumber(contador.valCur) or 0) - qtd;
 				end;
 			end;
 		end;
@@ -648,7 +655,7 @@ function common.rolaAtaque(node, modo, args, chat)
 		end;
 
 		local acerto_rolls = {};
-		if modo ~= 'dano' then acerto_rolls['Padrão'] = args.rolls .. 'd20 + ' .. (item.ataque or '0'); end;
+		if modo ~= 'dano' then acerto_rolls['Padrão'] = args.rolls .. 'd20 + ' .. common.ouZero(item.ataque); end;
 		dano_rolls = {};
 		if item.dano and item.dano ~= '' then dano_rolls[item.tipo or ''] = { ['Padrão'] = item.dano }; end;
 		args.tipoDanoPadrao = dano_rolls['Padrão'];
@@ -661,12 +668,12 @@ function common.rolaAtaque(node, modo, args, chat)
 			local contador = common.getContador(node, opt.municao);
 			if contador == nil then return false end
 
-			if contador.valCur < qtd then
-				showMessage(Locale.lang("Dnd5e.messages.noCharges") .. opt.municao .. Locale.lang("Dnd5e.messages.toUse") .. opt.nome .. '\'');
+			if (tonumber(contador.valCur) or 0) < qtd then
+				showMessage(Locale.lang("Dnd5e.messages.noCharges") .. opt.municao .. Locale.lang("Dnd5e.messages.toUse") .. (opt.nome or 'a opção') .. '\'');
 				return false;
 			end;
 
-			contador.valCur = contador.valCur - qtd;
+			contador.valCur = (tonumber(contador.valCur) or 0) - qtd;
 			return true;
 		end;
 		-- Percorre as opções
@@ -675,20 +682,21 @@ function common.rolaAtaque(node, modo, args, chat)
 			local optsAtivas = {};
 			for i=1,#optsAttack do
 				local optAttack = optsAttack[i];
+				local nome = common.vazio(optAttack.nome) and '-' or optAttack.nome; -- '-' soma sem aparecer no texto
 				if optAttack.habilitado and optAttUseAmmo(optAttack) then
-					if optAttack.nome ~= '-' and optAttack.nome ~= '—' and optAttack.nome ~= 'Padrão' then table.insert(optsAtivas, optAttack.nome); end;
+					if nome ~= '-' and nome ~= '—' and nome ~= 'Padrão' then table.insert(optsAtivas, nome); end;
 					if modo ~= 'dano' then
 						if optAttack.ataque and optAttack.ataque ~= '' then
-							if not acerto_rolls[optAttack.nome] then acerto_rolls[optAttack.nome] = optAttack.ataque;
-							else acerto_rolls[optAttack.nome] = acerto_rolls[optAttack.nome] .. ' + ' .. optAttack.ataque;
+							if not acerto_rolls[nome] then acerto_rolls[nome] = optAttack.ataque;
+							else acerto_rolls[nome] = acerto_rolls[nome] .. ' + ' .. optAttack.ataque;
 							end;
 						end;
 					end;
 					local tipo = optAttack.tipo or item.tipo or '';
 					if optAttack.dano and optAttack.dano ~= '' then
 						if not dano_rolls[tipo] then dano_rolls[tipo] = {}; end;
-						if not dano_rolls[tipo][optAttack.nome] then dano_rolls[tipo][optAttack.nome] = optAttack.dano;
-						else dano_rolls[tipo][optAttack.nome] = dano_rolls[tipo][optAttack.nome] .. ' + ' .. optAttack.dano;
+						if not dano_rolls[tipo][nome] then dano_rolls[tipo][nome] = optAttack.dano;
+						else dano_rolls[tipo][nome] = dano_rolls[tipo][nome] .. ' + ' .. optAttack.dano;
 						end;
 					end;
 				end;
@@ -724,7 +732,7 @@ function common.rolaAtaque(node, modo, args, chat)
 				if nome ~= 'Padrão' then table.insert(rolls, roll); end;
 			end;
 
-			if tipo == '' then args.textAcerto = Locale.lang("Dnd5e.messages.damage2");
+			if tipo == '' then args.textsDano[tipo] = Locale.lang("Dnd5e.messages.damage2");
 			else args.textsDano[tipo] = Locale.lang("Dnd5e.messages.damage3") .. tipo .. ')';
 			end;
 			if #nomes > 0 then args.textsDano[tipo] = args.textsDano[tipo] .. ' - (' .. (dano_rolls[tipo]['Padrão'] and 'Padrão, ' or '') .. table.concat(nomes, ', ') .. ')'; end;
@@ -756,7 +764,7 @@ function common.rolaAtaque(node, modo, args, chat)
 					roll = roll:gsub('(%d*)d(%d+)', function(c1, c2) return tostring(2*(tonumber(c1) or 1)) .. 'd' .. c2; end);
 				end;
 				-- Critico Brutal
-				local critBrutal = NDB.getRoot(item).critDamage;
+				local critBrutal = tonumber(NDB.getRoot(item).critDamage);
 				if critBrutal then
 					roll = roll:gsub('(%d+)d(%d+)', function(c1, c2) return math.floor(c1+critBrutal) .. 'd' .. c2; end, 1);
 				end;
@@ -869,7 +877,7 @@ function common.rolaIniciativa(node, modo, args, chat)
 			args.text = args.text .. Locale.lang("Dnd5e.messages.disadvantage");
 		end;
 
-		args.rolagem = common.interpreta(node, args.rolls .. 'd20 + ' .. (node.iniciativa or 'DEX'));
+		args.rolagem = common.interpreta(node, args.rolls .. 'd20 + ' .. (common.vazio(node.iniciativa) and 'DEX' or node.iniciativa));
 	end;
 
 	if not chat then chat = common.getMesa(node).chat; end;
@@ -905,7 +913,7 @@ end;
 function common.deathSave(node, modo, args, chat)
 	-- Checa argumentos
 	if not node then return end
-	if (tonumber(node.pv) or 0) > 0 then return end
+	if (tonumber(node.PV) or 0) > 0 then return end
 	node.testesContraMorte = node.testesContraMorte or {};
 
 	if args == nil then
@@ -944,7 +952,7 @@ function common.deathSave(node, modo, args, chat)
 		if not roll then return; end;
 		local result = roll.resultado;
 		local d20 = roll.ops[1].resultados[1];
-		node.pv = tonumber(node.pv);
+		local acordou = false;
 
 		if modo ~= 'normal' then
 			result = result - roll.ops[1].resultados[1];
@@ -966,7 +974,8 @@ function common.deathSave(node, modo, args, chat)
 		end;
 
 		if d20 == 20 then
-			node.pv = 1;
+			node.PV = 1;
+			acordou = true;
 		elseif result >= 10 then
 			node.testesContraMorte['s'..s] = true;
 			s = s + 1;
@@ -989,7 +998,7 @@ function common.deathSave(node, modo, args, chat)
 			end;
 		end;
 
-		if node.pv > 0 then
+		if acordou then
 			chat:enviarAcao(Locale.lang("Dnd5e.messages.awake"));
 			reset();
 		elseif s >= 3 then
@@ -1004,7 +1013,7 @@ end;
 
 function common.interpreta(node, text, subsTable)
 	if text then
-		text = text:gsub('%s', '');
+		text = tostring(text):gsub('%s', '');
 		local function recursiveInterpret(val, sumAndSubtract)
 			val = val:gsub('(%b())', function(v)
 				if #v == 2 then return ''; end;
@@ -1016,13 +1025,12 @@ function common.interpreta(node, text, subsTable)
 			end;
 			if node then
 				local ficha = common.getTopNode(node);
-				if ficha.atributos then
-					for key,vals in pairs(common.atributos2) do
-						val = val:gsub(vals[1], ficha.atributos['mod'..key] or 0);
-						val = val:gsub(vals[2], ficha.atributos['mod'..key] or 0);
-					end;
+				local atributos = ficha.atributos or {};
+				for key,vals in pairs(common.atributos2) do
+					local mod = math.floor(tonumber(atributos['mod'..key]) or 0);
+					val = val:gsub(vals[1], mod):gsub(vals[2], mod);
 				end;
-				val = val:gsub('PROF', math.floor(ficha.bonusProficiencia or 0))
+				val = val:gsub('PROF', math.floor(tonumber(ficha.bonusProficiencia) or 0))
 			end;
 			repeat val,_ = val:gsub('(%d+)([%*%/])(%d*)', function(val1, op, val2)
 				if op == '*' then	return math.floor(tonumber(val1) * tonumber(val2));

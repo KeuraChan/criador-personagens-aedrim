@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Aba Site: troca de ficha com o site criador. -->
+<!-- Aba Exportar/Importar: troca de ficha com o site criador. -->
 <scrollBox name="aedRolSite" align="client">
 	<flowLayout name="aedFluSite" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
 		<flowPart name="aedParteDoSite" minWidth="300" maxWidth="640" height="258" margins="{left=6, right=6, top=6, bottom=6}">
@@ -18,6 +18,18 @@
 				<aedBotao id="Copiar" text="Copiar para o site" cor="#9E1F32" borda="#9E1F32" height="42" hint="Copia o XML para colar no site" acao="Aedrim.copiarParaSite(sheet);"/>
 				<aedBotao id="Exportar" text="Exportar arquivo XML" height="42" hint="Salva a ficha para abrir no site" acao="Aedrim.exportarArquivo(sheet);"/>
 				<label name="aedAjudaB" align="top" height="44" margins="{top=8}" text="No site: Colar XML em vez de abrir arquivo." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+			</rectangle>
+		</flowPart>
+
+		<flowPart name="aedParteBarras" minWidth="300" maxWidth="640" height="258" margins="{left=6, right=6, top=6, bottom=6}">
+			<rectangle name="aedCartaoBarras" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
+				<aedTitulo id="Barras" text="Barras do jogador na mesa"/>
+				<flowLayout name="aedLinBarras" align="top" height="52" horzAlign="center" vertAlign="leading">
+					<aedOpcoes id="BarraPV" text="PV" field="barraPV" min="130" max="600" items="{'1ª barra', '2ª barra', '3ª barra', '4ª barra', 'Não enviar'}" values="{'1', '2', '3', '4', 'nao'}"/>
+					<aedOpcoes id="BarraXP" text="XP" field="barraXP" min="130" max="600" items="{'Automática', '1ª barra', '2ª barra', '3ª barra', '4ª barra', 'Não enviar'}" values="{'auto', '1', '2', '3', '4', 'nao'}"/>
+				</flowLayout>
+				<aedBotao id="MandaBarras" text="Atualizar barras agora" height="42" hint="Manda o atual e o máximo de PV e XP para as barras" acao="Aedrim.mandaBarras(sheet);"/>
+				<label name="aedAjudaBarras" align="top" height="44" margins="{top=8}" text="O atual e o máximo vão sozinhos quando você muda PV ou XP." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
 			</rectangle>
 		</flowPart>
 

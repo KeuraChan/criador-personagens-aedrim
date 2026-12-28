@@ -28,9 +28,10 @@
 			<layout name="aedPer$(field)" align="top" height="29">
 				<aedMarca nome="aedProf_$(field)" width="28" hint="○ sem proficiência · ● proficiente · ★ especialização · ◐ metade" acao="Aedrim.trocaPericia(sheet, '$(field)');"/>
 				<label name="aedValPer$(field)" align="left" width="38" field="pericias.bonus$(field)str" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center"/>
-				<label name="aedAtrPer$(field)" align="right" width="44" text="$(atr)" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" hitTest="true" cursor="handPoint" hint="Clique para usar outro atributo ou um valor mínimo no d20">
+				<label name="aedAtrPer$(field)" align="right" width="36" text="$(atr)" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" hitTest="true" cursor="handPoint" hint="Clique para usar outro atributo ou um valor mínimo no d20">
 					<event name="onClick">Aedrim.opcoesPericia(sheet, '$(field)');</event>
 				</label>
+				<aedCaixa id="ExtraPer$(field)" align="right" width="42" field="pericias.extra$(field)" fontSize="14" exemplo="+0" hint="Bônus só desta perícia" margins="{top=2, bottom=2}"/>
 				<label name="aedNomePer$(field)" align="client" margins="{left=6}" text="$(text)" fontFamily="Source Sans 3" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Clique rola (Shift: vantagem, Ctrl: desvantagem). Botão direito escolhe o tipo.">
 					<event name="onClick">Aedrim.teste(sheet, 'per', 'pericias.$(field)', true);</event>
 					<event name="onMenu">Aedrim.teste(sheet, 'per', 'pericias.$(field)', false);</event>
@@ -64,12 +65,11 @@
 				<aedAtributo field="sabedoria" text="Sabedoria"/>
 				<aedAtributo field="carisma" text="Carisma"/>
 				<aedTitulo id="Bonus" text="Bônus"/>
-				<flowLayout name="aedLinBonus" align="top" height="104" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
-					<aedCampo id="Prof" text="Proficiência" field="bonusProficiencia" min="92"/>
-					<aedCampo id="Insp" text="Inspiração" field="inspiracao" min="92"/>
-					<aedCampo id="Passiva" text="Perc. passiva" field="sabedoriaPassiva" min="92" hint="Percepção passiva"/>
-					<aedCampo id="BonHab" text="Em perícias" field="bonusHabilidades" min="92" exemplo="0" hint="Soma em todos os testes de atributo e perícia"/>
-					<aedCampo id="BonRes" text="Em resistências" field="bonusResistencias" min="92" exemplo="0" hint="Soma em todas as resistências"/>
+				<flowLayout name="aedLinBonus" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
+					<aedCampo id="Prof" text="Proficiência" field="bonusProficiencia" min="82"/>
+					<aedCampo id="Insp" text="Inspiração" field="inspiracao" min="82"/>
+					<aedCampo id="Passiva" text="Perc. passiva" field="sabedoriaPassiva" min="82" hint="Percepção passiva"/>
+					<aedCampo id="BonRes" text="Resistências" field="bonusResistencias" min="82" exemplo="0" hint="Soma em todas as resistências"/>
 				</flowLayout>
 			</rectangle>
 		</flowPart>
@@ -78,7 +78,7 @@
 			<rectangle name="aedCartaoVida" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
 				<aedTitulo id="Vida" text="Vida e defesa"/>
 				<flowLayout name="aedLinDefesa" align="top" height="70" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
-					<aedCampo id="CA" text="CA" field="CA" min="84" altura="66" fontSize="26" hint="10 + Destreza + defesas em uso (aba Combate)"/>
+					<aedCampo id="CA" text="CA" field="CA" min="84" altura="66" fontSize="26" hint="Calculada pelas armaduras em uso, na aba Inventário"/>
 					<aedCampo id="Desl" text="Deslocamento" field="deslocamento" min="84" altura="66" fontSize="20"/>
 					<flowPart name="aedParteIni" minWidth="84" maxWidth="600" height="66" margins="{left=3, right=3, bottom=4}">
 						<aedRotulo id="Ini" text="Iniciativa"/>

@@ -14,6 +14,7 @@ require("utils.lua");
 require("dialogs.lua");
 require("system.lua");
 local XMLAedrim = require("xml-aedrim.lua");
+local PEDEM_CONCENTRACAO = require("concentracao.lua");
 
 Aedrim = {};
 
@@ -52,13 +53,13 @@ local function avisaChat(sheet, texto)
 	local chat = chatDe(sheet);
 	if chat then chat:enviarMensagem((sheet.nome or "Personagem") .. " " .. texto); end;
 end;
---- Rola no chat e chama depois(resultado). Só dono e mestre podem rolar, como no resto da ficha.
+--- Rola no chat e chama depois(resultado, rolagem). Só dono e mestre podem rolar, como no resto da ficha.
 local function rola(sheet, dados, texto, depois)
 	local chat = chatDe(sheet);
 	if not chat then showMessage("Abra o personagem dentro de uma mesa para rolar os dados."); return; end;
 	if not common.podeRolar(sheet) then showMessage("Só o dono do personagem ou o mestre pode rolar."); return; end;
 	chat:rolarDados(dados, texto .. " (" .. (sheet.nome or "Personagem") .. ")", function(r)
-		if r then depois(math.floor(r.resultado)); end;
+		if r then depois(math.floor(r.resultado), r); end;
 	end);
 end;
 
@@ -80,8 +81,35 @@ local function devolveSoDoFirecast(sheet, antes)
 	for _, no in ipairs({"imagens", "aliados"}) do
 		if sheet[no] == nil and antes[no] ~= nil then sheet[no] = antes[no]; end;
 	end;
-	for _, campo in ipairs({"bonusHabilidades", "bonusResistencias"}) do
+	for _, campo in ipairs({"bonusHabilidades", "bonusResistencias", "barraPV", "barraXP", "barraXPAchada"}) do
 		if sheet[campo] == nil then sheet[campo] = antes[campo]; end;
+	end;
+	-- Conjurações secundárias e as magias delas: o formato antigo não as conhece.
+	if antes.magias ~= nil and antes.magias.secundarias ~= nil then
+		if sheet.magias == nil then sheet.magias = {}; end;
+		if sheet.magias.secundarias == nil then sheet.magias.secundarias = antes.magias.secundarias; end;
+		if sheet.magias.magias == nil then sheet.magias.magias = {}; end;
+		for n = 0, 9 do
+			local nivel, novas = "nivel" .. n, {};
+			local listaNova = sheet.magias.magias[nivel];
+			for _, m in ipairs(NDB.getChildNodes(listaNova)) do novas[m.nome or ""] = m; end;
+			for _, m in ipairs(NDB.getChildNodes(antes.magias.magias and antes.magias.magias[nivel])) do
+				if not vazio(m.origem) then
+					local nova = novas[m.nome or ""];
+					if nova then nova.origem = m.origem;
+					else
+						if sheet.magias.magias[nivel] == nil then sheet.magias.magias[nivel] = {}; end;
+						NDB.copy(NDB.createChildNode(sheet.magias.magias[nivel], "item"), m);
+					end;
+				end;
+			end;
+		end;
+	end;
+	if antes.pericias ~= nil and sheet.pericias ~= nil then -- bônus próprio de cada perícia
+		for id in pairs(common.pericias) do
+			local extra = "extra" .. id;
+			if sheet.pericias[extra] == nil then sheet.pericias[extra] = antes.pericias[extra]; end;
+		end;
 	end;
 	local grupos = {caracteristicas = {"olhos", "pele", "cabelo"}, outros = {"anotacoes2", "anotacoes_melhorado"}};
 	for no, campos in pairs(grupos) do
@@ -146,6 +174,7 @@ function Aedrim.aplicaXML(sheet, form, xml, manterJogo)
 		return false;
 	end;
 	rawset(form, "_aedrimAntes", antes);
+	Aedrim.pvImportado(sheet);
 	showMessage("Ficha de " .. (sheet.nome or "personagem") .. " importada.");
 	return true;
 end;
@@ -188,6 +217,7 @@ function Aedrim.desfazer(sheet, form)
 		if not sim then return; end;
 		NDB.importXML(sheet, NDB.exportXML(antes));
 		rawset(form, "_aedrimAntes", nil);
+		Aedrim.pvImportado(sheet);
 	end);
 end;
 
@@ -207,33 +237,172 @@ function Aedrim.copiarParaSite(sheet)
 end;
 
 -- ---------------------------------------------------------------- dano, cura e concentração
+-- PV que um botão (ou a importação) acabou de gravar. O aviso de mudança do PV chega depois, e com isto ele sabe que
+-- não é dano digitado e não pede outro teste de concentração.
+local pvResolvido = nil;
+
+function Aedrim.pvImportado(sheet) pvResolvido = int(sheet.PV); end;
+
 --- Teste de Constituição para manter a concentração: CD 10 ou metade do dano, o que for maior.
 local function testaConcentracao(sheet, dano)
 	local magia = sheet.concentracao;
 	local cd = math.max(10, math.floor(dano / 2));
 	local bonus = int(sheet.resistencias and sheet.resistencias.bonusconstituicao);
-	rola(sheet, "1d20" .. sinal(bonus), "Concentração em " .. magia .. ", CD " .. cd, function(total)
-		if total >= cd then
-			avisaChat(sheet, "manteve a concentração em " .. magia .. ".");
-		else
-			sheet.concentracao = nil;
-			avisaChat(sheet, "perdeu a concentração em " .. magia .. ".");
-		end;
-	end);
+	Dialogs.choose("Dano " .. dano .. ": teste de concentração em " .. magia .. ", CD " .. cd, {"Normal", "Vantagem", "Desvantagem"}, function(escolheu, modo)
+		if not escolheu then return; end;
+		local nota = modo == 2 and ", com vantagem" or modo == 3 and ", com desvantagem" or "";
+		rola(sheet, (modo == 1 and "1d20" or "2d20") .. sinal(bonus), "Concentração em " .. magia .. ", CD " .. cd .. nota, function(total, r)
+			if modo ~= 1 then -- dos dois d20, só um conta
+				local a, b = r.ops[1].resultados[1], r.ops[1].resultados[2];
+				total = math.floor(total - a - b + (modo == 2 and math.max(a, b) or math.min(a, b)));
+			end;
+			if total >= cd then
+				avisaChat(sheet, "tirou " .. total .. " e manteve a concentração em " .. magia .. ".");
+			else
+				if sheet.concentracao == magia then sheet.concentracao = nil; end;
+				avisaChat(sheet, "tirou " .. total .. " e perdeu a concentração em " .. magia .. ".");
+			end;
+		end);
+	end, 1);
 end;
-
-function Aedrim.aplicaDano(sheet, dano)
-	local temp = int(sheet.PVTemporario);
-	local noTemp = math.min(temp, dano); -- os PV temporários são gastos primeiro
-	if noTemp > 0 then sheet.PVTemporario = temp - noTemp; end;
-	sheet.PV = math.max(0, int(sheet.PV) - (dano - noTemp));
-	if vazio(sheet.concentracao) then return; end;
-	if sheet.PV == 0 then
+--- O que o dano faz com a concentração: com 0 PV ela acaba; senão, pede o teste.
+local function danoNaConcentracao(sheet, dano)
+	if vazio(sheet.concentracao) or dano <= 0 then return; end;
+	if int(sheet.PV) <= 0 then
 		avisaChat(sheet, "caiu e perdeu a concentração em " .. sheet.concentracao .. ".");
 		sheet.concentracao = nil;
 	else
 		testaConcentracao(sheet, dano);
 	end;
+end;
+
+function Aedrim.aplicaDano(sheet, dano)
+	local temp, antes = int(sheet.PVTemporario), int(sheet.PV);
+	local noTemp = math.min(temp, dano); -- os PV temporários são gastos primeiro
+	if noTemp > 0 then sheet.PVTemporario = temp - noTemp; end;
+	local novo = math.max(0, antes - (dano - noTemp));
+	if novo ~= antes then pvResolvido = novo; end;
+	sheet.PV = novo;
+	danoNaConcentracao(sheet, dano);
+end;
+
+--- Espera a pessoa terminar de digitar: só age quando o campo fica parado por um instante.
+local function quandoParar(form, chave, acao)
+	local vez = (rawget(form, chave) or 0) + 1;
+	rawset(form, chave, vez);
+	setTimeout(function()
+		if rawget(form, chave) == vez then acao(); end;
+	end, 1200);
+end;
+--- Quem pode mexer nas barras deste personagem: devolve mesa, personagem e dono, ou nada. Só o dono ou o mestre.
+local function podeNasBarras(sheet)
+	local mesa, personagem = common.getMesa(sheet), common.getPersonagem(sheet);
+	if not mesa or not personagem then return; end;
+	local eu, dono = mesa.meuJogador, personagem.dono;
+	if not eu or not (eu.isMestre or (dono and eu == dono)) then return; end;
+	return mesa, personagem, dono;
+end;
+--- O jogador está usando esta ficha? As barras dele só acompanham a ficha principal.
+local function emUso(sheet, dono)
+	if not dono then return false; end;
+	local principal = dono.personagemPrincipal;
+	return not principal or principal == 0 or common.isMainChar(sheet) == true;
+end;
+--- Manda /hp ou /xp ao chat da mesa. O alvo fica vazio quando é a própria pessoa; o mestre usa o login do dono.
+local function mandaComando(sheet, comando, valor)
+	local mesa, _, dono = podeNasBarras(sheet);
+	if not mesa or not mesa.chat or not emUso(sheet, dono) then return; end;
+	local alvo = mesa.meuJogador == dono and "" or dono.login .. " ";
+	mesa.chat:enviarMensagem(comando .. " " .. alvo .. "=" .. valor);
+end;
+--- Grava atual e máximo na barra (1 a 4). O comando de chat só muda o atual; o máximo depende disto. A barra é do
+--- personagem; a do jogador também é pedida, porque nem toda versão do Firecast copia uma na outra.
+local function gravaBarra(sheet, barra, atual, maximo)
+	local mesa, personagem, dono = podeNasBarras(sheet);
+	if not mesa then return; end;
+	local ok, erro = pcall(function()
+		personagem:asyncUpdate({["bar" .. (barra - 1) .. "Val"] = atual, ["bar" .. (barra - 1) .. "Max"] = maximo});
+	end);
+	if not ok then Log.i("Ficha de Aedrim", "barra do personagem: " .. tostring(erro)); end;
+	if emUso(sheet, dono) then dono:requestSetBarValue(barra, atual, maximo); end;
+end;
+local function lePV(sheet) return int(sheet.PV), not vazio(sheet.PVMax) and int(sheet.PVMax) or nil; end;
+--- "6500/14000" → 6500, 14000. Sem o segundo número, vale o XP do próximo nível.
+local function leXP(sheet)
+	local texto = tostring(sheet.experiencia and sheet.experiencia.valor or ""):gsub("%.", "");
+	local xp = tonumber(texto:match("^%s*(%d+)"));
+	return xp, tonumber(texto:match("/%s*(%d+)")) or Aedrim.proximoXP(sheet);
+end;
+local function barraDoPV(sheet) return tonumber(sheet.barraPV) or 1; end;
+local function mandaPV(sheet, comComando)
+	if sheet.barraPV == "nao" or vazio(sheet.PV) then return; end;
+	local pv, maximo = lePV(sheet);
+	if comComando then mandaComando(sheet, "/hp", pv); end;
+	gravaBarra(sheet, barraDoPV(sheet), pv, maximo);
+end;
+--- O Firecast não diz qual barra é a de XP. A ficha descobre vendo qual delas o /xp mudou; na dúvida não grava o
+--- máximo em nenhuma, e o jogador escolhe a barra na aba Exportar/Importar.
+local function mandaXP(sheet)
+	local xp, maximo = leXP(sheet);
+	if sheet.barraXP == "nao" or not xp then return; end;
+	local barra = tonumber(sheet.barraXP) or tonumber(sheet.barraXPAchada);
+	if barra then
+		mandaComando(sheet, "/xp", xp);
+		gravaBarra(sheet, barra, xp, maximo);
+		return;
+	end;
+	local mesa, _, dono = podeNasBarras(sheet);
+	if not mesa or not emUso(sheet, dono) then return; end;
+	local antes = {};
+	for i = 1, 4 do antes[i] = dono:getBarValue(i); end;
+	mandaComando(sheet, "/xp", xp);
+	setTimeout(function()
+		local mudou, igual = {}, {};
+		for i = 1, 4 do
+			local v = dono:getBarValue(i);
+			if i ~= barraDoPV(sheet) and v ~= nil then
+				if v ~= antes[i] then mudou[#mudou + 1] = i; end;
+				if v == xp and xp > 0 then igual[#igual + 1] = i; end;
+			end;
+		end;
+		local achada = #mudou == 1 and mudou[1] or #mudou == 0 and #igual == 1 and igual[1] or nil;
+		if achada then
+			sheet.barraXPAchada = achada;
+			gravaBarra(sheet, achada, xp, maximo);
+		end;
+	end, 2000);
+end;
+--- Escolhas de uma ficha nova: PV na 1ª barra e XP descoberta sozinha.
+function Aedrim.escolheBarras(sheet)
+	if vazio(sheet.barraPV) then sheet.barraPV = "1"; end;
+	if vazio(sheet.barraXP) then sheet.barraXP = "auto"; end;
+end;
+--- Botão "Atualizar barras agora".
+function Aedrim.mandaBarras(sheet)
+	if sheet == nil then return; end;
+	if not podeNasBarras(sheet) then showMessage("Abra o personagem dentro de uma mesa. Só o dono dele ou o mestre muda as barras."); return; end;
+	mandaPV(sheet, true);
+	mandaXP(sheet);
+end;
+function Aedrim.pvMaxMudou(sheet, form)
+	quandoParar(form, "_aedVezPVMax", function() mandaPV(sheet, false); end);
+end;
+--- O PV mudou por esta pessoa, digitando ou por um botão: atualiza a barra e, se foi dano, testa a concentração.
+function Aedrim.pvMudou(sheet, form, antigo)
+	if rawget(form, "_aedPVAntes") == nil then rawset(form, "_aedPVAntes", int(antigo)); end;
+	quandoParar(form, "_aedVezPV", function()
+		local antes = rawget(form, "_aedPVAntes");
+		if vazio(sheet.PV) then return; end; -- apagou para digitar outro: o valor de antes continua valendo
+		rawset(form, "_aedPVAntes", nil);
+		local novo, resolvido = int(sheet.PV), pvResolvido;
+		pvResolvido = nil;
+		if novo == antes then return; end;
+		mandaPV(sheet, true);
+		if novo < antes and novo ~= resolvido then danoNaConcentracao(sheet, antes - novo); end;
+	end);
+end;
+function Aedrim.xpMudou(sheet, form)
+	quandoParar(form, "_aedVezXP", function() mandaXP(sheet); end);
 end;
 
 function Aedrim.aplicaCura(sheet, cura)
@@ -431,7 +600,7 @@ function Aedrim.resumo(sheet)
 end;
 
 -- ---------------------------------------------------------------- navegação e cabeçalho
-local ABAS = {"Personagem", "Combate", "Magias", "Tracos", "Inventario", "Historia", "Site"};
+local ABAS = {"Personagem", "Combate", "Magias", "Tracos", "Inventario", "Historia", "Anotacoes", "Site"};
 --- Mostra a página de uma aba e destaca o nome dela no cabeçalho.
 function Aedrim.abre(form, aba)
 	for _, id in ipairs(ABAS) do
@@ -444,16 +613,18 @@ end;
 
 --- Nome, raça, classe, PV e CA aparecem no cabeçalho em todas as abas.
 function Aedrim.cabecalho(sheet, form)
-	form.aedCabTitulo:setText(vazio(sheet.nome) and "Ficha de Aedrim" or sheet.nome);
+	form.aedCabTitulo:setText(vazio(sheet.nome) and "Personagem sem nome" or sheet.nome);
 	local partes = {};
 	if not vazio(sheet.raca) then partes[#partes + 1] = sheet.raca; end;
 	if not vazio(sheet.classeENivel) then partes[#partes + 1] = sheet.classeENivel; end;
-	form.aedCabSub:setText(#partes > 0 and table.concat(partes, "  ·  ") or "Importe um personagem na aba Site ou preencha à mão");
+	form.aedCabSub:setText(#partes > 0 and table.concat(partes, "  ·  ") or "Importe um personagem ou preencha à mão");
 	local pv, max, temp = int(sheet.PV), int(sheet.PVMax), int(sheet.PVTemporario);
 	form.aedValMedPV:setText(pv .. "/" .. max .. (temp > 0 and " +" .. temp or ""));
 	form.aedValMedCA:setText(vazio(sheet.CA) and "—" or tostring(int(sheet.CA)));
-	form.aedBarraPV:setMax(math.max(1, max));
-	form.aedBarraPV:setPosition(math.max(0, math.min(pv, math.max(1, max))));
+	for _, barra in ipairs({form.aedBarraPV, form.aedBarraPV2}) do -- a da aba Personagem e a do Combate
+		barra:setMax(math.max(1, max));
+		barra:setPosition(math.max(0, math.min(pv, math.max(1, max))));
+	end;
 end;
 
 --- Os seis marcadores dos testes contra a morte.
@@ -475,10 +646,19 @@ end;
 function Aedrim.alternaCampo(sheet, campo)
 	if sheet then sheet[campo] = not (sheet[campo] == true); end;
 end;
+local function secundariasDe(ficha) return NDB.getChildNodes(ficha.magias and ficha.magias.secundarias); end;
 --- Abre o quadro de detalhes de um item. O quadro fica na aba; o item só diz de quem são os dados.
 function Aedrim.detalhes(item, quadro)
 	local pop = item:findControlByName(quadro);
 	if pop == nil or item.sheet == nil then return; end;
+	if quadro == "popAedMagia" then -- as opções entram antes da ficha, para a caixa já abrir com a escolhida
+		pop:setNodeObject(nil);
+		local combo, nomes, ids = pop:findControlByName("aedCmbPopMagOrigem"), {"Principal"}, {""};
+		for _, o in ipairs(secundariasDe(NDB.getRoot(item.sheet))) do
+			nomes[#nomes + 1] = vazio(o.nome) and "Outra fonte" or o.nome; ids[#ids + 1] = o.id;
+		end;
+		if combo then combo:setItems(nomes); combo:setValues(ids); end;
+	end;
 	pop:setNodeObject(item.sheet);
 	if quadro == "popAedAtaque" then
 		local combo = pop:findControlByName("aedCmbPopAtqMun");
@@ -519,6 +699,13 @@ end;
 function Aedrim.recalcula(sheet, form)
 	local atributos, resist, pericias = subno(sheet, "atributos"), subno(sheet, "resistencias"), subno(sheet, "pericias");
 	local prof = int(sheet.bonusProficiencia);
+	-- O antigo bônus único das perícias passa para o bônus próprio de cada uma.
+	if int(sheet.bonusHabilidades) ~= 0 then
+		for _, lista in pairs(DOS_ATRIBUTOS) do
+			for _, id in ipairs(lista) do pericias["extra" .. id] = sinal(int(pericias["extra" .. id]) + int(sheet.bonusHabilidades)); end;
+		end;
+		sheet.bonusHabilidades = nil;
+	end;
 	local mods = {};
 	for atr in pairs(DOS_ATRIBUTOS) do
 		local valor = tonumber(atributos[atr]);
@@ -541,17 +728,20 @@ function Aedrim.recalcula(sheet, form)
 		if form then form["aedProfSalva_" .. atr]:setText(MARCAS[n]); end;
 		for _, id in ipairs(lista) do
 			n = grau(pericias[id]);
-			total(pericias, id, atr, int(sheet.bonusHabilidades), n);
+			total(pericias, id, atr, int(pericias["extra" .. id]), n);
 			if form then form["aedProf_" .. id]:setText(MARCAS[n]); end;
 		end;
 	end;
 
+	-- Defesas com contas, como a Constituição do bárbaro, mudam junto com os atributos.
+	if Aedrim.defesasSemDados(sheet) then Aedrim.somaDefesas(sheet); end;
 	-- CA: 10 + Destreza (até 2 com armadura média, nada com pesada) + defesas em uso.
 	if mods.destreza or sheet.caEquip ~= nil then
 		local des = mods.destreza or 0;
 		if sheet.caEquipDexMode == "heavyArmor" then des = 0; elseif sheet.caEquipDexMode == "mediumArmor" then des = math.min(des, 2); end;
 		poe(sheet, "CA", 10 + int(sheet.caEquip) + des);
 	end;
+	poe(sheet, "caConta", Aedrim.contaDaCA(sheet));
 
 	local magias = subno(sheet, "magias");
 	for n = 1, 9 do -- a ficha D&D 5e oficial enche os espaços sem valor com as palavras "Total" e "Gastos"
@@ -565,38 +755,205 @@ function Aedrim.recalcula(sheet, form)
 	poe(magias, "bonusAtaque", ataque);
 	poe(magias, "bonusAtaqueSTR", ataque and sinal(ataque) or nil);
 
+	Aedrim.recalculaSecundarias(sheet);
+
 	-- Carga em kg: Força x 7,5 (15 libras), pelo tamanho da criatura.
 	local forca, tamanho = tonumber(atributos.forca) or 0, tonumber(sheet.weightSize) or 1;
 	poe(sheet, "weightCapacity", forca * 7.5 * tamanho + (tonumber(sheet.weightAdd) or 0));
 	poe(sheet, "weightLift", forca * 15 * tamanho);
 end;
 
---- Soma as defesas em uso, a partir de qualquer nó da ficha. Bônus aceitam contas e dados, como "DES/2".
+-- ---------------------------------------------------------------- armaduras, escudos e outras defesas
+local ARMADURAS = {lightArmor = true, mediumArmor = true, heavyArmor = true};
+local TIPOS_DEFESA = {"lightArmor", "mediumArmor", "heavyArmor", "shield", "other"};
+-- Livro do Jogador, com os nomes da loja do site: {nome, tipo, CA (no escudo, bônus), peso em kg, desvantagem em Furtividade}
+local ARMADURAS_DO_LIVRO = {
+	{"Armadura acolchoada", "lightArmor", "11", "4", true}, {"Armadura de couro", "lightArmor", "11", "5"}, {"Armadura de couro batido", "lightArmor", "12", "6,5"},
+	{"Gibão de peles", "mediumArmor", "12", "6"}, {"Camisão de malha", "mediumArmor", "13", "10"}, {"Brunea", "mediumArmor", "14", "22,5", true},
+	{"Peitoral", "mediumArmor", "14", "10"}, {"Meia-armadura", "mediumArmor", "15", "20", true},
+	{"Cota de anéis", "heavyArmor", "14", "20", true}, {"Cota de malha", "heavyArmor", "16", "27,5", true}, {"Cota de talas", "heavyArmor", "17", "30", true},
+	{"Armadura de placas", "heavyArmor", "18", "32,5", true}
+};
+-- O que mais dá CA, do botão "+ Outro". semArmadura: vale no lugar da armadura.
+local OUTRAS_DEFESAS = {
+	{opcao = "Em branco: característica de classe, item, magia...", typeEnum = "other"},
+	{opcao = "Estilo de Luta: Defesa, +1 (com armadura)", nome = "Estilo de Luta: Defesa", typeEnum = "other", caBonus = "+1"},
+	{opcao = "Anel ou Manto de Proteção, +1", nome = "Item de proteção", typeEnum = "other", caBonus = "+1"},
+	{opcao = "Escudo da Fé (magia), +2", nome = "Escudo da Fé", typeEnum = "other", caBonus = "+2"},
+	{opcao = "Defesa sem armadura: 10 + Destreza + Constituição (Bárbaro)", nome = "Defesa sem armadura", typeEnum = "other", caBonus = "CON", semArmadura = true},
+	{opcao = "Defesa sem armadura: 10 + Destreza + Sabedoria (Monge)", nome = "Defesa sem armadura", typeEnum = "other", caBonus = "SAB", semArmadura = true},
+	{opcao = "Armadura natural: 13 + Destreza", nome = "Armadura natural", typeEnum = "other", caBonus = "13", semArmadura = true},
+	{opcao = "Armadura Arcana (magia): 13 + Destreza", nome = "Armadura Arcana", typeEnum = "other", caBonus = "13", semArmadura = true},
+	{opcao = "Armadura natural do Constructo: 17, sem Destreza", nome = "Armadura natural", typeEnum = "heavyArmor", caBonus = "17"}
+};
+local NOME_TIPO = {lightArmor = "leve", mediumArmor = "média", heavyArmor = "pesada"};
+
+local function defesasDe(ficha) return NDB.getChildNodes(ficha.equipamentos and ficha.equipamentos.defesas); end;
+
+--- Armadura e defesa sem armadura disputam o mesmo lugar: só uma vale por vez.
+local function vestida(d) return ARMADURAS[d.typeEnum] or (d.typeEnum == "other" and d.semArmadura == true) or false; end;
+
+--- Falso quando não há defesas ou alguma em uso rola dados: essas só mudam quando o jogador mexe nelas.
+function Aedrim.defesasSemDados(ficha)
+	local defesas = defesasDe(ficha);
+	for _, d in ipairs(defesas) do
+		if d.active == true and tostring(d.caBonus or ""):lower():find("%dd%d") then return false; end;
+	end;
+	return #defesas > 0;
+end;
+
+--- Quanto a defesa soma acima de 10. Aceita contas e dados, como "DES/2" ou "18+1".
+--- Numa armadura escreve-se a CA dela, como no livro (16); fichas antigas têm só o que passa de 10 (+6). Valem as duas.
+local function bonusDaDefesa(d)
+	local bonus = tonumber(d.caBonus);
+	if bonus == nil and not vazio(d.caBonus) then
+		local conta = common.interpreta(d, d.caBonus);
+		if not conta:find("[^%d%+%-]") then
+			bonus = 0;
+			for n in conta:gmatch("[%+%-]?%d+") do bonus = bonus + int(n); end;
+		else -- com dados, quem rola é o Firecast
+			local r = Firecast.interpretarRolagem("1d1-1"):concatenar(Firecast.interpretarRolagem(conta));
+			r:rolarLocalmente();
+			bonus = r.resultado;
+		end;
+	end;
+	bonus = int(bonus);
+	return vestida(d) and bonus >= 10 and bonus - 10 or bonus;
+end;
+
+--- Soma as defesas em uso, a partir de qualquer nó da ficha.
 function Aedrim.somaDefesas(no)
 	local ficha = NDB.getRoot(no);
 	local ca, modo = 0, nil;
-	for _, d in ipairs(NDB.getChildNodes(ficha.equipamentos and ficha.equipamentos.defesas)) do
+	for _, d in ipairs(defesasDe(ficha)) do
 		if d.active == true then
-			local bonus = tonumber(d.caBonus);
-			if bonus == nil and not vazio(d.caBonus) then
-				local r = Firecast.interpretarRolagem("1d1-1"):concatenar(Firecast.interpretarRolagem(common.interpreta(d, d.caBonus)));
-				r:rolarLocalmente();
-				bonus = r.resultado;
-			end;
-			ca = ca + int(bonus);
+			ca = ca + bonusDaDefesa(d);
 			if d.typeEnum == "heavyArmor" then modo = "heavyArmor"; elseif d.typeEnum == "mediumArmor" and modo == nil then modo = "mediumArmor"; end;
 		end;
 	end;
 	poe(ficha, "caEquip", ca);
 	poe(ficha, "caEquipDexMode", modo);
+	poe(ficha, "caConta", Aedrim.contaDaCA(ficha));
 end;
---- Fichas antigas guardam o tipo da defesa como texto livre ("Armadura pesada").
-function Aedrim.tipoDaDefesa(d)
-	if d == nil or d.typeEnum ~= nil or vazio(d.tipo) then return; end;
-	local t = tostring(d.tipo):lower();
-	for _, par in ipairs({{"leve", "lightArmor"}, {"méd", "mediumArmor"}, {"med", "mediumArmor"}, {"pesad", "heavyArmor"}, {"escudo", "shield"}, {"outr", "other"}}) do
-		if t:find(par[1], 1, true) then d.typeEnum = par[2]; return; end;
+
+--- A conta da CA por extenso: "Camisão de malha 13 + Destreza 2 + Escudo 2 = 17".
+function Aedrim.contaDaCA(ficha)
+	local base, outras = "10", {};
+	local total, des = 10, int(ficha.atributos and ficha.atributos.moddestreza);
+	for _, d in ipairs(defesasDe(ficha)) do
+		if d.active == true then
+			local bonus = bonusDaDefesa(d);
+			total = total + bonus;
+			if ARMADURAS[d.typeEnum] then
+				base = (vazio(d.nome) and "Armadura" or d.nome) .. " " .. (10 + bonus);
+			elseif bonus ~= 0 then
+				outras[#outras + 1] = (bonus < 0 and " - " or " + ") .. (vazio(d.nome) and "Defesa" or d.nome) .. " " .. math.abs(bonus);
+			end;
+		end;
 	end;
+	local modo, nota = ficha.caEquipDexMode, "";
+	if modo == "heavyArmor" then des = 0; elseif modo == "mediumArmor" and des > 2 then des = 2; nota = " (máximo)"; end;
+	local textoDes = modo == "heavyArmor" and "" or (des < 0 and " - " or " + ") .. "Destreza " .. math.abs(des) .. nota;
+	return base .. textoDes .. table.concat(outras) .. " = " .. (total + des);
+end;
+
+--- Só vale uma armadura (ou defesa sem armadura) e um escudo por vez. Ela também dispensa a defesa que veio
+--- pronta do site, que já traz a de lá: daí em diante a ficha faz a conta sozinha.
+local function tiraAsOutras(d)
+	local eu = NDB.getNodeHandle(d);
+	for _, o in ipairs(defesasDe(NDB.getRoot(d))) do
+		if NDB.getNodeHandle(o) ~= eu and o.active == true and
+			((vestida(d) and (vestida(o) or o.nome == XMLAedrim.DEFESA_SITE)) or (d.typeEnum == "shield" and o.typeEnum == "shield")) then
+			o.active = false;
+		end;
+	end;
+end;
+function Aedrim.usaDefesa(d)
+	if not d then return; end;
+	d.active = not (d.active == true);
+	if d.active then tiraAsOutras(d); end;
+	Aedrim.somaDefesas(d);
+end;
+function Aedrim.trocaTipoDefesa(d, tipo)
+	if not d then return; end;
+	d.typeEnum = tipo;
+	if d.active == true then tiraAsOutras(d); end;
+	Aedrim.somaDefesas(d);
+end;
+
+--- A palavra clicável ao lado do nome: desvantagem em Furtividade numa armadura, "Sem armadura" em Outro.
+function Aedrim.marcaDefesa(d)
+	if not d then return; end;
+	if ARMADURAS[d.typeEnum] then d.penalidade = not (d.penalidade == true);
+	elseif d.typeEnum == "other" then
+		d.semArmadura = not (d.semArmadura == true);
+		if d.active == true then tiraAsOutras(d); end;
+		Aedrim.somaDefesas(d);
+	end;
+end;
+
+--- Cria a defesa e já a põe em uso, se não houver outra ocupando o lugar.
+local function criaDefesa(sheet, lista, dados)
+	local d = lista:append();
+	if not d then return; end;
+	for campo, valor in pairs(dados) do d[campo] = valor; end;
+	if vazio(d.caBonus) and d.typeEnum ~= "other" then return; end; -- armadura em branco espera a CA
+	for _, o in ipairs(defesasDe(sheet)) do
+		if o.active == true and ((vestida(d) and vestida(o)) or (d.typeEnum == "shield" and o.typeEnum == "shield")) then return; end;
+	end;
+	Aedrim.usaDefesa(d);
+end;
+--- Botão "+ Armadura": escolhe uma do livro ou começa em branco.
+function Aedrim.novaArmadura(sheet, lista)
+	if not sheet then return; end;
+	local opcoes = {"Em branco (preencher à mão)"};
+	for i, a in ipairs(ARMADURAS_DO_LIVRO) do opcoes[i + 1] = a[1] .. " (" .. NOME_TIPO[a[2]] .. ", CA " .. a[3] .. ")"; end;
+	Dialogs.choose("Qual armadura?", opcoes, function(escolheu, i)
+		if not escolheu then return; end;
+		local a = ARMADURAS_DO_LIVRO[i - 1] or {nil, "lightArmor"};
+		criaDefesa(sheet, lista, {nome = a[1], typeEnum = a[2], caBonus = a[3], peso = a[4], penalidade = a[5]});
+	end, 1);
+end;
+function Aedrim.novoEscudo(sheet, lista)
+	if sheet then criaDefesa(sheet, lista, {nome = "Escudo", typeEnum = "shield", caBonus = "+2", peso = "3"}); end;
+end;
+--- Botão "+ Outro": qualquer outra coisa que dê CA. Um bônus soma com tudo; defesa sem armadura substitui a armadura.
+function Aedrim.novaOutraDefesa(sheet, lista)
+	if not sheet then return; end;
+	local opcoes = {};
+	for i, a in ipairs(OUTRAS_DEFESAS) do opcoes[i] = a.opcao; end;
+	Dialogs.choose("O que dá CA?", opcoes, function(escolheu, i)
+		if not escolheu then return; end;
+		local a = OUTRAS_DEFESAS[i];
+		criaDefesa(sheet, lista, {nome = a.nome, typeEnum = a.typeEnum, caBonus = a.caBonus, semArmadura = a.semArmadura});
+	end, 1);
+end;
+
+--- Marcas e rótulos de um item da lista.
+function Aedrim.mostraDefesa(d, form)
+	if not d then return; end;
+	form.aedEmUso:setText(d.active == true and "●" or "○");
+	local armadura, outro = ARMADURAS[d.typeEnum], d.typeEnum == "other";
+	form.aedMarcaDef:setText(armadura and "Desv. furtividade" or outro and "Sem armadura" or "");
+	form.aedMarcaDef:setFontColor(((armadura and d.penalidade == true) or (outro and d.semArmadura == true)) and "#D2384F" or "#7A6E7C");
+	form.aedRotBonusCA:setText(armadura and "CA da armadura" or "Bônus na CA");
+	for _, tipo in ipairs(TIPOS_DEFESA) do
+		local marcado = d.typeEnum == tipo;
+		form["aedTipo_" .. tipo]:setColor(marcado and "#9E1F32" or "#141017");
+		form["aedTipoTexto_" .. tipo]:setFontColor(marcado and "#FFFFFF" or "#B3A8A6");
+	end;
+end;
+--- Acerta fichas antigas: o tipo escrito como texto livre ("Armadura pesada") e a armadura com só o que passa de 10.
+function Aedrim.tipoDaDefesa(d)
+	if d == nil then return; end;
+	if d.typeEnum == nil and not vazio(d.tipo) then
+		local t = tostring(d.tipo):lower();
+		for _, par in ipairs({{"leve", "lightArmor"}, {"méd", "mediumArmor"}, {"med", "mediumArmor"}, {"pesad", "heavyArmor"}, {"escudo", "shield"}, {"outr", "other"}}) do
+			if t:find(par[1], 1, true) then d.typeEnum = par[2]; break; end;
+		end;
+	end;
+	local n = tonumber(d.caBonus);
+	if ARMADURAS[d.typeEnum] and n and n < 10 then d.caBonus = tostring(math.floor(10 + n)); end;
 end;
 
 -- ---------------------------------------------------------------- perícias e rolagens
@@ -653,6 +1010,119 @@ function Aedrim.lePropriedades(item)
 	item.tabPropriedades = tab;
 end;
 
+-- ---------------------------------------------------------------- conjurações secundárias
+-- Talentos, traços de raça e itens dão magias com atributo próprio. Cada fonte fica em magias.secundarias e a
+-- magia guarda em "origem" o id dela; sem origem, vale a conjuração principal, da classe.
+local ATR_SECUNDARIA = {int = "inteligencia", sab = "sabedoria", car = "carisma", con = "constituicao", ["for"] = "forca", des = "destreza"};
+
+function Aedrim.fonteDaMagia(magia)
+	if magia == nil or vazio(magia.origem) then return nil; end;
+	for _, o in ipairs(secundariasDe(NDB.getRoot(magia))) do
+		if o.id == magia.origem then return o; end;
+	end;
+	return nil; -- a fonte foi apagada
+end;
+--- Copia o nome da fonte para a magia, que o mostra ao lado do nome dela.
+function Aedrim.nomeiaOrigem(magia)
+	local o = Aedrim.fonteDaMagia(magia);
+	poe(magia, "origemNome", o and (vazio(o.nome) and "Outra fonte" or o.nome) or nil);
+end;
+--- CD e ataque de cada fonte: 8 + proficiência + atributo + extra. Em "Valor fixo" os extras são o valor inteiro.
+function Aedrim.recalculaSecundarias(ficha)
+	local prof, atributos = int(ficha.bonusProficiencia), ficha.atributos or {};
+	for _, o in ipairs(secundariasDe(ficha)) do
+		local cd, ataque = nil, nil;
+		if o.habilidade == "fixo" then
+			cd, ataque = not vazio(o.cdExtra) and int(o.cdExtra) or nil, not vazio(o.ataqueExtra) and int(o.ataqueExtra) or nil;
+		elseif ATR_SECUNDARIA[o.habilidade or ""] then
+			local mod = int(atributos["mod" .. ATR_SECUNDARIA[o.habilidade]]);
+			cd, ataque = 8 + prof + mod + int(o.cdExtra), prof + mod + int(o.ataqueExtra);
+		end;
+		poe(o, "cd", cd);
+		poe(o, "ataqueSTR", ataque and sinal(ataque) or nil);
+	end;
+	for n = 0, 9 do
+		local lista = ficha.magias and ficha.magias.magias and ficha.magias.magias["nivel" .. n];
+		for _, m in ipairs(NDB.getChildNodes(lista)) do
+			if not vazio(m.origem) then Aedrim.nomeiaOrigem(m); end;
+		end;
+	end;
+end;
+function Aedrim.novaSecundaria(o)
+	if o == nil then return; end;
+	-- Id seguinte ao maior já usado, também pelas magias, para não herdar as de uma fonte apagada.
+	local ficha, maior = NDB.getRoot(o), 0;
+	for _, x in ipairs(secundariasDe(ficha)) do maior = math.max(maior, int(x.id)); end;
+	for n = 0, 9 do
+		for _, m in ipairs(NDB.getChildNodes(ficha.magias.magias and ficha.magias.magias["nivel" .. n])) do maior = math.max(maior, int(m.origem)); end;
+	end;
+	o.id = tostring(maior + 1);
+	o.habilidade = "car";
+	Aedrim.recalculaSecundarias(ficha);
+end;
+function Aedrim.mostraSecundaria(o, form)
+	if o == nil then return; end;
+	local fixo = o.habilidade == "fixo";
+	form.aedRotSecCDExtra:setText(fixo and "CD fixa" or "CD extra");
+	form.aedRotSecAtqExtra:setText(fixo and "Ataque fixo" or "Ataque extra");
+	Aedrim.recalculaSecundarias(NDB.getRoot(o));
+end;
+--- Pergunta nome e círculo e põe a magia na lista do círculo, já ligada a esta fonte.
+function Aedrim.novaMagiaSecundaria(o)
+	if o == nil then return; end;
+	Dialogs.inputQuery("Nova magia", "Nome da magia", "", function(nome)
+		if vazio(nome) then return; end;
+		local circulos = {"Truque"};
+		for n = 1, 9 do circulos[n + 1] = n .. "º círculo"; end;
+		Dialogs.choose("Qual o círculo de " .. nome .. "?", circulos, function(escolheu, i)
+			if not escolheu then return; end;
+			local magias = subno(subno(NDB.getRoot(o), "magias"), "magias");
+			local m = NDB.createChildNode(subno(magias, "nivel" .. (i - 1)), "item");
+			m.nome = nome; m.origem = o.id; m.damageType = "Sem dano";
+			if i > 1 then m.marcacao = true; end; -- não depende de preparar
+			Aedrim.nomeiaOrigem(m);
+		end, 1);
+	end);
+end;
+
+-- ---------------------------------------------------------------- concentração
+--- "sim" ou "nao" quando o jogador marcou; sem marca, vale a duração ou o nome da magia.
+function Aedrim.pedeConcentracao(magia)
+	if magia == nil then return false; end;
+	if not vazio(magia.concentra) then return magia.concentra == "sim"; end;
+	return tostring(magia.duracao or ""):lower():find("concentra", 1, true) ~= nil or PEDEM_CONCENTRACAO[tostring(magia.nome or ""):lower()] == true;
+end;
+--- Começa ou para de se concentrar. Só dá para manter uma magia por vez: a nova toma o lugar da outra.
+function Aedrim.concentra(magia)
+	if magia == nil or vazio(magia.nome) then return; end;
+	local ficha = NDB.getRoot(magia);
+	if ficha.concentracao == magia.nome then
+		ficha.concentracao = nil;
+	else
+		if not Aedrim.pedeConcentracao(magia) then magia.concentra = "sim"; end;
+		ficha.concentracao = magia.nome;
+	end;
+	Aedrim.marcaConcentracao(ficha);
+end;
+--- Anota em cada magia se é nela que o personagem está concentrado, para a lista mostrar.
+function Aedrim.marcaConcentracao(ficha)
+	for n = 0, 9 do
+		local lista = ficha.magias and ficha.magias.magias and ficha.magias.magias["nivel" .. n];
+		for _, m in ipairs(NDB.getChildNodes(lista)) do
+			poe(m, "concentrando", not vazio(m.nome) and m.nome == ficha.concentracao and true or nil);
+		end;
+	end;
+end;
+function Aedrim.mostraConcentracao(magia, form)
+	if magia == nil then return; end;
+	local pede = Aedrim.pedeConcentracao(magia);
+	if vazio(magia.concentra) and pede then magia.concentra = "sim"; end; -- para o quadro de detalhes já mostrar
+	form.aedPedeConc:setFontColor(pede and "#D9A441" or "#5F5560");
+	form.aedConcentrar:setVisible(pede or magia.concentrando == true);
+	form.aedConcentrar:setText(magia.concentrando == true and "◉" or "◎");
+	form.aedConcentrar:setFontColor(magia.concentrando == true and "#D2384F" or "#B3A8A6");
+end;
+
 -- ---------------------------------------------------------------- magias
 --- O círculo vem da lista em que a magia está (nivel0 a nivel9).
 function Aedrim.nivelDaMagia(magia)
@@ -664,7 +1134,9 @@ function Aedrim.conjura(magia, direto)
 	magia.nivel = Aedrim.nivelDaMagia(magia);
 	if magia.damageType == nil then magia.damageType = vazio(magia.damageValue) and "Sem dano" or "Dano"; end;
 	if vazio(magia.damageValue) then magia.damageType = "Sem dano"; end;
-	lanca(magia, common.rolaMagia, {magia = magia}, direto);
+	local args, fonte = {magia = magia}, Aedrim.fonteDaMagia(magia);
+	if fonte then args.fonte = fonte.nome; args.bonusAtaque = fonte.ataqueSTR or "+0"; args.cdDaMagia = fonte.cd and int(fonte.cd) or "-"; end;
+	lanca(magia, common.rolaMagia, args, direto);
 end;
 function Aedrim.magiaNoChat(magia)
 	if not magia then return; end;

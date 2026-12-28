@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Aba História: retrato, personalidade, história, aliados e anotações. -->
+<!-- Aba História: retrato, personalidade, história e aliados. -->
 <scrollBox name="aedRolHistoria" align="client">
 	<flowLayout name="aedFluHistoria" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
 		<template name="aedAlma">
@@ -52,7 +52,5 @@
 				</rectangle>
 			</rectangle>
 		</flowPart>
-		<flowLineBreak name="aedQuebraH"/>
-		<aedTextoRico id="Notas" text="Anotações" no="outros" simples="anotacoes" rico="anotacoes2" liga="anotacoes_melhorado" max="1290" height="420"/>
 	</flowLayout>
 </scrollBox>

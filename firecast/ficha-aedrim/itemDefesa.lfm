@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Uma armadura, escudo ou outro item que soma na CA -->
-<form name="frmAedDefesa" height="106" cacheMode="time">
+<form name="frmAedDefesa" height="142" cacheMode="time">
 	<import file="estilo.xml"/>
 	<template name="aedIcone">
 		<label name="aedIco$(id)" align="right" width="28" text="$(text)" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="$(hint)">
@@ -8,32 +8,42 @@
 		</label>
 	</template>
 
+	<template name="aedTipo">
+		<flowPart name="aedParteTipo_$(id)" minWidth="46" maxWidth="130" height="28" margins="{left=2, right=2}">
+			<rectangle name="aedTipo_$(id)" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" hitTest="true" cursor="handPoint" hint="$(hint)">
+				<label name="aedTipoTexto_$(id)" align="client" text="$(text)" fontFamily="Source Sans 3" fontStyle="bold" fontSize="13" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="false"/>
+				<event name="onClick">Aedrim.trocaTipoDefesa(sheet, '$(id)');</event>
+			</rectangle>
+		</flowPart>
+	</template>
+
 	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=8}" padding="{left=8, right=8, top=6, bottom=4}">
 		<layout name="aedLinNome" align="top" height="30">
-			<aedMarca nome="aedEmUso" width="28" hint="Em uso: soma na Classe de Armadura" acao="Aedrim.alternaCampo(sheet, 'active');"/>
+			<aedMarca nome="aedEmUso" width="28" hint="Em uso: entra na Classe de Armadura" acao="Aedrim.usaDefesa(sheet);"/>
 			<aedIcone id="Apagar" text="✕" hint="Apagar" acao="common.askForDelete(sheet);"/>
-			<label name="aedPenalidade" align="right" width="96" text="Desv. furtividade" fontFamily="Source Sans 3" fontSize="12" fontColor="#5F5560" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Marque se a armadura dá desvantagem em Furtividade">
-				<event name="onClick">Aedrim.alternaCampo(sheet, 'penalidade');</event>
+			<label name="aedMarcaDef" align="right" width="96" text="Desv. furtividade" fontFamily="Source Sans 3" fontSize="12" fontColor="#5F5560" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Armadura: marque se dá desvantagem em Furtividade. Outro: marque se só vale quando não se usa armadura">
+				<event name="onClick">Aedrim.marcaDefesa(sheet);</event>
 			</label>
-			<edit name="aedEdtNome" align="client" field="nome" transparent="true" textPrompt="Armadura, escudo..." fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=8, right=4}"/>
+			<edit name="aedEdtNome" align="client" field="nome" transparent="true" textPrompt="O que dá a CA" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=8, right=4}"/>
 		</layout>
+		<flowLayout name="aedLinTipos" align="top" height="28" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=4}">
+			<aedTipo id="lightArmor" text="Leve" hint="CA da armadura + Destreza"/>
+			<aedTipo id="mediumArmor" text="Média" hint="CA da armadura + Destreza, no máximo +2"/>
+			<aedTipo id="heavyArmor" text="Pesada" hint="CA da armadura, sem Destreza"/>
+			<aedTipo id="shield" text="Escudo" hint="Soma o bônus na CA"/>
+			<aedTipo id="other" text="Outro" hint="Característica de classe, item, magia... soma o bônus na CA"/>
+		</flowLayout>
 		<flowLayout name="aedLinCampos" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=4}">
-			<aedOpcoes id="TipoDef" text="Tipo" field="typeEnum" min="92" max="200" items="{'Leve', 'Média', 'Pesada', 'Escudo', 'Outro'}" values="{'lightArmor', 'mediumArmor', 'heavyArmor', 'shield', 'other'}"/>
-			<aedCampo id="BonusCA" text="Soma na CA" field="caBonus" min="62" max="110" exemplo="+0" hint="Quanto passa de 10. Ex.: cota de malha (CA 16) é +6"/>
-			<aedCampo id="PesoDef" text="Peso" field="peso" min="46" max="90" exemplo="kg"/>
-			<aedCampo id="PropDef" text="Propriedades" field="propriedades" min="56" max="260"/>
+			<aedCampo id="BonusCA" text="CA da armadura" field="caBonus" min="96" max="130" exemplo="0" hint="Armadura: a CA dela, como no livro (cota de malha é 16). Escudo e outros: o bônus (+2) ou o atributo que soma (CON, SAB)"/>
+			<aedCampo id="PesoDef" text="Peso (kg)" field="peso" min="56" max="90" exemplo="0"/>
+			<aedCampo id="PropDef" text="Propriedades" field="propriedades" min="70" max="420"/>
 		</flowLayout>
 	</rectangle>
-	<dataLink name="aedLinkCA" fields="{'caBonus', 'active', 'typeEnum'}">
+	<dataLink name="aedLinkCA" fields="{'nome', 'caBonus', 'active', 'typeEnum'}">
 		<event name="onChange">if sheet then Aedrim.somaDefesas(sheet); end;</event>
 	</dataLink>
-	<dataLink name="aedLinkMarcas" fields="{'active', 'penalidade'}">
-		<event name="onChange">
-			if sheet then
-				self.aedEmUso:setText(sheet.active == true and "●" or "○");
-				self.aedPenalidade:setFontColor(sheet.penalidade == true and "#D2384F" or "#7A6E7C");
-			end;
-		</event>
+	<dataLink name="aedLinkMarcas" fields="{'active', 'penalidade', 'semArmadura', 'typeEnum'}">
+		<event name="onChange">Aedrim.mostraDefesa(sheet, self);</event>
 	</dataLink>
-	<event name="onNodeReady">Aedrim.tipoDaDefesa(sheet);</event>
+	<event name="onNodeReady">Aedrim.tipoDaDefesa(sheet); Aedrim.mostraDefesa(sheet, self);</event>
 </form>

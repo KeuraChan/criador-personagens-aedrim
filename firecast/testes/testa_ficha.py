@@ -20,8 +20,11 @@ L.execute('''
   System.checkAPIVersion=function() return true end; local function falha(...) error(table.concat({...}, ' '), 0) end; require('log.lua').e=falha; Log.e=falha
   System.getClipboardText=function() return CLIP end
   System.setClipboardText=function(t) CLIP=t end
-  local chat={enviarMensagem=function(_,t) CHAT[#CHAT+1]=t end, rolarDados=function(_,d,t,cb) ROLAGENS[#ROLAGENS+1]=d.." | "..t; cb({resultado=table.remove(DADOS,1)}) end}
-  common.getMesa=function() return {activeChat=chat} end
+  local chat={enviarMensagem=function(_,t) CHAT[#CHAT+1]=t end, rolarDados=function(_,d,t,cb) ROLAGENS[#ROLAGENS+1]=d.." | "..t; local d=table.remove(DADOS,1); if type(d)=="number" then d={resultado=d} end; cb(d) end}
+  BARRAS={}; VALOR={27,10,0,5}; local function jog(l,m) return {login=l, isMestre=m, getBarValue=function(_,i) return VALOR[i] end, requestSetBarValue=function(_,i,a,b) BARRAS[#BARRAS+1]="J"..i.." "..tostring(a).."/"..tostring(b) end} end
+  NOVOJOG=jog; EU=jog("eu"); PERSONAGEM={dono=EU, asyncUpdate=function(_,t) for i=0,3 do if t["bar"..i.."Val"] then BARRAS[#BARRAS+1]="P"..(i+1).." "..t["bar"..i.."Val"].."/"..tostring(t["bar"..i.."Max"]) end end end}; MESA={activeChat=chat, chat=chat, meuJogador=EU}
+  common.getMesa=function() return MESA end; common.getPersonagem=function() return PERSONAGEM end
+  ESPERA={}; function setTimeout(f) ESPERA[#ESPERA+1]=f end; function passaTempo() local e=ESPERA; ESPERA={}; for _,f in ipairs(e) do f() end end
   common.podeRolar=function() return true end
 ''')
 frm = m.require('fichaAedrim.lfm.lua')
@@ -65,11 +68,45 @@ L.execute('local c=NDB.createChildNode(sheet.contadores,"item"); c.name="Sorte";
 # dano: temporários primeiro, concentração
 faz('clica("Temp")', resp=['5']); confere('temp', ev('sheet.PVTemporario'), 5)
 L.execute('sheet.concentracao="Névoa"')
-faz('clica("aedBtnDano")', resp=['8'], dados=[12])
+faz('clica("aedBtnDano")', resp=['8', 1], dados=[12])
 confere('PV após dano', ev('sheet.PV'), 24); confere('temp após dano', ev('sheet.PVTemporario'), 0)
 confere('mantém', ev('sheet.concentracao'), 'Névoa')
 confere('rolagem', ev('ROLAGENS[#ROLAGENS]').startswith('1d20+2 | Concentração em Névoa, CD 10'), True)
-faz('clica("aedBtnDano")', resp=['1'], dados=[4]); confere('perde', ev('sheet.concentracao'), None)
+faz('clica("aedBtnDano")', resp=['1', 1], dados=[4]); confere('perde', ev('sheet.concentracao'), None)
+# concentração com vantagem e desvantagem: dos dois d20 só um conta (mod. +2)
+DOIS = lambda a, b: L.table_from({'resultado': a + b + 2, 'ops': L.table_from([L.table_from({'resultados': L.table_from([a, b])})])})
+for modo, fica in ((2, 'Névoa'), (3, None)):
+    L.execute('sheet.concentracao="Névoa"; sheet.PV=20')
+    faz('Aedrim.aplicaDano(sheet, 2)', resp=[modo], dados=[DOIS(15, 3)]); confere('modo %d' % modo, ev('sheet.concentracao'), fica)
+    confere('rola dois', ev('ROLAGENS[#ROLAGENS]').startswith('2d20+2 | Concentração'), True)
+L.execute('sheet.concentracao="Névoa"'); faz('Aedrim.aplicaDano(sheet, 2)', resp=[False]); confere('cancelar mantém', ev('sheet.concentracao'), 'Névoa')
+# /hp: sai uma vez, para o dono; o PV digitado para baixo conta como dano
+def comandos(): return [c for c in ev('table.concat(CHAT,"\\n")').split('\n') if c.startswith('/')]
+L.execute('CHAT={}; passaTempo(); function digita(v) local a=sheet.PV; sheet.PV=v; dispara(form.aedAvisaPV, "PV", a, v) end')
+faz('digita("1")', 'digita("15")', 'passaTempo()', resp=[1], dados=[4]); confere('/hp', comandos(), ['/hp =15']); confere('digitado testa', ev('sheet.concentracao'), None)
+faz('digita("18")', 'passaTempo()'); confere('cura digitada', comandos()[-1], '/hp =18')
+L.execute('sheet.concentracao="Névoa"')
+faz('A0=sheet.PV; Aedrim.aplicaDano(sheet, 3)', 'dispara(form.aedAvisaPV, "PV", A0, sheet.PV)', 'passaTempo()', resp=[1], dados=[20]); confere('botão não testa duas vezes', comandos()[-1], '/hp =15')
+faz('digita("")', 'passaTempo()'); confere('PV vazio não manda', len(comandos()), 3)
+faz('digita("0")', 'passaTempo()'); confere('0 PV', (comandos()[-1], ev('sheet.concentracao')), ('/hp =0', None))
+L.execute('MESA.meuJogador=NOVOJOG("mestre",true)'); faz('digita("16")', 'passaTempo()'); confere('mestre', comandos()[-1], '/hp eu =16')
+L.execute('MESA.meuJogador=NOVOJOG("outro")'); faz('digita("17")', 'passaTempo()'); confere('outro jogador não manda', len(comandos()), 5)
+L.execute('MESA.meuJogador=EU; EU.personagemPrincipal=9; common.isMainChar=function() return false end'); faz('digita("18")', 'passaTempo()'); confere('não é o principal', len(comandos()), 5)
+L.execute('EU.personagemPrincipal=nil; M0=common.getMesa; common.getMesa=function() return nil end'); faz('digita("19")', 'passaTempo()'); L.execute('common.getMesa=M0'); confere('fora da mesa', len(comandos()), 5)
+faz('dispara(form.aedAvisaXP)', 'passaTempo()'); confere('/xp', comandos()[-1], '/xp =6500')
+# barras: atual e máximo; a do XP é a que o /xp mudou
+def barras(): r = ev('table.concat(BARRAS,"|")'); L.execute('BARRAS={}'); return r
+L.execute('passaTempo()'); barras()
+faz('digita("12")', 'passaTempo()'); confere('PV e máximo', barras(), 'P1 12/27|J1 12/27')
+faz('sheet.PVMax="30"', 'dispara(form.aedAvisaPVMax)', 'passaTempo()'); confere('só o máximo', barras(), 'P1 12/30|J1 12/30')
+N = len(comandos()); faz('sheet.barraXPAchada=nil; dispara(form.aedAvisaXP)', 'passaTempo()', 'VALOR[3]=6500', 'passaTempo()'); confere('acha a barra', (barras(), ev('sheet.barraXPAchada')), ('P3 6500/14000|J3 6500/14000', 3))
+faz('sheet.experiencia.valor="7.000"', 'dispara(form.aedAvisaXP)', 'passaTempo()'); confere('com ponto e sem máximo', (barras(), comandos()[-1]), ('P3 7000/14000|J3 7000/14000', '/xp =7000'))
+faz('sheet.barraXPAchada=nil; VALOR={7000,7000,7000,1}; dispara(form.aedAvisaXP)', 'passaTempo()', 'passaTempo()'); confere('na dúvida não grava', barras(), '')
+faz('sheet.barraXP="2"; sheet.barraPV="4"', 'clica("MandaBarras")'); confere('escolhidas', barras(), 'P4 12/30|J4 12/30|P2 7000/14000|J2 7000/14000')
+N = len(comandos()); faz('sheet.barraXP="nao"; sheet.barraPV="nao"', 'clica("MandaBarras")'); confere('não enviar', (barras(), len(comandos())), ('', N))
+L.execute('sheet.barraXP=nil; sheet.barraPV=nil; I0=common.isMainChar; common.isMainChar=function() return false end; EU.personagemPrincipal=9'); faz('digita("13")', 'passaTempo()'); confere('ficha guardada: só a barra dela', barras(), 'P1 13/30')
+L.execute('EU.personagemPrincipal=nil; MESA.meuJogador=NOVOJOG("outro")'); faz('clica("MandaBarras")'); confere('sem permissão', (barras(), 'mestre' in aviso()), ('', True)); L.execute('MESA.meuJogador=EU; sheet.PVMax="27"; sheet.experiencia.valor="6500/14000"')
+L.execute('CHAT={}; sheet.PV=24; sheet.concentracao=nil')
 faz('clica("aedBtnCura")', resp=['100']); confere('cura até o máximo', ev('sheet.PV'), 27)
 faz('clica("aedBtnDano")', resp=['abc']); confere('número inválido', 'inteiro' in aviso(), True)
 faz('clica("aedBtnDano")', resp=['20']); confere('PV 7', ev('sheet.PV'), 7)
@@ -128,9 +165,9 @@ faz('dispara(form.aedProfSalva_forca)', 'dispara(form.aedLinkContas)')
 faz('dispara(form.aedAtrPeratletismo)', 'dispara(form.aedLinkContas)', resp=[1, 4]); confere('outro atributo', ev('sheet.pericias.bonusatletismostr'), '+3')
 faz('dispara(form.aedAtrPeratletismo)', 'dispara(form.aedLinkContas)', resp=[1, 7]); confere('sem outro atributo', ev('sheet.pericias.bonusatletismostr'), '-1')
 # todas as abas abrem e só uma fica visível
-for aba in ('Combate', 'Magias', 'Tracos', 'Inventario', 'Historia', 'Site', 'Personagem'):
+for aba in ('Combate', 'Magias', 'Tracos', 'Inventario', 'Historia', 'Anotacoes', 'Site', 'Personagem'):
     faz(f'dispara(form.aedAba{aba})')
-    confere('aba ' + aba, ev('(function() local n=0; for _,a in ipairs({"Personagem","Combate","Magias","Tracos","Inventario","Historia","Site"}) do if form["aedPagina"..a]:getVisible() then n=n+1 end end; return n end)()'), 1)
+    confere('aba ' + aba, ev('(function() local n=0; for _,a in ipairs({"Personagem","Combate","Magias","Tracos","Inventario","Historia","Anotacoes","Site"}) do if form["aedPagina"..a]:getVisible() then n=n+1 end end; return n end)()'), 1)
     confere('visível ' + aba, ev(f'form.aedPagina{aba}:getVisible()'), True)
 # rolagens: cada botão chama a função oficial certa
 L.execute('''LANCES={}; common.onClick=function(no,f,args,hk,direto) assert(no,"sem ficha")
@@ -143,7 +180,7 @@ faz('clica("Iniciativa")'); confere('iniciativa', ev('LANCES[#LANCES]'), 'rolaIn
 faz('clica("Morte")'); confere('morte com PV', 'só vale com 0 PV' in aviso(), True)
 faz('dispara(form.aedMorte_f1)'); confere('falha marcada', ev('sheet.testesContraMorte.f1'), True); L.execute('sheet.testesContraMorte=nil')
 # itens das listas
-for arq in ('itemAtaque', 'itemDefesa', 'itemMagia', 'itemOpcao', 'itemRecurso'): m.require(arq + '.lfm.lua')
+for arq in ('itemAtaque', 'itemDefesa', 'itemMagia', 'itemOpcao', 'itemRecurso', 'itemSecundaria'): m.require(arq + '.lfm.lua')
 L.execute('''function item(nome, no) local f=_G[nome].new(); f:setNodeObject(no)
   for _,e in pairs(rrpgObjs.events.eventsOfObjects[f] or {}) do e.funcCallback() end
   for k,c in pairs(f) do if type(k)=="string" and k:find("^aedLink") then dispara(c) end end; return f end''')
@@ -153,12 +190,98 @@ L.execute('M=NDB.getChildNodes(sheet.magias.magias.nivel1)[1]; fm=item("frmAedMa
 L.execute('D=NDB.createChildNode(sheet.equipamentos.defesas,"item"); D.nome="Cota"; D.typeEnum="heavyArmor"; D.caBonus="+6"; fd=item("frmAedDefesa",D)')
 faz('dispara(fd.aedEmUso)', 'dispara(fd.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('CA com armadura', ev('math.floor(sheet.CA)'), 16 + ev('math.floor(NDB.getChildNodes(sheet.equipamentos.defesas)[1].caBonus)'))
 L.execute('NDB.deleteNode(D)'); faz('Aedrim.somaDefesas(sheet)', 'dispara(form.aedLinkContas)'); confere('CA de volta', ev('math.floor(sheet.CA)'), 12)
+# armaduras: cada tipo tem a sua conta, só uma vestida por vez, e a defesa pronta do site sai de cena
+def ca(): return ev('math.floor(sheet.CA)')
+def poe_des(v): faz(f'sheet.atributos.destreza={v}', 'dispara(form.aedLinkContas)')
+L.execute('''LISTA={append=function() return NDB.createChildNode(sheet.equipamentos.defesas,"item") end}
+  function defesa(nome) for _,d in ipairs(NDB.getChildNodes(sheet.equipamentos.defesas)) do if d.nome==nome then return d end end end''')
+poe_des(18)  # Destreza +4
+for i, nome, total, conta in ((4, 'Armadura de couro batido', 16, 'Armadura de couro batido 12 + Destreza 4 = 16'), (6, 'Camisão de malha', 15, 'Camisão de malha 13 + Destreza 2 (máximo) = 15'),
+                              (11, 'Cota de malha', 16, 'Cota de malha 16 = 16')):
+    faz('Aedrim.novaArmadura(sheet, LISTA)', resp=[i])
+    if i > 4: confere('segunda armadura entra guardada', ev(f'defesa("{nome}").active'), None); faz(f'Aedrim.usaDefesa(defesa("{nome}"))')
+    faz('dispara(form.aedLinkContas)'); confere(nome, ca(), total); confere('conta', ev('sheet.caConta'), conta)
+confere('só uma vestida', ev('(function() local n=0; for _,d in ipairs(NDB.getChildNodes(sheet.equipamentos.defesas)) do if d.active then n=n+1 end end; return n end)()'), 1)
+faz('Aedrim.novoEscudo(sheet, LISTA)', 'dispara(form.aedLinkContas)'); confere('com escudo', ca(), 18); confere('conta', ev('sheet.caConta'), 'Cota de malha 16 + Escudo 2 = 18')
+poe_des(8); confere('pesada ignora Destreza negativa', ca(), 18)
+faz('Aedrim.usaDefesa(defesa("Camisão de malha"))', 'dispara(form.aedLinkContas)'); confere('média com -1', ca(), 14); confere('conta', ev('sheet.caConta'), 'Camisão de malha 13 - Destreza 1 + Escudo 2 = 14')
+L.execute('fd=item("frmAedDefesa",defesa("Camisão de malha"))'); poe_des(18)
+faz('dispara(fd.aedTipo_lightArmor)', 'dispara(form.aedLinkContas)'); confere('trocar para leve', ca(), 19)
+faz('dispara(fd.aedTipo_heavyArmor)', 'dispara(form.aedLinkContas)'); confere('trocar para pesada', ca(), 15)
+faz('defesa("Camisão de malha").caBonus="14"', 'dispara(fd.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('CA digitada', ca(), 16)
+faz('defesa("Camisão de malha").caBonus="+4"', 'dispara(fd.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('modo antigo', ca(), 16)
+faz('Aedrim.tipoDaDefesa(defesa("Camisão de malha"))'); confere('modo antigo convertido', ev('defesa("Camisão de malha").caBonus'), '14')
+faz('dispara(fd.aedEmUso)', 'dispara(form.aedLinkContas)'); confere('sem armadura', ca(), 16); confere('conta', ev('sheet.caConta'), '10 + Destreza 4 + Escudo 2 = 16')
+faz('Aedrim.novaArmadura(sheet, LISTA)', resp=[False]); faz('Aedrim.novaArmadura(sheet, LISTA)', 'dispara(form.aedLinkContas)', resp=[1]); confere('em branco', ca(), 16)
+# sem armadura: a Constituição entra na conta e acompanha o atributo; vestir armadura desliga, e vice-versa
+faz('Aedrim.novaOutraDefesa(sheet, LISTA)', 'sheet.atributos.constituicao=16', 'dispara(form.aedLinkContas)', resp=[5]); confere('bárbaro', ca(), 19); confere('conta', ev('sheet.caConta'), '10 + Destreza 4 + Escudo 2 + Defesa sem armadura 3 = 19')
+faz('sheet.atributos.constituicao=18', 'dispara(form.aedLinkContas)'); confere('Constituição nova', ca(), 20)
+faz('Aedrim.usaDefesa(defesa("Cota de malha"))', 'dispara(form.aedLinkContas)'); confere('armadura desliga', ca(), 18)
+faz('Aedrim.novaOutraDefesa(sheet, LISTA)', 'dispara(form.aedLinkContas)', resp=[8]); confere('Armadura Arcana guardada', ca(), 18)
+faz('Aedrim.usaDefesa(defesa("Armadura Arcana"))', 'dispara(form.aedLinkContas)'); confere('Armadura Arcana', ca(), 19)
+faz('Aedrim.novaOutraDefesa(sheet, LISTA)', resp=[1]); L.execute('AN=NDB.getChildNodes(sheet.equipamentos.defesas); AN=AN[#AN]; LIGADO=AN.active; AN.nome="Anel"; AN.caBonus="+1"; fa2=item("frmAedDefesa",AN)')
+confere('em branco já entra em uso', ev('LIGADO'), True)
+faz('dispara(fa2.aedLinkCA)', 'dispara(form.aedLinkContas)'); confere('anel soma com tudo', ca(), 20)
+faz('dispara(fa2.aedMarcaDef)', 'dispara(form.aedLinkContas)'); confere('marcado sem armadura, substitui', ca(), 17); confere('marca', ev('AN.semArmadura'), True)
+faz('sheet.atributos.constituicao=14', 'dispara(form.aedLinkContas)')
+L.execute('for _,d in ipairs(NDB.getChildNodes(sheet.equipamentos.defesas)) do if d.nome=="Defesa calculada no criador" then d.active=true else NDB.deleteNode(d) end end; Aedrim.somaDefesas(sheet)'); poe_des(14); confere('CA do site de volta', ca(), 12)
 L.execute('CH0=#CHAT; R=NDB.createChildNode(sheet.contadores,"item"); Aedrim.novoRecurso(R); R.name="Sorte"; R.valMax=3; common.getMesa().activeChat.enviarAcao=function(_,t) CHAT[#CHAT+1]=t end; fr=item("frmAedRecurso",R)')
 confere('nome repetido', ev('R.name ~= "Sorte" or NDB.getChildNodes(sheet.contadores)[2].name ~= "Sorte"'), True)
 faz('dispara(fr.aedDevolve)', 'dispara(fr.aedLinkUsos)'); confere('recuperou', ev('CHAT[#CHAT]').startswith('recuperou 1'), True)
 faz('dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedLinkUsos)'); confere('gastou', ev('CHAT[#CHAT]').startswith('gastou 2'), True); confere('não passa de zero', ev('R.valCur'), 0)
 L.execute('NDB.deleteNode(R)')
 L.execute('O=NDB.createChildNode(A,"x"); fo=item("frmAedOpcao",O)'); faz('dispara(fo.aedLigada)', 'dispara(fo.aedLinkLigada)'); confere('opção ligada', ev('fo.aedLigada:getText()'), '●'); L.execute('NDB.deleteNode(O)')
+# conjurações secundárias: atributo próprio, magia ligada à fonte e ida e volta pelo XML
+L.execute('LEVES={}; common.onClick=function(no,f,args) LEVES[#LEVES+1]=args end; subs=function(n) if sheet.magias[n]==nil then sheet.magias[n]={} end return sheet.magias[n] end; S=NDB.createChildNode(subs("secundarias"),"item"); Aedrim.novaSecundaria(S); S.nome="Iniciado"; fs=item("frmAedSecundaria",S)')
+faz('sheet.atributos.carisma=16', 'dispara(form.aedLinkContas)'); confere('CD secundária', ev('math.floor(S.cd)'), 14); confere('ataque secundário', ev('S.ataqueSTR'), '+6')
+faz('S.habilidade="sab"; S.cdExtra="1"', 'dispara(fs.aedLinkSec)'); confere('CD por Sabedoria', ev('math.floor(S.cd)'), 13); confere('ataque por Sabedoria', ev('S.ataqueSTR'), '+4')
+faz('S.habilidade="fixo"; S.cdExtra="15"', 'dispara(fs.aedLinkSec)'); confere('CD fixa', ev('math.floor(S.cd)'), 15); confere('sem ataque', ev('S.ataqueSTR'), None)
+faz('S.habilidade="sab"; S.cdExtra=nil', 'dispara(fs.aedLinkSec)')
+faz('clica2=fs.aedBtnMagiaSec; dispara(clica2)', resp=['Raio Guiado', 2])
+L.execute('MS=nil; for _,x in ipairs(NDB.getChildNodes(sheet.magias.magias.nivel1)) do if x.nome=="Raio Guiado" then MS=x end end; fm2=item("frmAedMagia",MS)')
+confere('nome da fonte', ev('MS.origemNome'), 'Iniciado'); faz('Aedrim.conjura(MS,true)'); confere('usa o ataque da fonte', ev('LEVES[#LEVES].bonusAtaque'), '+4'); confere('usa a CD da fonte', ev('LEVES[#LEVES].cdDaMagia'), 12)
+faz('Aedrim.conjura(M,true)'); confere('a principal não muda', ev('LEVES[#LEVES].bonusAtaque'), None); confere('CD principal', ev('sheet.magias.cdDaMagia'), 14)
+faz('S.nome="Fada"', 'dispara(fs.aedLinkSec)'); confere('nome acompanha', ev('MS.origemNome'), 'Fada')
+CONTA = '(function() local n=0; for _,x in ipairs(NDB.getChildNodes(sheet.magias.magias.nivel1)) do if x.nome=="Raio Guiado" and Aedrim.fonteDaMagia(x) then n=n+1 end end; return n*10+#NDB.getChildNodes(sheet.magias.secundarias) end)()'
+faz('clica("Copiar")'); G.VOLTA = G.CLIP
+for i in (1, 2): G.CLIP = xml; faz('clica("Colar")', resp=[i]); confere('site não apaga a secundária', ev(CONTA), 11)
+L.execute('OUTRA=NDB.newMemNodeDatabase(); XX=require("xml-aedrim.lua"); XX.importa(OUTRA,VOLTA,false); OF=NDB.getChildNodes(OUTRA.magias.secundarias)[1]; Aedrim.recalcula(OUTRA)')
+confere('vai no XML', ev('OF.nome'), 'Fada'); confere('e calcula lá', ev('OF.ataqueSTR'), '+4')
+L.execute('S=NDB.getChildNodes(sheet.magias.secundarias)[1]; NDB.deleteNode(S); for _,x in ipairs(NDB.getChildNodes(sheet.magias.magias.nivel1)) do if x.nome=="Raio Guiado" then Aedrim.nomeiaOrigem(x); SEM=x.origemNome; TEM=Aedrim.fonteDaMagia(x); NDB.deleteNode(x) end end')
+confere('fonte apagada volta à principal', ev('SEM == nil and TEM == nil'), True)
+# bônus próprio de cada perícia, e o antigo bônus único dividido entre elas
+faz('sheet.pericias.extraarcanismo="2"', 'dispara(form.aedLinkContas)'); confere('bônus da perícia', ev('sheet.pericias.bonusarcanismostr'), '+8')
+faz('sheet.bonusHabilidades="1"', 'dispara(form.aedLinkContas)'); confere('bônus antigo soma', (ev('sheet.pericias.bonusarcanismostr'), ev('sheet.pericias.extrahistoria'), ev('sheet.bonusHabilidades')), ('+9', '+1', None))
+G.CLIP = xml; faz('clica("Colar")', resp=[1]); confere('importar mantém o bônus', ev('sheet.pericias.extraarcanismo'), '+3')
+faz('for k in pairs(NDB.getAttributes(sheet.pericias)) do if k:find("^extra") then sheet.pericias[k]=nil end end', 'dispara(form.aedLinkContas)'); confere('sem bônus', ev('sheet.pericias.bonusarcanismostr'), '+6')
+# magia de concentração: marca automática pelo nome ou pela duração, à mão, e uma por vez
+L.execute('C1=NDB.createChildNode(sheet.magias.magias.nivel1,"item"); C1.nome="Bênção"; fc1=item("frmAedMagia",C1); C2=NDB.createChildNode(sheet.magias.magias.nivel1,"item"); C2.nome="Minha Magia"; fc2=item("frmAedMagia",C2)')
+for x in ('fc1', 'fc2'): faz(f'dispara({x}.aedLinkConc)')
+confere('pelo nome', ev('C1.concentra'), 'sim'); confere('não pede', ev('C2.concentra'), None); confere('sem botão', ev('fc2.aedConcentrar:getVisible()'), False)
+faz('dispara(fc2.aedPedeConc)', 'dispara(fc2.aedLinkConc)'); confere('à mão', ev('C2.concentra'), 'sim'); confere('com botão', ev('fc2.aedConcentrar:getVisible()'), True)
+faz('dispara(fc1.aedConcentrar)'); confere('concentra', (ev('sheet.concentracao'), ev('C1.concentrando')), ('Bênção', True))
+faz('dispara(fc2.aedConcentrar)'); confere('troca', (ev('sheet.concentracao'), ev('C1.concentrando'), ev('C2.concentrando')), ('Minha Magia', None, True))
+faz('dispara(fc2.aedConcentrar)'); confere('para', (ev('sheet.concentracao'), ev('C2.concentrando')), (None, None))
+faz('dispara(fc1.aedPedeConc)', 'dispara(fc1.aedLinkConc)'); confere('desmarca', ev('C1.concentra'), 'nao')
+L.execute('NDB.deleteNode(C1); NDB.deleteNode(C2)')
+# XML 2: armaduras, bônus de perícia, conjuração de talento
+X2 = """<fichaAedrim versao="2"><personagem nome="Dois" classes="Guerreiro 1" xp="0"/><combate ca="19" pv="9" pvMax="9" proficiencia="+2"/>
+<atributos for="16" des="16" con="14" int="10" sab="12" car="8"/><pericias><pericia id="furtividade" nivel="1" bonus="3"/></pericias>
+<armaduras><defesa nome="Brunea" tipo="media" ca="14" emUso="1" furtividade="desvantagem"/><defesa nome="Escudo" tipo="escudo" ca="+2" emUso="1"/><defesa nome="Cota de malha" tipo="pesada" ca="16"/></armaduras>
+<conjuracao><secundaria id="site-1" nome="Iniciado em Magia" habilidade="sab"/><magia nome="Bênção" nivel="1" concentra="sim" origem="site-1">x</magia></conjuracao></fichaAedrim>"""
+if '<fichaAedrim' in xml:
+    G.X2 = X2; L.execute('D2=NDB.newMemNodeDatabase(); XX=require("xml-aedrim.lua"); XX.importa(D2,X2,false); Aedrim.recalcula(D2); function defs(f) local r={}; for _,d in ipairs(NDB.getChildNodes(f.equipamentos.defesas)) do r[#r+1]=d.nome..(d.active and "*" or "").." "..tostring(d.caBonus) end return table.concat(r,", ") end')
+    confere('CA do arquivo', (ev('math.floor(D2.CA)'), ev('defs(D2)')), (19, 'Brunea* 14, Escudo* +2, Cota de malha 16, Defesa calculada no criador* +1'))
+    confere('bônus do arquivo', ev('D2.pericias.bonusfurtividadestr'), '+8')
+    confere('talento', (ev('NDB.getChildNodes(D2.magias.magias.nivel1)[1].origemNome'), ev('NDB.getChildNodes(D2.magias.magias.nivel1)[1].concentra')), ('Iniciado em Magia', 'sim'))
+    L.execute('Y2=XX.exporta(D2); D3=NDB.newMemNodeDatabase(); XX.importa(D3,Y2,false); Aedrim.recalcula(D3)')
+    confere('ida e volta', (ev('math.floor(D3.CA)'), ev('defs(D3)'), ev('XX.exporta(D3)==Y2')), (19, ev('defs(D2)'), True))
+    G.X2 = X2.replace('ca="19"', 'ca="18"'); L.execute('XX.importa(D3,X2,false)'); confere('sem diferença, sem ajuste', ev('defs(D3)'), 'Brunea* 14, Escudo* +2, Cota de malha 16')
+    L.execute('for _,d in ipairs(NDB.getChildNodes(D3.equipamentos.defesas)) do d.active=(d.nome=="Cota de malha") end; NDB.getChildNodes(D3.magias.secundarias)[1].id="7"; Aedrim.somaDefesas(D3); Aedrim.recalcula(D3); XX.importa(D3,X2,true); Aedrim.recalcula(D3)')
+    confere('atualizar respeita o que está em uso', (ev('math.floor(D3.CA)'), ev('defs(D3)')), (16, 'Brunea 14, Escudo +2, Cota de malha* 16'))
+    confere('mesma fonte não duplica', (ev('#NDB.getChildNodes(D3.magias.secundarias)'), ev('NDB.getChildNodes(D3.magias.magias.nivel1)[1].origem')), (1, '7'))
+# PV no Combate
+faz('sheet.PV=20', 'clica("Dano2")', resp=['3']); confere('dano pelo Combate', ev('sheet.PV'), 17); confere('campo do Combate', ev('form.aedEdtPV2:getField()') in ('PV', None), True)
 faz('clica("RicoNotas")', 'dispara(form.aedLinkRicoNotas)'); confere('editor rico', ev('form.aedRicoNotas:getVisible()'), True); confere('texto simples some', ev('form.aedTxtNotas:getVisible()'), False)
 # ida para o site
 faz('Aedrim.aplicaDano(sheet, 6)', 'clica("Copiar")')
