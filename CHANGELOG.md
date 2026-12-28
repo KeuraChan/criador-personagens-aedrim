@@ -2,6 +2,14 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1
+Troca de versão (pedido de Keura): o site passa a exportar para um formato novo, o da Ficha de Aedrim, e a ficha do Firecast agora faz parte do site.
+- Aba "⬇ Ficha do Firecast" no topo: baixa o plugin da Ficha de Aedrim (`downloads/Ficha-de-Aedrim.rpk`) e mostra, com imagens, como instalar (Configurações → Plugins → Instalar um plugin → escolher o arquivo → Abrir).
+- Descrição das magias no site sem a linha "Dados:"; os dados continuam no XML do Firecast.
+- Deslocamento já soma os bônus permanentes de classe e talento: Movimento sem Armadura (Monge), Movimento Rápido (Bárbaro 5), Aura de Presteza (Glória 7), Mobilidade Superior (Batedor 9), Andarilho, Móvel e Agilidade Atarracada. No LVL UP soma só a diferença.
+- Com o Guia de Xanathar escolhido, as magias do Mal Elemental (que estão nos dois livros) aparecem como de Xanathar; fichas antigas são convertidas ao abrir.
+- Ficha do Firecast 1.10.1: tipo de dano escrito à mão, logo depois dos dados e desabilitado na cura; "Somar mod." sem o número; um só botão "+ Rolagem" nas magias.
+
 ## 1.0.16
 - Ficha de Aedrim para o Firecast (pasta `firecast/`): modelo de ficha próprio, com o visual do site em oito abas (versão 1.9.0): troca de personagens com o site, cálculo da CA pelas armaduras, conjurações secundárias, dano, cura, dados de vida, descansos, espaços de magia, teste de concentração, e PV e XP enviados às barras do jogador.
 - XML simples da Ficha de Aedrim: "Copiar para o Firecast" e "XML da Ficha de Aedrim" no menu Exportar. O XML da ficha D&D 5e continua disponível.

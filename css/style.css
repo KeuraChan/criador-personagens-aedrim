@@ -343,3 +343,10 @@ textarea.nota-grande{width:100%;height:70vh;max-height:none;box-sizing:border-bo
 .link-ver:hover{color:var(--acc)}
 .link-ver:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .nm-abrir{margin:12px 0}
+
+/* Aba "Ficha do Firecast": download do plugin e passo a passo com imagens */
+#modal .caixa:has(.dl-ficha){max-width:980px}
+.dl-ficha figure{margin:10px 0 16px}
+.dl-ficha img{width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+.dl-ficha ol{margin:6px 0 6px 20px}
+.dl-ficha a.btn{display:inline-block;text-decoration:none}

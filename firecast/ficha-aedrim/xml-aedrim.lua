@@ -211,11 +211,17 @@ local function importaRecursos(sheet, bloco, manterJogo)
 	end;
 end;
 
+--- O tipo de dano é escrito à mão: no arquivo vai em minúsculas, como o site usa. Vazio (ou o "nenhum" de antes da 1.10.0) não vai.
+local MAIUSCULAS = {["Á"] = "á", ["É"] = "é", ["Í"] = "í", ["Ó"] = "ó", ["Ú"] = "ú", ["Â"] = "â", ["Ê"] = "ê", ["Ô"] = "ô", ["Ã"] = "ã", ["Õ"] = "õ", ["Ç"] = "ç"};
+local function tipoDoEfeito(e)
+	local t = tostring(e.tipo or ""):gsub("[\194-\244][\128-\191]*", MAIUSCULAS):lower():match("^%s*(.-)%s*$");
+	return t ~= "nenhum" and t or "";
+end;
 --- As linhas de dano como um texto só, para saber depois se o jogador mexeu nelas.
 local function assinatura(magia)
 	local r = {};
 	for _, e in ipairs(NDB.getChildNodes(magia.efeitos)) do
-		r[#r + 1] = table.concat({tostring(e.dados or ""), tostring(e.tipo or ""), tostring(e.cura == true), tostring(e.soma == true), tostring(e.extra or ""), tostring(e.cada or ""), tostring(e.nota or "")}, "|");
+		r[#r + 1] = table.concat({tostring(e.dados or ""), tipoDoEfeito(e), tostring(e.cura == true), tostring(e.soma == true), tostring(e.extra or ""), tostring(e.cada or ""), tostring(e.nota or "")}, "|");
 	end;
 	return table.concat(r, "/");
 end;
@@ -223,12 +229,12 @@ end;
 --- Nas magias de antes da 1.8.0 não há como saber: só se o arquivo não perde nada do que está escrito nelas.
 local function podeTrocarEfeitos(magia, novos)
 	if magia.efeitosProntos ~= true then return true; end;
-	if not vazio(magia.efeitosDoSite) then return assinatura(magia) == magia.efeitosDoSite; end;
+	if not vazio(magia.efeitosDoSite) then return assinatura(magia) == magia.efeitosDoSite:gsub("|nenhum|", "||"); end;
 	local linhas = NDB.getChildNodes(magia.efeitos);
 	if #linhas == 0 or #linhas > #novos then return false; end;
 	for i, e in ipairs(linhas) do
 		local x = novos[i];
-		local mesmoTipo = vazio(e.tipo) or e.tipo == "nenhum" or e.tipo == atr(x, "tipo") or e.cura == true;
+		local mesmoTipo = tipoDoEfeito(e) == "" or tipoDoEfeito(e) == atr(x, "tipo") or e.cura == true;
 		if (not vazio(e.dados) and e.dados ~= atr(x, "dados")) or not mesmoTipo or (e.cura == true) ~= (atr(x, "cura") == "1")
 			or (e.soma == true and atr(x, "modificador") ~= "1") or (not vazio(e.extra) and (e.extra ~= atr(x, "porCirculo") or tostring(e.cada or "1") ~= atr(x, "aCada"))) then return false; end;
 	end;
@@ -329,7 +335,7 @@ function M.importa(sheet, xml, manterJogo)
 				for _, x in ipairs(novos) do
 					local e = NDB.createChildNode(no(item, "efeitos"), "item");
 					for _, p in ipairs(EFEITO) do grava(e, p[2], atr(x, p[1])); end;
-					e.tipo = e.tipo or "nenhum"; e.cada = e.cada or "1";
+					e.cada = e.cada or "1";
 					e.cura = atr(x, "cura") == "1" or nil; e.soma = atr(x, "modificador") == "1" or nil;
 				end;
 				if versao >= 3 then item.efeitosProntos = true; end;
@@ -486,7 +492,7 @@ function M.exporta(sheet)
 				table.insert(at, {"ritual", m.ritual or Aedrim.podeRitual(m) and "sim" or nil});
 				local efeitos = {};
 				for i, e in ipairs(Aedrim.efeitosDaMagia(m)) do
-					efeitos[i] = el("efeito", {{"dados", e.dados}, {"tipo", e.tipo ~= "nenhum" and e.cura ~= true and e.tipo or nil}, {"cura", e.cura == true and "1" or nil},
+					efeitos[i] = el("efeito", {{"dados", e.dados}, {"tipo", e.cura ~= true and tipoDoEfeito(e) ~= "" and tipoDoEfeito(e) or nil}, {"cura", e.cura == true and "1" or nil},
 						{"modificador", e.soma == true and "1" or nil}, {"porCirculo", e.extra}, {"aCada", not vazio(e.extra) and e.cada or nil}, {"nota", e.nota}});
 				end;
 				table.insert(conj, el("magia", at, table.concat(efeitos) .. escapa(m.descricao or "")));

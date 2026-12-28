@@ -6,7 +6,7 @@
 		<layout name="aedLinMarcas" align="top" height="28" margins="{bottom=4}">
 			<aedMarcaTexto id="EfDano" width="68" text="Dano" acao="Aedrim.tipoEfeito(sheet, false);"/>
 			<aedMarcaTexto id="EfCura" width="68" text="Cura" acao="Aedrim.tipoEfeito(sheet, true);"/>
-			<aedMarcaTexto id="EfSoma" width="136" text="Somar mod." hint="Soma o modificador de conjuração nesta rolagem" acao="Aedrim.alternaCampo(sheet, 'soma');"/>
+			<aedMarcaTexto id="EfSoma" width="112" text="Somar mod." hint="Soma o modificador de conjuração nesta rolagem" acao="Aedrim.alternaCampo(sheet, 'soma');"/>
 			<label name="aedIcoApagar" align="right" width="28" text="✕" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Apagar">
 				<event name="onClick">common.askForDelete(sheet);</event>
 			</label>
@@ -14,7 +14,7 @@
 		</layout>
 		<flowLayout name="aedLinCampos" align="top" height="52" autoHeight="true" horzAlign="leading" vertAlign="leading" lineSpacing="0">
 			<aedCampo id="EfDados" text="Dados" field="dados" min="92" max="130" exemplo="8d6"/>
-			<aedOpcoes id="EfTipo" text="Tipo de dano" field="tipo" min="118" max="150" items="{'Sem tipo', 'Ácido', 'Concussão', 'Cortante', 'Elétrico', 'Energia', 'Fogo', 'Frio', 'Necrótico', 'Perfurante', 'Psíquico', 'Radiante', 'Trovejante', 'Veneno', 'PV afetados'}" values="{'nenhum', 'ácido', 'concussão', 'cortante', 'elétrico', 'energia', 'fogo', 'frio', 'necrótico', 'perfurante', 'psíquico', 'radiante', 'trovejante', 'veneno', 'pv afetados'}"/>
+			<aedCampo id="EfTipo" text="Tipo de dano" field="tipo" min="118" max="150" exemplo="fogo" hint="Escreva o tipo, como fogo ou cortante. Vazio para nenhum."/>
 			<aedCampo id="EfExtra" text="Por círculo acima" field="extra" min="100" max="130" exemplo="1d6" hint="Dados a mais em círculo superior. 0 para nenhum"/>
 			<aedOpcoes id="EfCada" text="A cada" field="cada" min="96" max="130" items="{'1 círculo', '2 círculos', '3 círculos', 'No 3º, 5º e 7º', 'No 5º e 7º'}" values="{'1', '2', '3', '3,5,7', '5,7'}"/>
 		</flowLayout>
