@@ -20,5 +20,5 @@
 	<dataLink name="aedLinkEf" fields="{'cura', 'soma'}">
 		<event name="onChange">Aedrim.mostraEfeito(sheet, self);</event>
 	</dataLink>
-	<event name="onNodeReady">Aedrim.mostraEfeito(sheet, self);</event>
+	<event name="onNodeReady">self:setHeight(Aedrim.alturaDaRolagem()); self.aedEdtEfNota:setVisible(Aedrim.cabeANota()); Aedrim.mostraEfeito(sheet, self);</event>
 </form>
