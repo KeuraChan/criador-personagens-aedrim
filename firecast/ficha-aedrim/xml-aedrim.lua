@@ -472,7 +472,7 @@ function M.exporta(sheet)
 		end;
 	end;
 	if int(le(sheet, {"magias", "pactoTotal"})) > 0 then
-		table.insert(conj, el("pacto", {{"total", le(sheet, {"magias", "pactoTotal"})}, {"nivel", le(sheet, {"magias", "pactoNivel"})}, {"gastos", int(le(sheet, {"magias", "pactoGastos"}))}}));
+		table.insert(conj, el("pacto", {{"total", le(sheet, {"magias", "pactoTotal"})}, {"nivel", math.max(1, int(le(sheet, {"magias", "pactoNivel"})))}, {"gastos", int(le(sheet, {"magias", "pactoGastos"}))}}));
 	end;
 	for _, o in ipairs(itens(sheet, "magias", "secundarias")) do
 		local at = pares(o, SECUNDARIA);

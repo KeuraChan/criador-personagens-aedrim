@@ -563,11 +563,10 @@ function Aedrim.preparaPacto(sheet)
 	end;
 	m.pactoTotal = tostring(total); m.pactoNivel = tostring(circulo); m.pactoAuto = nivel;
 end;
+--- O campo "Espaços de pacto" fica sempre à vista, com qualquer classe; o contador e o nível, só com espaços.
 function Aedrim.mostraPacto(sheet, form)
 	if sheet == nil then return; end;
 	local total = sheet.magias and int(sheet.magias.pactoTotal) or 0;
-	local mostra = classeBruxo(sheet) ~= nil or total > 0;
-	form.aedPartePactoTotal:setVisible(mostra); -- com 0 espaços, sobra só o campo para escrever quantos são
 	form.aedParteUsoPacto:setVisible(total > 0);
 	form.aedPartePactoNivel:setVisible(total > 0);
 	form.aedValUsoPacto:setText(total > 0 and math.max(0, total - int(sheet.magias.pactoGastos)) .. " de " .. total or "—");
@@ -1513,7 +1512,7 @@ local function formasDeConjurar(ficha, magia)
 			end);
 		end;
 	end;
-	local total, circulo = int(m.pactoTotal), int(m.pactoNivel);
+	local total, circulo = int(m.pactoTotal), math.max(1, int(m.pactoNivel)); -- nível vazio vale 1, como o exemplo do campo
 	local restam = total - int(m.pactoGastos);
 	if restam > 0 and circulo >= base then
 		forma("Magia de Pacto, " .. circulo .. "º círculo (" .. restam .. " de " .. total .. ")", circulo, function()
