@@ -21,7 +21,7 @@
 		<layout name="aedLinNome" align="top" height="30">
 			<aedMarca nome="aedEmUso" width="28" hint="Em uso: entra na Classe de Armadura" acao="Aedrim.usaDefesa(sheet);"/>
 			<aedIcone id="Apagar" text="✕" hint="Apagar" acao="common.askForDelete(sheet);"/>
-			<label name="aedMarcaDef" align="right" width="96" text="Desv. furtividade" fontFamily="Source Sans 3" fontSize="12" fontColor="#5F5560" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Armadura: marque se dá desvantagem em Furtividade. Outro: marque se só vale quando não se usa armadura">
+			<label name="aedMarcaDef" align="right" width="96" text="Desv. furtividade" fontFamily="Source Sans 3" fontSize="12" fontColor="#5F5560" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Marque se dá desvantagem em Furtividade">
 				<event name="onClick">Aedrim.marcaDefesa(sheet);</event>
 			</label>
 			<edit name="aedEdtNome" align="client" field="nome" transparent="true" textPrompt="O que dá a CA" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=8, right=4}"/>
@@ -42,7 +42,10 @@
 	<dataLink name="aedLinkCA" fields="{'nome', 'caBonus', 'active', 'typeEnum'}">
 		<event name="onChange">if sheet then Aedrim.somaDefesas(sheet); end;</event>
 	</dataLink>
-	<dataLink name="aedLinkMarcas" fields="{'active', 'penalidade', 'semArmadura', 'typeEnum'}">
+	<dataLink name="aedAvisaCA" field="caBonus">
+		<event name="onUserChange">if sheet then Aedrim.mudouCA(sheet); end;</event>
+	</dataLink>
+	<dataLink name="aedLinkMarcas" fields="{'active', 'penalidade', 'typeEnum'}">
 		<event name="onChange">Aedrim.mostraDefesa(sheet, self);</event>
 	</dataLink>
 	<event name="onNodeReady">Aedrim.tipoDaDefesa(sheet); Aedrim.mostraDefesa(sheet, self);</event>

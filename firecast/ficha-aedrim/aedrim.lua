@@ -31,6 +31,19 @@ end;
 local function vazio(v)
 	return v == nil or v == "";
 end;
+--- Número com vírgula ou ponto: "12,5", "250 po". milhar: "1.500" é mil e quinhentos. nil se não houver número.
+local function numero(v, milhar)
+	local t = tostring(v or ""):gsub("−", "-"):match("%-?%d[%d%.,]*");
+	if t == nil then return nil; end;
+	if t:find(",", 1, true) then t = t:gsub("%.", ""):gsub(",", ".");
+	elseif milhar and t:find("^%-?%d%d?%d?%.%d%d%d") then t = t:gsub("%.", ""); end;
+	return tonumber((t:gsub("%.$", "")));
+end;
+--- Escreve um número como se lê em português: 37.5 vira "37,5" e 40.0 vira "40".
+local function escreve(n)
+	n = math.floor(n * 100 + 0.5) / 100;
+	return n == math.floor(n) and tostring(math.floor(n)) or (tostring(n):gsub("%.", ","));
+end;
 local function sinal(n)
 	return (n >= 0 and "+" or "-") .. math.abs(n);
 end;
@@ -525,6 +538,12 @@ local function devolveEspacos(sheet)
 	end;
 end;
 
+--- Refaz a posição e a altura dos flowLayouts, de dentro para fora. O Firecast não faz isso sozinho quando um
+--- flowPart aparece ou some; os plugins oficiais também chamam needRealign depois de mudar a visibilidade.
+local function rearruma(...)
+	for _, flow in ipairs({...}) do flow:needRealign(); end;
+end;
+
 -- ---------------------------------------------------------------- Magia de Pacto (Bruxo)
 -- Os espaços do pacto são todos do mesmo círculo (magias.pactoNivel), voltam no descanso curto e servem para
 -- qualquer magia do personagem, até as de outra classe.
@@ -563,21 +582,23 @@ function Aedrim.preparaPacto(sheet)
 	end;
 	m.pactoTotal = tostring(total); m.pactoNivel = tostring(circulo); m.pactoAuto = nivel;
 end;
+--- "Espaços de pacto" fica sempre à vista, com qualquer classe; com 0 ou vazio, o nível e o contador somem.
 function Aedrim.mostraPacto(sheet, form)
 	if sheet == nil then return; end;
 	local total = sheet.magias and int(sheet.magias.pactoTotal) or 0;
-	local mostra = classeBruxo(sheet) ~= nil or total > 0;
-	form.aedPartePactoTotal:setVisible(mostra); -- com 0 espaços, sobra só o campo para escrever quantos são
-	form.aedParteUsoPacto:setVisible(total > 0);
 	form.aedPartePactoNivel:setVisible(total > 0);
+	form.aedParteUsoPacto:setVisible(total > 0);
+	rearruma(form.aedFaixaMagia, form.aedFluMagias);
+	if total > 0 and vazio(sheet.magias.pactoNivel) then sheet.magias.pactoNivel = "1"; end; -- senão a lista ficaria em branco
 	form.aedValUsoPacto:setText(total > 0 and math.max(0, total - int(sheet.magias.pactoGastos)) .. " de " .. total or "—");
 end;
 --- delta = 1 gasta um espaço de pacto; delta = -1 devolve.
 function Aedrim.pacto(sheet, delta)
 	local total = sheet.magias and int(sheet.magias.pactoTotal) or 0;
-	local gastos = (total > 0 and int(sheet.magias.pactoGastos) or 0) + delta;
+	local gastos = total > 0 and int(sheet.magias.pactoGastos) + delta or 0;
+	if total <= 0 then showMessage("Escreva em Espaços de pacto quantos espaços o personagem tem."); return; end;
 	if gastos > total then showMessage("Não restam espaços de Magia de Pacto."); return; end;
-	if total > 0 then sheet.magias.pactoGastos = tostring(math.max(0, gastos)); end;
+	sheet.magias.pactoGastos = tostring(math.max(0, gastos));
 end;
 
 --- Usos de uma conjuração secundária: delta = 1 gasta, delta = -1 devolve.
@@ -633,6 +654,7 @@ function Aedrim.mostraDadosDeVida(sheet, form)
 			form["aedValDV" .. i]:setText((x.total - x.gastos) .. " de " .. x.total);
 		end;
 	end;
+	rearruma(form.aedLinDV);
 end;
 --- Os sinais − e + do quadro: gasta (1) ou devolve (-1) um dado sem rolar.
 function Aedrim.dadoDeVida(sheet, i, delta)
@@ -793,6 +815,7 @@ function Aedrim.abre(form, aba)
 		form["aedAbaLinha" .. id]:setVisible(ativa);
 		form["aedAbaTexto" .. id]:setFontColor(ativa and "#FFFFFF" or "#B3A8A6");
 	end;
+	if aba == "Magias" then rearruma(form.aedFaixaMagia, form.aedFluMagias); end; -- o pacto pode ter mudado com a aba fechada
 end;
 
 --- Nome, raça, classe, PV e CA aparecem no cabeçalho em todas as abas.
@@ -848,12 +871,10 @@ function Aedrim.detalhes(item, quadro)
 		end;
 		if combo then combo:setItems(nomes); combo:setValues(ids); end;
 	end;
+	if quadro == "popAedAtaque" then pop:setNodeObject(nil); end; -- refaz as opções, com os recursos de agora
 	pop:setNodeObject(item.sheet);
 	if quadro == "popAedMagia" then Aedrim.mostraMarcasMagia(pop); end;
-	if quadro == "popAedAtaque" then
-		local combo = pop:findControlByName("aedCmbPopAtqMun");
-		if combo then combo:setItems(common.getNomeContadores(item.sheet, {""})); end;
-	end;
+	if quadro == "popAedAtaque" then Aedrim.recursosNaCaixa(item.sheet, pop:findControlByName("aedCmbPopAtqMun")); end;
 	pop:showPopupEx("center", item);
 end;
 
@@ -941,10 +962,39 @@ function Aedrim.recalcula(sheet, form)
 
 	Aedrim.recalculaSecundarias(sheet);
 
-	-- Carga em kg: Força x 7,5 (15 libras), pelo tamanho da criatura.
+	-- Sobrepeso, em kg: Força x 2,5 e Força x 5, pelo tamanho da criatura. O que o jogador escreveu vale no lugar.
 	local forca, tamanho = tonumber(atributos.forca) or 0, tonumber(sheet.weightSize) or 1;
-	poe(sheet, "weightCapacity", forca * 7.5 * tamanho + (tonumber(sheet.weightAdd) or 0));
+	local extra = numero(sheet.weightAdd) or 0;
+	local leve, maxima = forca * 2.5 * tamanho + extra, forca * 5 * tamanho + extra;
+	if form then
+		-- O valor calculado vai no rótulo: o exemplo dentro de um campo transparente não aparece no Firecast.
+		form.aedRotCargaLeve:setText(numero(sheet.cargaLeve) and "Carga leve" or "Carga leve: " .. escreve(leve));
+		form.aedRotCargaMaxima:setText(numero(sheet.cargaMaxima) and "Máxima" or "Máxima: " .. escreve(maxima));
+	end;
+	leve, maxima = numero(sheet.cargaLeve) or leve, numero(sheet.cargaMaxima) or maxima;
+	local peso, estado = numero(sheet.weight) or 0, "Sem sobrepeso.";
+	if peso > maxima then
+		estado = "Acima da carga máxima: -6 m de deslocamento e desvantagem em testes, ataques e resistências de Força, Destreza e Constituição.";
+	elseif peso > leve then
+		estado = "Sobrecarga: -3 m de deslocamento.";
+	end;
+	poe(sheet, "cargaEstado", estado);
+	if form then form.aedValCarga:setFontColor(peso > leve and "#F0889A" or "#EFE6D8"); end;
 	poe(sheet, "weightLift", forca * 15 * tamanho);
+end;
+
+-- ---------------------------------------------------------------- tesouro
+local EM_OURO = {pc = 0.01, pp = 0.1, pe = 0.5, po = 1, pl = 10};
+--- Soma quantidade x valor das joias e obras de arte, em peças de ouro. no: a ficha ou um dos tesouros.
+function Aedrim.somaTesouro(no)
+	local eq = NDB.getRoot(no).equipamento;
+	if eq == nil then return; end;
+	local total, lista = 0, NDB.getChildNodes(eq.tesouros);
+	for _, t in ipairs(lista) do
+		local moeda = tostring(t.valor or ""):lower():match("p[cpeol]%f[%A]");
+		total = total + (numero(t.quantidade) or 1) * (numero(t.valor, true) or 0) * (EM_OURO[moeda] or 1);
+	end;
+	poe(eq, "tesouroTotal", #lista > 0 and "Tesouro: " .. escreve(total) .. " po" or "Tesouro");
 end;
 
 -- ---------------------------------------------------------------- armaduras, escudos e outras defesas
@@ -958,7 +1008,7 @@ local ARMADURAS_DO_LIVRO = {
 	{"Cota de anéis", "heavyArmor", "14", "20", true}, {"Cota de malha", "heavyArmor", "16", "27,5", true}, {"Cota de talas", "heavyArmor", "17", "30", true},
 	{"Armadura de placas", "heavyArmor", "18", "32,5", true}
 };
--- O que mais dá CA, do botão "+ Outro". semArmadura: vale no lugar da armadura.
+-- O que mais dá CA, do botão "+ Outro". semArmadura: vale no lugar da armadura (o jogador não vê essa marca).
 local OUTRAS_DEFESAS = {
 	{opcao = "Em branco: característica de classe, item, magia...", typeEnum = "other"},
 	{opcao = "Estilo de Luta: Defesa, +1 (com armadura)", nome = "Estilo de Luta: Defesa", typeEnum = "other", caBonus = "+1"},
@@ -974,8 +1024,11 @@ local NOME_TIPO = {lightArmor = "leve", mediumArmor = "média", heavyArmor = "pe
 
 local function defesasDe(ficha) return NDB.getChildNodes(ficha.equipamentos and ficha.equipamentos.defesas); end;
 
---- Armadura e defesa sem armadura disputam o mesmo lugar: só uma vale por vez.
-local function vestida(d) return ARMADURAS[d.typeEnum] or (d.typeEnum == "other" and d.semArmadura == true) or false; end;
+--- Armadura e defesa sem armadura disputam o mesmo lugar: só uma vale por vez. Em Outro, 10 ou mais sem sinal é uma
+--- CA inteira (armadura natural 13) e também ocupa esse lugar; com sinal ("+12") continua sendo bônus.
+local function vestida(d)
+	return ARMADURAS[d.typeEnum] or (d.typeEnum == "other" and (d.semArmadura == true or tostring(d.caBonus or ""):find("^%s*[1-9]%d%s*$") ~= nil)) or false;
+end;
 
 --- Falso quando não há defesas ou alguma em uso rola dados: essas só mudam quando o jogador mexe nelas.
 function Aedrim.defesasSemDados(ficha)
@@ -1065,15 +1118,15 @@ function Aedrim.trocaTipoDefesa(d, tipo)
 	Aedrim.somaDefesas(d);
 end;
 
---- A palavra clicável ao lado do nome: desvantagem em Furtividade numa armadura, "Sem armadura" em Outro.
+--- O jogador escreveu outra CA numa defesa em uso: ela pode ter passado a valer no lugar da armadura.
+function Aedrim.mudouCA(d)
+	if d and d.active == true then tiraAsOutras(d); end;
+end;
+
+--- "Desv. furtividade", ao lado do nome: vale para armaduras e para Outro.
 function Aedrim.marcaDefesa(d)
 	if not d then return; end;
-	if ARMADURAS[d.typeEnum] then d.penalidade = not (d.penalidade == true);
-	elseif d.typeEnum == "other" then
-		d.semArmadura = not (d.semArmadura == true);
-		if d.active == true then tiraAsOutras(d); end;
-		Aedrim.somaDefesas(d);
-	end;
+	if ARMADURAS[d.typeEnum] or d.typeEnum == "other" then d.penalidade = not (d.penalidade == true); end;
 end;
 
 --- Cria a defesa e já a põe em uso, se não houver outra ocupando o lugar.
@@ -1117,9 +1170,9 @@ end;
 function Aedrim.mostraDefesa(d, form)
 	if not d then return; end;
 	form.aedEmUso:setText(d.active == true and "●" or "○");
-	local armadura, outro = ARMADURAS[d.typeEnum], d.typeEnum == "other";
-	form.aedMarcaDef:setText(armadura and "Desv. furtividade" or outro and "Sem armadura" or "");
-	form.aedMarcaDef:setFontColor(((armadura and d.penalidade == true) or (outro and d.semArmadura == true)) and "#D2384F" or "#7A6E7C");
+	local armadura = ARMADURAS[d.typeEnum];
+	form.aedMarcaDef:setText((armadura or d.typeEnum == "other") and "Desv. furtividade" or "");
+	form.aedMarcaDef:setFontColor(d.penalidade == true and "#D2384F" or "#7A6E7C");
 	form.aedRotBonusCA:setText(armadura and "CA da armadura" or "Bônus na CA");
 	for _, tipo in ipairs(TIPOS_DEFESA) do
 		local marcado = d.typeEnum == tipo;
@@ -1183,6 +1236,47 @@ end;
 function Aedrim.ataque(item, direto)
 	if item and vazio(item.nome) then item.nome = "Ataque"; end;
 	lanca(item, common.rolaAtaque, {item = item}, direto);
+end;
+--- Enche a caixa "Recurso gasto" de um ataque ou de uma opção com os recursos da ficha. O escolhido continua na lista
+--- mesmo se o recurso foi apagado ou mudou de nome, para o jogador ver o que falta.
+function Aedrim.recursosNaCaixa(no, combo)
+	if no == nil or combo == nil then return; end;
+	local escolhido, nomes = no.municao, common.getNomeContadores(no, {""});
+	local tem = vazio(escolhido);
+	for _, nome in ipairs(nomes) do tem = tem or nome == escolhido; end;
+	if not tem then nomes[#nomes + 1] = escolhido; end;
+	combo:setItems(nomes);
+	if no.municao ~= escolhido then no.municao = escolhido; end; -- trocar a lista não pode mudar a escolha
+end;
+--- Uma opção na linha do ataque: marca, nome e o que ela soma.
+function Aedrim.mostraOpcao(o, form)
+	if o == nil then return; end;
+	local ligada, conta = o.habilitado == true, {};
+	form.aedLigada:setText(ligada and "●" or "○");
+	form.aedPeca:setStrokeColor(ligada and "#D2384F" or "#3A3040");
+	local gasto = vazio(o.municao) and "" or " · gasta " .. (vazio(o.qtMunicao) and 1 or o.qtMunicao) .. " " .. o.municao;
+	form.aedOpNome:setText((vazio(o.nome) and "Opção sem nome" or o.nome) .. gasto);
+	if not vazio(o.ataque) then conta[#conta + 1] = o.ataque .. " acerto"; end;
+	if not vazio(o.dano) then conta[#conta + 1] = o.dano .. " dano"; end;
+	form.aedOpConta:setText(table.concat(conta, " · "));
+end;
+--- A linha do ataque cresce com as opções dele (28 de altura cada).
+function Aedrim.alturaDoAtaque(item, form)
+	if item == nil then return; end;
+	local n = #NDB.getChildNodes(item.optsAttack);
+	form:setHeight(106 + (n > 0 and n * 28 + 4 or 0));
+end;
+--- Dados soltos da aba Combate. direto: rola um; senão, pergunta a rolagem.
+function Aedrim.rolaDado(sheet, lados, direto)
+	if sheet == nil then return; end;
+	local function manda(dados) rola(sheet, dados, dados, function() end); end;
+	if direto then manda("1d" .. lados); return; end;
+	Dialogs.inputQuery("Rolar d" .. lados, "Quantos dados, com bônus se houver. Ex.: 3 ou 3+2", "1", function(v)
+		local quantos, bonus = tostring(v or ""):gsub("%s", ""):match("^(%d+)([+-]?%d*)$");
+		quantos = int(quantos);
+		if quantos < 1 or quantos > 100 or bonus == "+" or bonus == "-" then showMessage("Escreva algo como 3 ou 3+2, com até 100 dados."); return; end;
+		manda(quantos .. "d" .. lados .. bonus);
+	end);
 end;
 --- "Leve, Duas Mãos" vira {Leve = true, ["Duas Mãos"] = true}, que é o que as rolagens consultam.
 function Aedrim.lePropriedades(item)
@@ -1417,6 +1511,7 @@ function Aedrim.mostraEfeito(e, form)
 	local truque = Aedrim.nivelDaMagia(magia) == 0;
 	form.aedRotEfExtra:setText(truque and "5º, 11º e 17º nível" or "Por círculo acima");
 	form.aedParteEfCada:setVisible(not truque);
+	rearruma(form.aedLinCampos);
 	-- Cura não tem tipo de dano: o campo fica no lugar, apagado e sem edição.
 	form.aedEdtEfTipo:setEnabled(not cura);
 	form.aedParteEfTipo:setOpacity(cura and 0.35 or 1);
@@ -1513,7 +1608,7 @@ local function formasDeConjurar(ficha, magia)
 			end);
 		end;
 	end;
-	local total, circulo = int(m.pactoTotal), int(m.pactoNivel);
+	local total, circulo = int(m.pactoTotal), math.max(1, int(m.pactoNivel)); -- nível vazio vale 1
 	local restam = total - int(m.pactoGastos);
 	if restam > 0 and circulo >= base then
 		forma("Magia de Pacto, " .. circulo .. "º círculo (" .. restam .. " de " .. total .. ")", circulo, function()
@@ -1629,6 +1724,29 @@ function Aedrim.novoRecurso(c)
 end;
 function Aedrim.usaRecurso(c, delta)
 	if c then c.valCur = math.max(0, math.min(int(c.valMax), int(c.valCur) + delta)); end;
+end;
+--- Até a 1.10.7 a aba Magias tinha "Pontos / Ki" (magias.spKi). O valor escrito lá vira um recurso, a não ser que a
+--- ficha já tenha o de Chi ou o de feitiçaria; nesse caso ele fica guardado como está.
+function Aedrim.migraPontos(sheet)
+	local m = sheet and sheet.magias;
+	if m == nil or vazio(m.spKi) then return; end;
+	local texto = tostring(m.spKi);
+	local atual, total = texto:match("(%d+)%s*/%s*(%d+)");
+	atual = int(atual or texto:match("%d+")); total = int(total or atual);
+	if total <= 0 then return; end;
+	for _, c in ipairs(NDB.getChildNodes(sheet.contadores)) do
+		local nome = tostring(c.name or ""):lower();
+		if nome:find("chi", 1, true) or nome:find("feiti", 1, true) or nome:find("%f[%w]ki%f[%W]") then return; end;
+	end;
+	if sheet.contadores == nil then sheet.contadores = {}; end;
+	local classes = tostring(sheet.classeENivel or ""):lower();
+	local monge, feiticeiro = classes:find("monge", 1, true), classes:find("feiticeir", 1, true);
+	local c = NDB.createChildNode(sheet.contadores, "item");
+	Aedrim.novoRecurso(c);
+	c.name = monge and not feiticeiro and "Pontos de Chi" or feiticeiro and not monge and "Pontos de Feitiçaria" or "Pontos / Ki";
+	c.valMax = total; c.valCur = math.min(atual, total); c.valPrev = c.valCur;
+	if monge and not feiticeiro then c[CURTO] = "Completa"; end;
+	m.spKi = nil;
 end;
 --- Ataques gastam recursos pelo nome, então dois recursos não podem ter o mesmo.
 function Aedrim.recursosMudaram(no)

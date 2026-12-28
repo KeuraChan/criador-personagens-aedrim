@@ -73,28 +73,21 @@
 				<aedValor id="AtqMagia" text="Ataque mágico" field="magias.bonusAtaqueSTR" min="110" max="160"/>
 				<aedCampo id="CDExtra" text="CD extra" field="magias.cdExtra" min="80" max="120" exemplo="0"/>
 				<aedCampo id="AtqExtra" text="Ataque extra" field="magias.ataqueExtra" min="80" max="120" exemplo="0"/>
+				<aedCampo id="PactoTotal" text="Espaços de pacto" field="magias.pactoTotal" min="104" max="140" exemplo="0" hint="Quantos espaços de Magia de Pacto o personagem tem, com qualquer classe"/>
+				<aedOpcoes id="PactoNivel" text="Nível do pacto" field="magias.pactoNivel" min="104" max="140" items="{'1º círculo', '2º círculo', '3º círculo', '4º círculo', '5º círculo', '6º círculo', '7º círculo', '8º círculo', '9º círculo'}" values="{'1', '2', '3', '4', '5', '6', '7', '8', '9'}"/>
 				<flowPart name="aedParteUsoPacto" minWidth="120" maxWidth="180" height="48" margins="{left=3, right=3, bottom=4}">
-					<aedRotulo id="UsoPacto" text="Magia de Pacto"/>
+					<aedRotulo id="UsoPacto" text="Restam do pacto"/>
 					<rectangle name="aedCxUsoPacto" align="client" color="#2A2230" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
 					<label name="aedGastaUsoPacto" align="left" width="28" text="−" hint="Gastar um" fontSize="20" fontColor="#D2384F" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-						<event name="onClick">Aedrim.pacto(sheet, 1);</event>
+						<event name="onClick">Aedrim.pacto(sheet, 1); Aedrim.mostraPacto(sheet, self);</event>
 					</label>
 					<label name="aedVoltaUsoPacto" align="right" width="28" text="+" hint="Devolver um" fontSize="20" fontColor="#6FBF80" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint">
-						<event name="onClick">Aedrim.pacto(sheet, -1);</event>
+						<event name="onClick">Aedrim.pacto(sheet, -1); Aedrim.mostraPacto(sheet, self);</event>
 					</label>
 					<label name="aedValUsoPacto" align="client" text="—" hint="O que resta" fontFamily="Source Sans 3" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" horzTextAlign="center" vertTextAlign="center" textTrimming="none"/>
 					</rectangle>
 				</flowPart>
-				<aedCampo id="PactoTotal" text="Espaços de pacto" field="magias.pactoTotal" min="104" max="140" exemplo="0" hint="Quantos espaços de Magia de Pacto o Bruxo tem"/>
-				<aedCampo id="PactoNivel" text="Nível do pacto" field="magias.pactoNivel" min="104" max="140" exemplo="1" hint="Nível máximo: todos os espaços de pacto são deste círculo"/>
-				<aedCampo id="Pontos" text="Pontos / Ki" field="magias.spKi" min="80" max="120" exemplo="0"/>
 			</flowLayout>
-			<dataLink name="aedLinkBruxo" fields="{'classeENivel', 'magias.classeConjuradora'}">
-				<event name="onChange">if sheet then Aedrim.preparaPacto(sheet); Aedrim.mostraPacto(sheet, self); end;</event>
-			</dataLink>
-			<dataLink name="aedLinkPacto" fields="{'magias.pactoTotal', 'magias.pactoGastos'}">
-				<event name="onChange">Aedrim.mostraPacto(sheet, self);</event>
-			</dataLink>
 			<flowLineBreak name="aedQuebraM"/>
 
 			<!-- Três colunas: cada uma cresce sozinha, sem abrir buracos ao lado de uma lista longa -->

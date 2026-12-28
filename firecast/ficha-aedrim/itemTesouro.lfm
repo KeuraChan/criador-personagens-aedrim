@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Uma joia, obra de arte ou outro tesouro, com quantidade e valor de cada um -->
+<form name="frmAedTesouro" height="40" cacheMode="time">
+	<import file="estilo.xml"/>
+	<rectangle name="aedPeca" align="client" color="#2A2230" xradius="8" yradius="8" margins="{bottom=6}" padding="{left=4, right=4, top=3, bottom=3}">
+		<label name="aedIcoApagar" align="right" width="28" text="✕" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="Apagar">
+			<event name="onClick">common.askForDelete(sheet);</event>
+		</label>
+		<rectangle name="aedCxTesValor" align="right" width="90" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{left=2, right=2}">
+			<edit name="aedEdtTesValor" align="client" field="valor" transparent="true" fontFamily="Source Sans 3" fontSize="15" fontColor="#EFE6D8" vertTextAlign="center" horzTextAlign="center" textPrompt="0" hint="Valor de cada um, em peças de ouro. Também aceita 5 pp ou 30 pc" margins="{left=4, right=4}"/>
+		</rectangle>
+		<rectangle name="aedCxTesQt" align="right" width="52" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{left=2, right=2}">
+			<edit name="aedEdtTesQt" align="client" field="quantidade" transparent="true" fontFamily="Source Sans 3" fontSize="15" fontColor="#EFE6D8" vertTextAlign="center" horzTextAlign="center" textPrompt="1" hint="Quantos" margins="{left=4, right=4}"/>
+		</rectangle>
+		<rectangle name="aedCxTesNome" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{left=2, right=2}">
+			<edit name="aedEdtTesNome" align="client" field="nome" transparent="true" fontFamily="Source Sans 3" fontSize="15" fontColor="#EFE6D8" vertTextAlign="center" horzTextAlign="leading" textPrompt="Joia, quadro, estatueta..." hint="O que é" margins="{left=4, right=4}"/>
+		</rectangle>
+	</rectangle>
+	<dataLink name="aedLinkTesouro" fields="{'quantidade', 'valor'}">
+		<event name="onChange">if sheet then Aedrim.somaTesouro(sheet); end;</event>
+	</dataLink>
+</form>

@@ -25,9 +25,15 @@
 			<aedCampo id="Tipo" text="Tipo" field="tipo" min="56" max="280" exemplo="cortante"/>
 			<aedCampo id="Alcance" text="Alcance" field="alcance" min="50" max="280" exemplo="1,5 m"/>
 		</flowLayout>
+		<recordList name="aedListaOpRapidas" align="top" height="1" field="optsAttack" templateForm="frmAedOpcaoRapida" autoHeight="true" minHeight="1" hitTest="false">
+			<event name="onResize">Aedrim.alturaDoAtaque(sheet, self);</event>
+			<event name="onItemAdded">Aedrim.alturaDoAtaque(sheet, self);</event>
+			<event name="onItemRemoved">Aedrim.alturaDoAtaque(sheet, self);</event>
+		</recordList>
 	</rectangle>
 	<!-- As rolagens consultam tabPropriedades (Duas Mãos, Distância...), que sai do texto -->
 	<dataLink name="aedLinkProp" field="propriedades">
 		<event name="onChange">if sheet then Aedrim.lePropriedades(sheet); end;</event>
 	</dataLink>
+	<event name="onNodeReady">Aedrim.alturaDoAtaque(sheet, self);</event>
 </form>

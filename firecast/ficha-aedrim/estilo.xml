@@ -98,13 +98,13 @@
 		</flowPart>
 	</template>
 
-	<!-- Cartão de texto que também aceita o editor rico do Firecast (cores, imagens). no.liga guarda a escolha. -->
+	<!-- Cartão de texto que também aceita o editor avançado (richEdit) do Firecast (cores, imagens). no.liga guarda a escolha. -->
 	<template name="aedTextoRico">
 		<flowPart name="aedParte$(id)" minWidth="$(min or 300)" maxWidth="$(max or 640)" height="$(height or 300)" margins="{left=6, right=6, top=6, bottom=6}">
 			<rectangle name="aedCartao$(id)" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
 				<layout name="aedTit$(id)" align="top" height="30" margins="{bottom=6}">
 					<rectangle name="aedTitMarca$(id)" align="left" width="4" color="#D2384F" xradius="2" yradius="2" margins="{top=5, bottom=5, right=8}"/>
-					<aedBotao id="Rico$(id)" align="right" width="104" fontSize="12" margins="{top=3, bottom=3}" text="Editor rico" hint="Alterna entre o texto simples, que vai para o site, e o editor com cores e imagens, que fica só no Firecast" acao="Aedrim.alterna(sheet, '$(no)', '$(liga)');"/>
+					<aedBotao id="Rico$(id)" align="right" width="124" fontSize="12" margins="{top=3, bottom=3}" text="Editor Avançado" hint="Alterna entre o texto simples, que vai para o site, e o editor com cores e imagens, que fica só no Firecast" acao="Aedrim.alterna(sheet, '$(no)', '$(liga)');"/>
 					<label name="aedTitTexto$(id)" align="client" text="$(text)" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
 				</layout>
 				<rectangle name="aedCx$(id)" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" padding="{left=6, right=2, top=4, bottom=4}">

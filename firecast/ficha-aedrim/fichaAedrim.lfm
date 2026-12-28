@@ -79,7 +79,7 @@
 	</rectangle>
 
 	<!-- Contas da ficha: qualquer campo destes que mude refaz os totais e os marcadores -->
-	<dataLink name="aedLinkContas" fields="{'bonusProficiencia', 'bonusHabilidades', 'bonusResistencias', 'caEquip', 'caEquipDexMode', 'magias.habilidadeDeConjuracao', 'magias.cdExtra', 'magias.ataqueExtra', 'weightSize', 'weightAdd',
+	<dataLink name="aedLinkContas" fields="{'bonusProficiencia', 'bonusHabilidades', 'bonusResistencias', 'caEquip', 'caEquipDexMode', 'magias.habilidadeDeConjuracao', 'magias.cdExtra', 'magias.ataqueExtra', 'weightSize', 'weightAdd', 'weight', 'cargaLeve', 'cargaMaxima',
 			'atributos.forca', 'atributos.destreza', 'atributos.constituicao', 'atributos.inteligencia', 'atributos.sabedoria', 'atributos.carisma',
 			'resistencias.forca', 'resistencias.destreza', 'resistencias.constituicao', 'resistencias.inteligencia', 'resistencias.sabedoria', 'resistencias.carisma',
 			'resistencias.bonusforcastrAltAtr', 'resistencias.bonusdestrezastrAltAtr', 'resistencias.bonusconstituicaostrAltAtr', 'resistencias.bonusinteligenciastrAltAtr', 'resistencias.bonussabedoriastrAltAtr', 'resistencias.bonuscarismastrAltAtr',
@@ -91,6 +91,13 @@
 	</dataLink>
 	<dataLink name="aedLinkCabeca" fields="{'nome', 'raca', 'classeENivel', 'PV', 'PVMax', 'PVMaxAjuste', 'PVTemporario', 'CA'}">
 		<event name="onChange">if sheet then Aedrim.cabecalho(sheet, self); end;</event>
+	</dataLink>
+	<!-- Ficam aqui, e não na aba Magias: dentro do flowLayout de lá o aviso de mudança pode não chegar no Firecast (suspeita, não confirmada) -->
+	<dataLink name="aedLinkBruxo" fields="{'classeENivel', 'magias.classeConjuradora'}">
+		<event name="onChange">if sheet then Aedrim.preparaPacto(sheet); Aedrim.mostraPacto(sheet, self); end;</event>
+	</dataLink>
+	<dataLink name="aedLinkPacto" fields="{'magias.pactoTotal', 'magias.pactoGastos'}">
+		<event name="onChange">if sheet then Aedrim.mostraPacto(sheet, self); end;</event>
 	</dataLink>
 	<dataLink name="aedLinkDadosVida" fields="{'DadosDeVida', 'dadosVidaGastos.d4', 'dadosVidaGastos.d6', 'dadosVidaGastos.d8', 'dadosVidaGastos.d10', 'dadosVidaGastos.d12', 'dadosVidaGastos.d20'}">
 		<event name="onChange">if sheet then Aedrim.mostraDadosDeVida(sheet, self); end;</event>
@@ -120,6 +127,8 @@
 		Aedrim.preparaPacto(sheet);
 		Aedrim.mostraPacto(sheet, self);
 		Aedrim.migraDadosDeVida(sheet);
+		Aedrim.migraPontos(sheet);
+		Aedrim.somaTesouro(sheet);
 		Aedrim.mostraDadosDeVida(sheet, self);
 		Aedrim.recalcula(sheet, self);
 		Aedrim.cabecalho(sheet, self);
