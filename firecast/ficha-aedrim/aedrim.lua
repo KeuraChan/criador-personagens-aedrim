@@ -1389,9 +1389,10 @@ function Aedrim.efeitosDaMagia(magia)
 	end;
 	return lista;
 end;
-function Aedrim.novoEfeito(e, cura)
+--- Botão "+ Rolagem": a linha nova começa como dano; quem quiser cura marca nela.
+function Aedrim.novoEfeito(e)
 	if e == nil then return; end;
-	e.cura = cura or nil; e.cada = "1";
+	e.cada = "1";
 	local magia = NDB.getParent(NDB.getParent(e));
 	magia.efeitosProntos = true;
 end;

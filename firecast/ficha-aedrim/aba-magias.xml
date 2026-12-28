@@ -23,8 +23,7 @@
 					<aedOpcoes id="PopMagOrigem" text="Conjuração usada" field="origem" min="150" max="240" items="{'Principal'}" values="{''}"/>
 				</flowLayout>
 				<layout name="aedPopMagTitEf" align="top" height="34" margins="{right=14, top=4, bottom=4}">
-					<aedBotao id="NovaCura" align="right" width="84" fontSize="13" margins="{top=3, bottom=3, left=6}" text="+ Cura" acao="Aedrim.novoEfeito(self.aedListaEfeitos:append(), true);"/>
-					<aedBotao id="NovoDano" align="right" width="84" fontSize="13" margins="{top=3, bottom=3}" text="+ Dano" hint="Cada linha é rolada separada" acao="Aedrim.novoEfeito(self.aedListaEfeitos:append(), false);"/>
+					<aedBotao id="NovaRolagem" align="right" width="104" fontSize="13" margins="{top=3, bottom=3}" text="+ Rolagem" hint="Cada linha é rolada separada. Marque nela se é dano ou cura." acao="Aedrim.novoEfeito(self.aedListaEfeitos:append());"/>
 					<label name="aedPopMagRotEf" align="client" text="Dano e cura" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
 				</layout>
 				<recordList name="aedListaEfeitos" align="top" height="10" field="efeitos" templateForm="frmAedEfeito" autoHeight="true" minHeight="6" hitTest="false" margins="{right=14}"/>
