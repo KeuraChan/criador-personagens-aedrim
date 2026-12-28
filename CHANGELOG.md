@@ -2,6 +2,9 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.4
+- Ficha do Firecast 1.14.5 (1.14.3 a 1.14.5): as janelas de detalhes de magia, ataque e recurso cabem na ficha, acompanham a mudança de tamanho do Firecast e rolam do título aos botões; a descrição da magia tem altura mínima; "Dano e cura" virou "Rolagens".
+
 ## 1.1.3
 - Ficha do Firecast 1.14.2 (1.14.0 a 1.14.2), testada por Keura no Firecast: contorno de botão em tudo que se clica (bônus de resistência e de perícia em caixa vermelha); clique no número da perícia rola o teste; símbolos centralizados e ícones e dados d4 a d100 sem contorno; botão direito na iniciativa escolhe o tipo de rolagem.
 
