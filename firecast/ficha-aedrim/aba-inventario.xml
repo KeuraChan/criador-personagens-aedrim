@@ -54,11 +54,11 @@
 			<flowPart name="aedParteCarga" minWidth="300" maxWidth="640" height="228" margins="{left=6, right=6, top=6, bottom=6}">
 				<rectangle name="aedCartaoCarga" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
 					<aedTitulo id="Carga" text="Carga (kg)"/>
-					<!-- Os dois limites da regra de sobrepeso. Vazios, valem Força x 2,5 e Força x 5 (o exemplo mostra a conta) -->
+					<!-- Os dois limites da regra de sobrepeso. Vazios, valem Força x 2,5 e Força x 5 (o rótulo mostra a conta) -->
 					<flowLayout name="aedLinCarga" align="top" height="104" autoHeight="true" maxControlsPerLine="3" horzAlign="center" vertAlign="leading" lineSpacing="0">
 						<aedCampo id="Peso" text="Carregando" field="weight" min="80" exemplo="0" hint="Quanto o personagem está carregando agora"/>
 						<aedCampo id="CargaLeve" text="Carga leve" field="cargaLeve" min="80" hint="Acima disto, sobrecarga: -3 m de deslocamento. Vazio: Força x 2,5"/>
-						<aedCampo id="CargaMaxima" text="Carga máxima" field="cargaMaxima" min="80" hint="Acima disto, -6 m de deslocamento e desvantagem. Vazio: Força x 5"/>
+						<aedCampo id="CargaMaxima" text="Máxima" field="cargaMaxima" min="80" hint="Acima disto, -6 m de deslocamento e desvantagem. Vazio: Força x 5"/>
 						<aedCampo id="Mochila" text="Extra" field="weightAdd" min="80" exemplo="0" hint="Soma nos limites calculados pela Força. Não muda os que você escreveu"/>
 						<aedValor id="Levantar" text="Levanta" field="weightLift" min="80"/>
 						<aedOpcoes id="Tamanho" text="Tamanho" field="weightSize" min="80" items="{'Miúdo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Imenso'}" values="{'0.5', '1', '1.0', '2', '4', '8'}"/>

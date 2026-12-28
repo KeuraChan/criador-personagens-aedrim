@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Uma opção de ataque, no quadro de detalhes -->
-<form name="frmAedOpcao" height="64" cacheMode="time">
+<form name="frmAedOpcao" height="116" cacheMode="time">
 	<import file="estilo.xml"/>
 	<template name="aedIcone">
 		<label name="aedIco$(id)" align="right" width="28" text="$(text)" fontSize="15" fontColor="#B3A8A6" horzTextAlign="center" vertTextAlign="center" textTrimming="none" hitTest="true" cursor="handPoint" hint="$(hint)">
@@ -16,9 +16,18 @@
 			<aedCampo id="OpAcerto" text="Acerto" field="ataque" min="58" exemplo="+0"/>
 			<aedCampo id="OpDano" text="Dano" field="dano" min="70" exemplo="+0"/>
 			<aedCampo id="OpTipo" text="Tipo" field="tipo" min="80" exemplo="o mesmo"/>
+			<flowLineBreak name="aedQuebraOp"/>
+			<flowPart name="aedParteOpRecurso" minWidth="200" maxWidth="600" height="48" margins="{left=3, right=3, bottom=4}">
+				<aedRotulo id="OpRecurso" text="Recurso gasto ao atacar com ela"/>
+				<rectangle name="aedCxOpRecurso" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
+					<comboBox name="aedCmbOpRecurso" align="client" field="municao" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" margins="{left=4, right=4}"/>
+				</rectangle>
+			</flowPart>
+			<aedCampo id="OpQt" text="Quantos" field="qtMunicao" min="58" max="80" exemplo="1" hint="Quantos usos gasta. Vazio: 1"/>
 		</flowLayout>
 	</rectangle>
 	<dataLink name="aedLinkLigada" field="habilitado">
 		<event name="onChange">if sheet then self.aedLigada:setText(sheet.habilitado == true and "●" or "○"); end;</event>
 	</dataLink>
+	<event name="onNodeReady">Aedrim.recursosNaCaixa(sheet, self.aedCmbOpRecurso);</event>
 </form>

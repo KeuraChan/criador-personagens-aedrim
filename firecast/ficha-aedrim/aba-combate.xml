@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Aba Combate: pontos de vida, ataques e recursos (contadores). -->
 <layout name="aedCorpoCombate" align="client">
-	<popup name="popAedAtaque" width="520" height="480" backOpacity="0.5" autoScopeNode="false">
+	<popup name="popAedAtaque" width="520" height="600" backOpacity="0.5" autoScopeNode="false">
 		<rectangle name="aedFundopopAedAtaque" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
 			<aedTitulo id="PopAtaque" text="Detalhes do ataque"/>
 			<layout name="aedPopAtqTopo" align="top" height="156">
@@ -15,7 +15,7 @@
 					</layout>
 					<layout name="aedPopAtqMun" align="top" height="52">
 						<aedRotulo id="PopAtqMun" text="Recurso gasto a cada ataque" horz="leading"/>
-						<aedCaixa id="PopAtqQt" align="right" width="60" field="qtMunicao" exemplo="1" hint="Quantos usos gasta" margins="{left=6, bottom=4}"/>
+						<aedCaixa id="PopAtqQt" align="right" width="60" field="qtMunicao" exemplo="1" hint="Quantos usos gasta. Vazio: 1" margins="{left=6, bottom=4}"/>
 						<rectangle name="aedCxPopAtqMun" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{bottom=4}">
 							<comboBox name="aedCmbPopAtqMun" align="client" field="municao" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" margins="{left=4, right=4}"/>
 						</rectangle>
@@ -24,7 +24,7 @@
 				</layout>
 			</layout>
 			<aedTitulo id="PopOpcoes" text="Opções de ataque"/>
-			<label name="aedPopOpAjuda" align="top" height="18" text="Marcadas, somam na rolagem. Ex.: Ataque Poderoso, -5 e +10." fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" vertTextAlign="center" textTrimming="none"/>
+			<label name="aedPopOpAjuda" align="top" height="18" text="Marcadas, somam na rolagem e gastam o recurso. Ex.: Ataque Poderoso, -5 e +10." fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" vertTextAlign="center" textTrimming="none"/>
 			<aedBotao id="NovaOpcao" align="bottom" text="Nova opção" acao="self.aedListaOpcoes:append();"/>
 			<recordList name="aedListaOpcoes" align="client" field="optsAttack" templateForm="frmAedOpcao" margins="{top=4}"/>
 		</rectangle>

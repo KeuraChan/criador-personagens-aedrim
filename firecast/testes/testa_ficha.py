@@ -247,9 +247,9 @@ faz('dispara(fr.aedDevolve)', 'dispara(fr.aedLinkUsos)'); confere('recuperou', e
 faz('dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedLinkUsos)'); confere('gastou', ev('CHAT[#CHAT]').startswith('gastou 2'), True); confere('não passa de zero', ev('R.valCur'), 0)
 L.execute('NDB.deleteNode(R)')
 # sobrepeso: limites calculados pela Força ou escritos à mão
-L.execute('CG=NDB.newMemNodeDatabase(); CG.atributos={}; CG.atributos.forca=15; function carga(p,l,m,x) CG.weight=p; CG.cargaLeve=l; CG.cargaMaxima=m; CG.weightAdd=x; Aedrim.recalcula(CG, form); return CG.cargaEstado:match("^[^:.]+").."|"..form.aedEdtCargaLeve:getTextPrompt().."|"..form.aedEdtCargaMaxima:getTextPrompt() end')
-for args, quer in (('nil', 'Sem sobrepeso|37,5|75'), ('"37,5"', 'Sem sobrepeso|37,5|75'), ('"38"', 'Sobrecarga|37,5|75'), ('75.5', 'Acima da carga máxima|37,5|75'), ('"60", "50", "55"', 'Acima da carga máxima|37,5|75'),
-                   ('"60", "62"', 'Sem sobrepeso|37,5|75'), ('"60", "", ""', 'Sobrecarga|37,5|75'), ('"80", nil, nil, "10"', 'Sobrecarga|47,5|85')):
+L.execute('CG=NDB.newMemNodeDatabase(); CG.atributos={}; CG.atributos.forca=15; function carga(p,l,m,x) CG.weight=p; CG.cargaLeve=l; CG.cargaMaxima=m; CG.weightAdd=x; Aedrim.recalcula(CG, form); return CG.cargaEstado:match("^[^:.]+").."|"..form.aedRotCargaLeve:getText():gsub("^Carga leve:? ?","").."|"..form.aedRotCargaMaxima:getText():gsub("^Máxima:? ?","") end')
+for args, quer in (('nil', 'Sem sobrepeso|37,5|75'), ('"37,5"', 'Sem sobrepeso|37,5|75'), ('"38"', 'Sobrecarga|37,5|75'), ('75.5', 'Acima da carga máxima|37,5|75'), ('"60", "50", "55"', 'Acima da carga máxima||'),
+                   ('"60", "62"', 'Sem sobrepeso||75'), ('"60", "", ""', 'Sobrecarga|37,5|75'), ('"80", nil, nil, "10"', 'Sobrecarga|47,5|85')):
     confere('carga ' + args, ev(f'carga({args})'), quer)
 confere('digitar carga refaz a conta', all(c in open(os.path.join(pasta, 'fichaAedrim.lfm'), encoding='utf-8').read().split('aedLinkContas')[1].split('</dataLink>')[0] for c in ("'weight'", "'cargaLeve'", "'cargaMaxima'")), True)
 # tesouro
@@ -267,6 +267,17 @@ confere('linha cresce com as opções', (ev('H0'), ev('_obj_getProp(fao.handle,"
 L.execute('fop=item("frmAedOpcaoRapida",OA)'); confere('opção na linha', (ev('fop.aedOpNome:getText()'), ev('fop.aedOpConta:getText()'), ev('fop.aedLigada:getText()')), ('Ataque Poderoso', '-5 acerto · +10 dano', '○'))
 faz('dispara(fop.aedPeca)', 'dispara(fop.aedLinkOpcao)'); confere('um clique liga', (ev('OA.habilitado'), ev('fop.aedLigada:getText()')), (True, '●'))
 faz('dispara(fop.aedPeca)', 'dispara(fop.aedLinkOpcao)'); confere('outro desliga', (ev('OA.habilitado == true'), ev('fop.aedLigada:getText()')), (False, '○')); L.execute('NDB.deleteNode(AO)')
+# recurso gasto pelo ataque e por cada opção marcada
+L.execute('''RG=NDB.newMemNodeDatabase(); RG.contadores={}; function rec(n,v) local c=NDB.createChildNode(RG.contadores,"item"); c.name=n; c.valCur=v; c.valMax=9; return c end
+  R1=rec("Flechas",5); R2=rec("Superioridade",1); RG.equipamentos={}; RG.equipamentos.ataques={}; AR=NDB.createChildNode(RG.equipamentos.ataques,"item"); AR.nome="Arco"; AR.ataque="+5"; AR.dano="1d8"; AR.municao="Flechas"
+  AR.optsAttack={}; function opc(n,d,r,q) local o=NDB.createChildNode(AR.optsAttack,"item"); o.nome=n; o.dano=d; o.municao=r; o.qtMunicao=q; o.habilitado=true; return o end
+  O1=opc("Flecha dupla","1d8","Flechas","2"); O2=opc("Manobra","1d6","Superioridade"); O3=opc("Desligada","1d4","Flechas","1"); O3.habilitado=false
+  function atira() local n=#ROLAGENS; DADOS={}; for i=1,9 do DADOS[i]={resultado=10, ops={}} end; pcall(common.rolaAtaque, AR, "normal", {item=AR}, MESA.chat); return R1.valCur.."|"..R2.valCur end''')
+confere('ataque e opções gastam, vazio gasta 1', ev('atira()'), '2|0')
+L.execute('NA=#AVISOS'); confere('sem uso, a opção fica fora e o resto gasta', (ev('R1.valCur'), ev('(function() R1.valCur=5; return atira() end)()'), ev('#AVISOS - NA')), (2, '2|0', 1))
+L.execute('O2.municao="Apagado"; R1.valCur=5; NA=#AVISOS; atira()'); confere('recurso apagado avisa', (ev('#AVISOS - NA'), 'não tem o recurso "Apagado"' in aviso()), (1, True))
+L.execute('fo2=item("frmAedOpcao",O2); IT=fo2.aedCmbOpRecurso:getItems()'); confere('caixa com os recursos e o que sumiu', (ev('table.concat(IT,"|")'), ev('O2.municao')), ('|Flechas|Superioridade|Apagado', 'Apagado'))
+L.execute('fo1=item("frmAedOpcaoRapida",O1)'); confere('card mostra o gasto', ev('fo1.aedOpNome:getText()'), 'Flecha dupla · gasta 2 Flechas'); L.execute('DADOS={}')
 # dados soltos
 for d in (4, 6, 8, 10, 12, 20, 100):
     L.execute('local es,i=rrpgObjs.events.eventsOfObjects[form.aedDado%d],nil; for k in pairs(es) do i=math.min(i or k,k) end; DADOS={5}; es[i].funcCallback()' % d); confere(f'd{d}', ev('ROLAGENS[#ROLAGENS]').startswith(f'1d{d} | '), True)

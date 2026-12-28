@@ -8,7 +8,7 @@
 		<label name="aedOpNome" align="client" fontFamily="Source Sans 3" fontStyle="bold" fontSize="14" fontColor="#EFE6D8" vertTextAlign="center" margins="{left=2, right=4}" hitTest="false"/>
 		<event name="onClick">Aedrim.alternaCampo(sheet, 'habilitado');</event>
 	</rectangle>
-	<dataLink name="aedLinkOpcao" fields="{'habilitado', 'nome', 'ataque', 'dano'}">
+	<dataLink name="aedLinkOpcao" fields="{'habilitado', 'nome', 'ataque', 'dano', 'municao', 'qtMunicao'}">
 		<event name="onChange">Aedrim.mostraOpcao(sheet, self);</event>
 	</dataLink>
 	<event name="onNodeReady">Aedrim.mostraOpcao(sheet, self);</event>

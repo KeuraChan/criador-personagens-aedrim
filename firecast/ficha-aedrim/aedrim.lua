@@ -871,12 +871,10 @@ function Aedrim.detalhes(item, quadro)
 		end;
 		if combo then combo:setItems(nomes); combo:setValues(ids); end;
 	end;
+	if quadro == "popAedAtaque" then pop:setNodeObject(nil); end; -- refaz as opções, com os recursos de agora
 	pop:setNodeObject(item.sheet);
 	if quadro == "popAedMagia" then Aedrim.mostraMarcasMagia(pop); end;
-	if quadro == "popAedAtaque" then
-		local combo = pop:findControlByName("aedCmbPopAtqMun");
-		if combo then combo:setItems(common.getNomeContadores(item.sheet, {""})); end;
-	end;
+	if quadro == "popAedAtaque" then Aedrim.recursosNaCaixa(item.sheet, pop:findControlByName("aedCmbPopAtqMun")); end;
 	pop:showPopupEx("center", item);
 end;
 
@@ -969,8 +967,9 @@ function Aedrim.recalcula(sheet, form)
 	local extra = numero(sheet.weightAdd) or 0;
 	local leve, maxima = forca * 2.5 * tamanho + extra, forca * 5 * tamanho + extra;
 	if form then
-		form.aedEdtCargaLeve:setTextPrompt(escreve(leve));
-		form.aedEdtCargaMaxima:setTextPrompt(escreve(maxima));
+		-- O valor calculado vai no rótulo: o exemplo dentro de um campo transparente não aparece no Firecast.
+		form.aedRotCargaLeve:setText(numero(sheet.cargaLeve) and "Carga leve" or "Carga leve: " .. escreve(leve));
+		form.aedRotCargaMaxima:setText(numero(sheet.cargaMaxima) and "Máxima" or "Máxima: " .. escreve(maxima));
 	end;
 	leve, maxima = numero(sheet.cargaLeve) or leve, numero(sheet.cargaMaxima) or maxima;
 	local peso, estado = numero(sheet.weight) or 0, "Sem sobrepeso.";
@@ -1238,13 +1237,25 @@ function Aedrim.ataque(item, direto)
 	if item and vazio(item.nome) then item.nome = "Ataque"; end;
 	lanca(item, common.rolaAtaque, {item = item}, direto);
 end;
+--- Enche a caixa "Recurso gasto" de um ataque ou de uma opção com os recursos da ficha. O escolhido continua na lista
+--- mesmo se o recurso foi apagado ou mudou de nome, para o jogador ver o que falta.
+function Aedrim.recursosNaCaixa(no, combo)
+	if no == nil or combo == nil then return; end;
+	local escolhido, nomes = no.municao, common.getNomeContadores(no, {""});
+	local tem = vazio(escolhido);
+	for _, nome in ipairs(nomes) do tem = tem or nome == escolhido; end;
+	if not tem then nomes[#nomes + 1] = escolhido; end;
+	combo:setItems(nomes);
+	if no.municao ~= escolhido then no.municao = escolhido; end; -- trocar a lista não pode mudar a escolha
+end;
 --- Uma opção na linha do ataque: marca, nome e o que ela soma.
 function Aedrim.mostraOpcao(o, form)
 	if o == nil then return; end;
 	local ligada, conta = o.habilitado == true, {};
 	form.aedLigada:setText(ligada and "●" or "○");
 	form.aedPeca:setStrokeColor(ligada and "#D2384F" or "#3A3040");
-	form.aedOpNome:setText(vazio(o.nome) and "Opção sem nome" or o.nome);
+	local gasto = vazio(o.municao) and "" or " · gasta " .. (vazio(o.qtMunicao) and 1 or o.qtMunicao) .. " " .. o.municao;
+	form.aedOpNome:setText((vazio(o.nome) and "Opção sem nome" or o.nome) .. gasto);
 	if not vazio(o.ataque) then conta[#conta + 1] = o.ataque .. " acerto"; end;
 	if not vazio(o.dano) then conta[#conta + 1] = o.dano .. " dano"; end;
 	form.aedOpConta:setText(table.concat(conta, " · "));

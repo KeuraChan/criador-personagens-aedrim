@@ -625,7 +625,7 @@ function common.rolaAtaque(node, modo, args, chat)
 		return;
 	else -- Munição
 		if item.municao and item.municao ~= '' then
-			local qtd = tonumber(item.qtMunicao);
+			local qtd = tonumber(item.qtMunicao) or 1; -- vazio gasta 1
 			local contador = common.getContador(item, item.municao);
 			if contador and qtd then
 				if (tonumber(contador.valCur) or 0) < qtd then
@@ -676,9 +676,12 @@ function common.rolaAtaque(node, modo, args, chat)
 		local function optAttUseAmmo(opt)
 			if not opt.municao or opt.municao == '' then return true; end;
 
-			local qtd = tonumber(opt.qtMunicao) or 0;
+			local qtd = tonumber(opt.qtMunicao) or 1;
 			local contador = common.getContador(node, opt.municao);
-			if contador == nil then return false end
+			if contador == nil then
+				showMessage('A ficha não tem o recurso "' .. opt.municao .. '", usado em ' .. (opt.nome or 'uma opção') .. '. A opção ficou fora do ataque.');
+				return false;
+			end;
 
 			if (tonumber(contador.valCur) or 0) < qtd then
 				showMessage(Locale.lang("Dnd5e.messages.noCharges") .. opt.municao .. Locale.lang("Dnd5e.messages.toUse") .. (opt.nome or 'a opção') .. '\'');
