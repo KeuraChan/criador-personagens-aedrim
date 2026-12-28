@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fichaAedrim versao="4">
+  <personagem nome="Teste &amp; Cia" jogador="J" raca="Croaxar" classes="Mago 5 / Guerreiro 3 (x) / Paladino 1" antecedente="Sábio" xp="6500"/>
+  <combate ca="12" pv="27" pvMax="27" pvTemp="0" dadosVida="4d10 + 5d6" dadosVidaGastos="3d10 + 1d6" deslocamento="9" iniciativa="+2" proficiencia="+4" percepcaoPassiva="11"/>
+  <atributos for="8" des="14" con="14" int="17" sab="12" car="16"/>
+  <salvaguardas proficientes="int sab"><salvaguarda id="con" bonus="2"/></salvaguardas>
+  <pericias>
+    <pericia id="arcanismo" nivel="1"/>
+  </pericias>
+  <moedas pc="0" pp="0" pe="0" po="10" pl="0"/>
+  <armaduras/>
+  <ataques>
+    <ataque nome="Adaga" ataque="+5" dano="1d4+2" tipo="perfurante" propriedades="Acuidade" alcance="Corpo-a-corpo"/>
+  </ataques>
+  <recursos>
+    <recurso nome="Recuperação Arcana" max="1" gastos="0" longo="tudo">Você aprendeu a recuperar parte de sua energia mágica estudando seu grimório. Uma vez por dia, quando terminar um descanso curto, você pode escolher espaços de magia gastos para recuperar. Os espaços de magia podem ter um nível combinado igual ou inferior à metade do seu nível de mago (arredondado para cima), e nenhum dos espaços pode ser de 6º nível ou superior.
+Por exemplo, se você é um mago de 4º nível, pode recuperar até dois níveis de espaços de magia. Você pode recuperar um espaço de magia de 2º nível ou dois espaços de magia de 1º nível.</recurso>
+    <recurso nome="Retomar o Fôlego" max="1" gastos="0" curto="tudo" longo="tudo" rolar="1d10+3">Você possui uma reserva limitada de vigor que pode usar para se proteger de danos. No seu turno, você pode usar uma ação bônus para recuperar pontos de vida iguais a 1d10 + seu nível de guerreiro. Depois de usar esta característica, você deve terminar um descanso curto ou longo antes de poder usá-la novamente.</recurso>
+    <recurso nome="Surto de Ação" max="1" gastos="1" curto="tudo" longo="tudo">A partir do 2º nível, você pode forçar-se além dos seus limites normais por um momento. No seu turno, você pode realizar uma ação adicional além da sua ação normal e de uma possível ação bônus.
+Uma vez que você use esta característica, precisa terminar um descanso curto ou longo antes de poder usá-la novamente. A partir do 17º nível, você pode usá-la duas vezes antes de um descanso, mas apenas uma vez no mesmo turno.</recurso>
+    <recurso nome="Dados de Superioridade" max="4" gastos="0" curto="tudo" longo="tudo" rolar="1d8">Quando escolhe este arquétipo no 3º nível, você aprende manobras alimentadas por dados especiais chamados dados de superioridade.
+
+Manobras
+   Você aprende três manobras à sua escolha, listadas em "Manobras" abaixo. Muitas manobras melhoram um ataque de alguma forma. Você só pode usar uma manobra por ataque.
+   Você aprende duas manobras adicionais à sua escolha no 7º, 10º e 15º nível. Cada vez que aprende manobras novas, também pode substituir uma manobra que conhece por outra.
+
+Dados de Superioridade
+   Você tem quatro dados de superioridade, que são d8. Um dado de superioridade é gasto quando você o usa. Você recupera todos os dados de superioridade gastos quando termina um descanso curto ou longo.
+   Você ganha outro dado de superioridade no 7º nível e mais um no 15º nível.
+
+Testes de Resistência
+   Algumas manobras exigem que o alvo faça um teste de resistência para resistir aos efeitos dela. A CD do teste de resistência é calculada assim:
+   CD da manobra = 8 + seu bônus de proficiência + seu modificador de Força ou Destreza (à sua escolha)</recurso>
+    <recurso nome="Sentido Divino" max="4" gastos="2" longo="tudo">A presença de um mal poderoso é registrada pelos seus sentidos como um odor nocivo, e um bem poderoso soa como música celestial em seus ouvidos. Com uma ação, você pode abrir sua consciência para detectar tais forças. Até o final do seu próximo turno, você sabe a localização de qualquer celestial, corruptor ou morto-vivo a até 18 metros de você que não esteja atrás de cobertura total. Você sabe o tipo (celestial, corruptor ou morto-vivo) de qualquer ser cuja presença você sinta, mas não sua identidade. Dentro do mesmo raio, você também detecta a presença de qualquer lugar ou objeto que tenha sido consagrado ou profanado, como com a magia consagrar.
+Você pode usar esta característica um número de vezes igual a 1 + seu modificador de Carisma. Quando você termina um descanso longo, recupera todos os usos gastos.</recurso>
+    <recurso nome="Cura pelas Mãos" max="5" gastos="0" longo="tudo">Seu toque abençoado pode curar ferimentos. Você tem uma reserva de poder de cura que se renova quando você faz um descanso longo. Com essa reserva, você pode restaurar um número total de pontos de vida igual ao seu nível de paladino x 5.
+Com uma ação, você pode tocar uma criatura e extrair poder da reserva para restaurar um número de pontos de vida dessa criatura, até a quantidade máxima restante na sua reserva.
+Alternativamente, você pode gastar 5 pontos de vida da sua reserva de cura para curar o alvo de uma doença ou neutralizar um veneno que o esteja afetando. Você pode curar várias doenças e neutralizar vários venenos com um único uso de Cura pelas Mãos, gastando pontos de vida separadamente para cada um.
+Esta característica não tem efeito em mortos-vivos e constructos.</recurso>
+  </recursos>
+  <conjuracao classe="Mago" habilidade="int" cd="15" ataque="+7">
+    <espacos circulo="1" total="4" gastos="1"/>
+    <espacos circulo="2" total="3" gastos="0"/>
+    <espacos circulo="3" total="2" gastos="0"/>
+    <magia nome="Raio de Fogo" nivel="0" tempo="1 ação" alcance="36 metros" componentes="V, S" duracao="Instantânea" ataque="Ataque a Distância" resistencia="Nenhum"><efeito dados="1d10" tipo="fogo" porCirculo="1d10" aCada="1"/>RAIO DE FOGO
+Truque de evocação
+Tempo de Conjuração: 1 ação
+Alcance: 36 metros
+Componentes: V, S
+Duração: Instantânea
+Você arremessa uma partícula de fogo em uma criatura ou objeto dentro do alcance. Faça um ataque à distância com magia contra o alvo. Se acertar, o alvo sofre 1d10 de dano de fogo. Um objeto inflamável atingido por esta magia pega fogo se não estiver sendo vestido ou carregado.
+O dano desta magia aumenta em 1d10 quando você atinge o 5º nível (2d10), o 11º nível (3d10) e o 17º nível (4d10).
+Dados: 1d10 de dano de fogo (+1d10 no 5º, 11º e 17º nível)</magia>
+    <magia nome="Armadura de Agathys" nivel="1" tempo="1 ação" alcance="Pessoal" componentes="V, S, M (um copo de água)" duracao="1 hora" ataque="Ataque Corpo-a-Corpo" resistencia="Nenhum"><efeito dados="5" cura="1" porCirculo="5" aCada="1" nota="PV temporários"/><efeito dados="5" tipo="frio" porCirculo="5" aCada="1" nota="quem acertar você"/>ARMADURA DE AGATHYS
+1° nível de abjuração
+Tempo de Conjuração: 1 ação
+Alcance: Pessoal
+Componentes: V, S, M (um copo de água)
+Duração: 1 hora
+Uma força mágica protetora envolve você, manifestando-se como uma geada espectral que cobre você e seu equipamento. Você ganha 5 pontos de vida temporários pela duração. Se uma criatura acertar você com um ataque corpo a corpo enquanto tiver esses pontos de vida, ela sofre 5 de dano de frio.
+Em Círculos Superiores:
+Quando você conjura esta magia usando um espaço de magia de 2º círculo ou superior, tanto os pontos de vida temporários quanto o dano de frio aumentam em 5 para cada círculo acima do 1º.
+Dados: 5 PV temporários (+5 por círculo acima do 1º) · 5 de dano de frio (+5 por círculo acima do 1º; quem acertar você)</magia>
+    <magia nome="Curar Ferimentos" nivel="1" tempo="1 ação" alcance="Toque" componentes="V, S" duracao="Instantânea" ataque="Sem ataque" resistencia="Nenhum"><efeito dados="1d8" cura="1" modificador="1" porCirculo="1d8" aCada="1"/>CURAR FERIMENTOS
+1° nível de evocação
+Tempo de Conjuração: 1 ação
+Alcance: Toque
+Componentes: V, S
+Duração: Instantânea
+Uma criatura que você tocar recupera um número de pontos de vida igual a 1d8 + seu modificador de habilidade de conjuração. Esta magia não tem efeito sobre mortos-vivos ou constructos.
+Em Níveis Superiores: Quando você conjura esta magia usando um espaço de magia de 2º nível ou superior, a cura aumenta em 1d8 para cada nível de espaço acima do 1º.
+Dados: 1d8 de cura + modificador de conjuração (+1d8 por círculo acima do 1º)</magia>
+    <magia nome="Sono" nivel="1" tempo="1 ação" alcance="27 metros" componentes="V, S, M" duracao="1 minuto" ataque="Sem ataque" resistencia="Nenhum"><efeito dados="5d8" tipo="pv afetados" porCirculo="2d8" aCada="1"/>SONO
+1° nível de encantamento
+Tempo de Conjuração: 1 ação
+Alcance: 27 metros
+Componentes: V, S, M
+Duração: 1 minuto
+Esta magia faz as criaturas caírem em um sono mágico. Role 5d8; o total é quantos pontos de vida de criaturas esta magia pode afetar. As criaturas a até 6 metros de um ponto que você escolher dentro do alcance são afetadas em ordem crescente de seus pontos de vida atuais (ignorando criaturas inconscientes).
+Começando pela criatura que tiver menos pontos de vida atuais, cada criatura afetada por esta magia fica inconsciente até a magia terminar, o adormecido sofrer dano ou alguém usar uma ação para sacudi-lo ou estapeá-lo até acordar. Subtraia os pontos de vida de cada criatura do total antes de passar para a criatura com a próxima menor quantidade de pontos de vida. Os pontos de vida de uma criatura devem ser iguais ou menores que o total restante para que essa criatura seja afetada.
+Mortos-vivos e criaturas imunes a ficarem enfeitiçadas não são afetados por esta magia.
+Em Níveis Superiores: Quando você conjura esta magia usando um espaço de magia de 2º nível ou superior, role 2d8 adicionais para cada nível de espaço acima do 1º.
+Dados: 5d8 PV afetados (+2d8 por círculo acima do 1º)</magia>
+    <magia nome="Bola de Fogo" nivel="3" tempo="1 ação" alcance="45 metros" componentes="V, S, M" duracao="Instantânea" ataque="Sem ataque" resistencia="Destreza"><efeito dados="8d6" tipo="fogo" porCirculo="1d6" aCada="1"/>BOLA DE FOGO
+3° nível de evocação
+Tempo de Conjuração: 1 ação
+Alcance: 45 metros
+Componentes: V, S, M
+Duração: Instantânea
+Um raio brilhante sai do seu dedo indicador em direção a um ponto à sua escolha dentro do alcance e então desabrocha, com um rugido baixo, em uma explosão de chamas. Cada criatura em uma esfera de 6 metros de raio centrada nesse ponto deve fazer um teste de resistência de Destreza. Um alvo sofre 8d6 de dano de fogo se falhar no teste, ou metade desse dano se for bem-sucedido.
+O fogo se espalha ao redor de esquinas. Ele incendeia objetos inflamáveis na área que não estejam sendo vestidos ou carregados.
+Em Níveis Superiores: Quando você conjura esta magia usando um espaço de magia de 4º nível ou superior, o dano aumenta em 1d6 para cada nível de espaço acima do 3º.
+Dados: 8d6 de dano de fogo (+1d6 por círculo acima do 3º)</magia>
+    <magia nome="Coluna de Chamas" nivel="5" tempo="1 ação" alcance="18 metros" componentes="V, S, M" duracao="Instantânea" ataque="Sem ataque" resistencia="Destreza"><efeito dados="4d6" tipo="fogo" porCirculo="1d6" aCada="1"/><efeito dados="4d6" tipo="radiante"/>COLUNA DE CHAMAS
+5° nível de evocação
+Tempo de Conjuração: 1 ação
+Alcance: 18 metros
+Componentes: V, S, M
+Duração: Instantânea
+Uma coluna vertical de fogo divino desce rugindo dos céus em um local que você especificar. Cada criatura em um cilindro de 3 metros de raio e 12 metros de altura centrado em um ponto dentro do alcance deve fazer um teste de resistência de Destreza. Uma criatura sofre 4d6 de dano de fogo e 4d6 de dano radiante se falhar no teste, ou metade desse dano se for bem-sucedida.
+Em Níveis Superiores: Quando você conjura esta magia usando um espaço de magia de 6º nível ou superior, o dano de fogo ou o dano radiante (à sua escolha) aumenta em 1d6 para cada nível de espaço acima do 5º.
+Dados: 4d6 de dano de fogo (+1d6 por círculo acima do 5º) · 4d6 de dano radiante</magia>
+  </conjuracao>
+  <textos>
+    <texto nome="idiomas">Comum</texto>
+    <texto nome="raca">r</texto>
+    <texto nome="classe">°PROFICIÊNCIAS°
+p
+
+°CARACTERÍSTICAS DE CLASSE°
+c</texto>
+    <texto nome="anotacoes">linha 1
+linha "2"</texto>
+  </textos>
+  <criador>{"nome":"Teste &amp; Cia","jogador":"J","classe":"Mago","subclasse":"Evocação","nivel":9,"raca":"Croaxar","antecedente":"Sábio","alinhamento":"","xp":6500,"atributos":{"for":8,"des":14,"con":14,"int":17,"sab":12,"car":16},"salvaguardas":{"for":false,"des":false,"con":false,"int":true,"sab":true,"car":false},"pericias":{"Acrobacia":0,"Adestrar Animais":0,"Arcanismo":1,"Atletismo":0,"Atuação":0,"Enganação":0,"Furtividade":0,"História":0,"Intimidação":0,"Intuição":0,"Investigação":0,"Medicina":0,"Natureza":0,"Percepção":0,"Persuasão":0,"Prestidigitação":0,"Religião":0,"Sobrevivência":0},"ca":12,"deslocamento":"9 m","pvMax":27,"pvAtual":27,"pvTemp":0,"dadosVida":"4d10 + 5d6","inspiracao":false,"habConjuracao":"int","ataques":"Adaga: +5 para acertar, 1d4+2 perfurante — Acuidade","magias":"","grimorio":{"conhecidas":["Bola de Fogo","Raio de Fogo","Curar Ferimentos","Sono","Coluna de Chamas","Armadura de Agathys"],"preparadas":[],"extras":[]},"equipamento":"","moedas":{"pc":0,"pp":0,"pe":0,"po":10,"pl":0},"proficiencias":"p","idiomas":"Comum","caracRaca":"r","caracClasse":"c","caracTalentos":"","caracteristicas":"","livroExtra":"","tracosPersonalidade":"","ideais":"","vinculos":"","defeitos":"","idade":"","altura":"","peso":"","aparencia":"","historia":"","notas":"linha 1\nlinha \"2\"","espacosGastos":{"1":1},"espacos":[4,3,2,0,0,0,0,0,0],"multiclasses":[{"classeId":"guerreiro","nome":"Guerreiro","nivel":3,"subclasseId":"mestre-batalha","subclasse":"x"},{"classeId":"paladino","nome":"Paladino","nivel":1}],"dadosVidaGastos":{"6":1,"10":3},"recursosGastos":{"Sentido Divino":2,"Surto de Ação":1},"salvaguardasBonus":{"con":2}}</criador>
+</fichaAedrim>

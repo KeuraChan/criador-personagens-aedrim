@@ -271,7 +271,13 @@ function common.rolaMagia(node, modo, args, chat)
 	-- Danos e curas da magia: uma rolagem por linha, cada uma depois da anterior
 	local danos = args.danos or (args.dano ~= "nao" and {{rolagem = args.danoRolagem, texto = Locale.lang("DnD5e.spells.damage")}} or {});
 	local function rolaDanos(i)
-		if danos[i] then chat:rolarDados(danos[i].rolagem, danos[i].texto, function() rolaDanos(i + 1); end); end;
+		if not danos[i] then return; end;
+		if tonumber(danos[i].rolagem) then -- valor fixo, sem dados ("70 PV"): não há o que rolar
+			chat:enviarAcao(danos[i].texto .. ": " .. math.floor(tonumber(danos[i].rolagem)));
+			rolaDanos(i + 1);
+			return;
+		end;
+		chat:rolarDados(danos[i].rolagem, danos[i].texto, function() rolaDanos(i + 1); end);
 	end;
 
 	-- Acerto

@@ -290,6 +290,7 @@ header,.passos{animation:surgir .6s ease both}
 .esp-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;margin-bottom:8px}
 .esp-grade .it.esp{border:1px solid var(--line);border-radius:8px;padding:4px 8px;border-top:1px solid var(--line);flex-wrap:wrap;gap:6px}
 .esp-grade .ec{width:auto}
+.recursos .esp-grade{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 /* Loja: filtros em linha e tabela com cabeçalho fixo e rolagem */
 .loja-filtros{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
 .lf-pag{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-weight:400}

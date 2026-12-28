@@ -1572,7 +1572,8 @@ function calcFicha(f) {
   const pb = prof(Number(f.nivel) || 1);
   const atributos = ATR.map(a => ({ id: a.id, nome: a.nome, valor: Number(f.atributos[a.id]) || 0, modTxt: sinal(mod(Number(f.atributos[a.id]) || 0)) }));
   const mm = id => mod(Number(f.atributos[id]) || 0);
-  const salvaguardas = ATR.map(a => ({ id: a.id, nome: a.nome, prof: !!f.salvaguardas[a.id], totalTxt: sinal(mm(a.id) + (f.salvaguardas[a.id] ? pb : 0)) }));
+  const salvaguardas = ATR.map(a => ({ id: a.id, nome: a.nome, prof: !!f.salvaguardas[a.id], bonus: f.salvaguardasBonus?.[a.id],
+    totalTxt: sinal(mm(a.id) + (f.salvaguardas[a.id] ? pb : 0) + (Number(f.salvaguardasBonus?.[a.id]) || 0)) })); // bonus: valor avulso só desta salvaguarda
   const pericias = window.PERICIAS.map(p => {
     // bonus: valor avulso só desta perícia (item, talento...); undefined = nunca preenchido
     const n = Number(f.pericias[p.nome]) || 0, bonus = f.periciasBonus?.[p.nome], total = mm(p.attr) + Math.floor(n * pb) + (Number(bonus) || 0);
@@ -1584,6 +1585,7 @@ function calcFicha(f) {
     pb, profTxt: sinal(pb), atributos, salvaguardas, pericias, iniciativa: sinal(mm('des')),
     percepcaoPassiva: 10 + perc.total,
     grimorio: textoGrimorio(f),
+    recursos: [...dadosVidaDaFicha(f).map(x => ({ nome: 'Dados de vida d' + x.dado, max: x.total, gastos: x.gastos })), ...recursosDaFicha(f)].map(q => `${q.nome}: ${q.max - q.gastos} de ${q.max}`).join('   '),
     espacos: espacosDaFicha(f).map((q, i) => q ? `${i + 1}º: ${q}${(f.espacosGastos || {})[i + 1] ? ' (' + f.espacosGastos[i + 1] + ' gastos)' : ''}` : '').filter(Boolean).join('   '),
     conjuracao: h ? `Habilidade: ${ATR_NOME[h]} · CD ${8 + pb + mm(h)} · Ataque ${sinal(pb + mm(h))}` : '',
     cdMagia: h ? String(8 + pb + mm(h)) : '—', ataqueMagia: h ? sinal(pb + mm(h)) : '—'
@@ -1654,7 +1656,7 @@ function telaFicha() {
             <div class="caixinha"><label>Proficiência</label><b data-k="pb" style="font-size:20px">${k.profTxt}</b></div>
             <div class="caixinha"><label for="f-insp">Inspiração</label><input id="f-insp" type="checkbox" data-fb="inspiracao" ${f.inspiracao ? 'checked' : ''} style="width:24px;min-height:24px;margin:8px auto 0;display:block;accent-color:var(--acc)"></div>
           </div>
-          <div class="lista"><h4>Salvaguardas</h4>${k.salvaguardas.map(s => `<div class="it"><input type="checkbox" data-salv="${s.id}" ${s.prof ? 'checked' : ''} aria-label="Proficiente em ${s.nome}"><span class="n" data-st="${s.id}">${s.totalTxt}</span>${s.nome}</div>`).join('')}</div>
+          <div class="lista"><h4>Salvaguardas</h4>${k.salvaguardas.map(s => `<div class="it"><input type="checkbox" data-salv="${s.id}" ${s.prof ? 'checked' : ''} aria-label="Proficiente em ${s.nome}"><span class="n" data-st="${s.id}">${s.totalTxt}</span>${s.nome}<input class="per-bonus" type="number" data-salvb="${s.id}" value="${Number(s.bonus) || ''}" placeholder="+0" title="Bônus só desta salvaguarda" aria-label="Bônus na salvaguarda de ${s.nome}"></div>`).join('')}</div>
           <div class="lista"><h4>Perícias</h4>${k.pericias.map(p => `<div class="it"><select data-per="${esc(p.nome)}" aria-label="Proficiência em ${esc(p.nome)}"><option value="0" ${p.nivel === 0 ? 'selected' : ''}>—</option><option value="0.5" ${p.nivel === 0.5 ? 'selected' : ''}>Meia</option><option value="1" ${p.nivel === 1 ? 'selected' : ''}>Prof.</option><option value="2" ${p.nivel === 2 ? 'selected' : ''}>Esp.</option></select><span class="n" data-sk="${esc(p.nome)}">${p.totalTxt}</span>${esc(p.nome)} <span class="a">(${p.attrAbrev})</span><input class="per-bonus" type="number" data-perb="${esc(p.nome)}" value="${Number(p.bonus) || ''}" placeholder="+0" title="Bônus só desta perícia" aria-label="Bônus em ${esc(p.nome)}"></div>`).join('')}</div>
         </div>
         <div class="col3">
@@ -1671,6 +1673,7 @@ function telaFicha() {
            em vez de virar uma tira estreita e comprida na terceira coluna. -->
       <div class="anot-magias">
         <div class="anot">
+          ${recursosHTML(f)}
           ${notaHTML('magias', 'Recursos da classe e anotações', 140)}
           ${notaHTML('notas', 'Notas', 100)}
         </div>
@@ -1801,7 +1804,75 @@ function espacosHTML(f) {
     <div class="esp-grade">${linhas.map(({ c, q }) => `<div class="it esp"><span class="ec">${c}º</span>
       <input type="number" min="0" max="9" id="esp-${c}" data-esp="${c}" value="${q}" aria-label="Total de espaços de ${c}º círculo">
       <span class="caixas" data-livre>${Array.from({ length: q }, (_, j) => `<input type="checkbox" data-slot="${c}" ${j < (Number(g[c]) || 0) ? 'checked' : ''} aria-label="Espaço ${j + 1} de ${c}º círculo gasto">`).join('')}</span></div>`).join('')}${pacto}</div>
-    <div data-livre><button type="button" class="btn mini" id="descanso">Recuperar espaços (descanso longo)</button></div></div>`;
+    </div>`;
+}
+// ===================== dados de vida e recursos de classe =====================
+// A ficha guarda só o que muda na mesa: dadosVidaGastos { 10: 2 }, recursosGastos { 'Fúria': 1 }, recursosExtra (usos a mais que o
+// jogador deu a um recurso no Firecast) e recursosProprios (contadores criados por ele lá). O resto js/recursos.js calcula.
+/** Dados de vida por tipo: [{ dado, total, gastos }], do maior para o menor. */
+function dadosVidaDaFicha(f) {
+  const t = window.FichaFirecast.util.lerDados(f.dadosVida || textoDadosVida(f));
+  return Object.keys(t).sort((a, b) => b - a).map(d => ({ dado: d, total: t[d], gastos: Math.min(t[d], Number((f.dadosVidaGastos || {})[d]) || 0) }));
+}
+/** Recursos que as classes da ficha dão neste nível, sem os gastos. */
+function recursosCalculados(f) {
+  const pb = prof(Number(f.nivel) || 1), m = Object.fromEntries(ATR.map(a => [a.id, mod(Number(f.atributos[a.id]) || 10)]));
+  return window.Recursos.junta(classesDaFicha(f).map(x => comContextoDaFicha(f, () => {
+    E.classeId = x.c.id;
+    return window.Recursos.daClasse({ classe: x.c.id, nivel: x.nivel, mod: m, pb, daClasse: featuresClasse(x.c, x.nivel),
+      daSubclasse: x.sc && x.nivel >= x.c.nivelSub ? featuresSub(x.sc, x.nivel) : [] });
+  })));
+}
+/** Todos os recursos da ficha, com os gastos: os das classes e os que o jogador criou no Firecast. */
+function recursosDaFicha(f) {
+  const gastos = f.recursosGastos || {}, extra = f.recursosExtra || {};
+  const daClasse = recursosCalculados(f).map(q => ({ ...q, max: q.max + (Number(extra[q.nome]) || 0) }));
+  return daClasse.concat(arr(f.recursosProprios).filter(q => !daClasse.some(x => mesmoNome(x.nome, q.nome))).map(q => ({ ...q, proprio: true })))
+    .map(q => ({ ...q, gastos: Math.min(q.max, Number(gastos[q.nome]) || 0) }));
+}
+const mesmoNome = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+/** Guarda os recursos que vieram do Firecast. "proprio" só existe no XML da nossa ficha; no antigo não dá para saber. */
+function guardaRecursos(f, lista) {
+  const daClasse = recursosCalculados(f), temClasse = classesDaFicha(f).length > 0;
+  f.recursosGastos = {}; f.recursosExtra = {}; f.recursosProprios = [];
+  lista.forEach(q => {
+    const c = daClasse.find(x => mesmoNome(x.nome, q.nome));
+    if (!c && q.proprio === false && temClasse) return; // recurso do site que o personagem não tem mais
+    if (q.gastos) f.recursosGastos[c ? c.nome : q.nome] = q.gastos;
+    if (!c) f.recursosProprios.push({ nome: q.nome, max: q.max, curto: q.curto, longo: q.longo, dado: q.dado, texto: q.texto });
+    // Só o que passa da tabela é ajuste do jogador; a menos quer dizer que o atributo ou o nível subiu depois.
+    else if (q.max > c.max) f.recursosExtra[c.nome] = q.max - c.max;
+  });
+}
+/** Aplica um descanso na ficha: 'curto' ou 'longo'. */
+function descansar(f, qual) {
+  const longo = qual === 'longo', gastos = f.recursosGastos = f.recursosGastos || {};
+  recursosDaFicha(f).forEach(q => {
+    const regra = (longo && q.longo) || q.curto; if (!regra) return;
+    const resta = q.max - q.gastos, conta = t => String(t).split('+').reduce((s, p) => { const m = p.trim().match(/^(\d*)d(\d+)$/i); return s + (m ? Array.from({ length: Number(m[1]) || 1 }, () => rolarDado(Number(m[2]))).reduce((a, b) => a + b, 0) : Number(p) || 0); }, 0);
+    const novo = regra === 'tudo' || (longo && !q.longo) ? q.max : regra === 'metade' ? resta + Math.floor(q.max / 2) : regra === 'metade+' ? resta + Math.ceil(q.max / 2)
+      : regra[0] === '=' ? conta(regra.slice(1)) : resta + conta(regra);
+    gastos[q.nome] = q.max - Math.max(0, Math.min(q.max, novo));
+  });
+  if (f.pacto) f.pacto.gastos = 0;
+  arr(f.secundarias).forEach(s => { if (s.recarga === 'curto' || (longo && s.recarga !== 'nao')) s.gastos = 0; });
+  if (!longo) { if (pactoSoBruxo(f)) f.espacosGastos = {}; return; } // só Bruxo: todos os espaços são de pacto
+  f.espacosGastos = {}; f.pvAtual = Number(f.pvMax) || 0; f.pvTemp = 0;
+  // Livro do Jogador: volta metade do total de dados de vida (no mínimo 1), aqui começando pelos maiores.
+  const dv = dadosVidaDaFicha(f); let volta = Math.max(1, Math.floor(dv.reduce((t, x) => t + x.total, 0) / 2));
+  f.dadosVidaGastos = {};
+  dv.forEach(x => { const n = Math.min(x.gastos, volta); volta -= n; if (x.gastos - n) f.dadosVidaGastos[x.dado] = x.gastos - n; });
+}
+/** Quadro com uma bolinha por dado de vida e por uso de recurso (marcada = gasto) e os botões de descanso. */
+function recursosHTML(f) {
+  const caixas = (attr, chave, total, gastos, nome) => total > 12
+    ? `<span data-livre><input type="number" min="0" max="${total}" ${attr}n="${esc(chave)}" value="${gastos}" aria-label="${esc(nome)}: gastos"> <span class="nota">gastos de ${total}</span></span>`
+    : `<span class="caixas" data-livre>${Array.from({ length: total }, (_, j) => `<input type="checkbox" ${attr}="${esc(chave)}" ${j < gastos ? 'checked' : ''} aria-label="${esc(nome)}: ${j + 1}º gasto">`).join('')}</span>`;
+  const rec = recursosDaFicha(f), dv = dadosVidaDaFicha(f);
+  return `<div class="lista espacos recursos"><h4>Dados de vida e recursos</h4>
+    <div class="esp-grade">${dv.map(x => `<div class="it esp"><span class="ec">Dados de vida d${x.dado}</span>${caixas('data-dvg', x.dado, x.total, x.gastos, 'Dados de vida d' + x.dado)}</div>`).join('')}
+    ${rec.map(q => `<div class="it esp"><span class="ec">${esc(q.nome)}${q.texto ? ` <button type="button" class="info-mag" data-livre data-rec-info="${esc(q.nome)}" aria-label="Descrição de ${esc(q.nome)}" title="Descrição">i</button>` : ''}</span>${caixas('data-rec', q.nome, q.max, q.gastos, q.nome)}</div>`).join('')}</div>
+    <div data-livre><button type="button" class="btn mini" id="descanso-curto">Descanso curto</button> <button type="button" class="btn mini" id="descanso">Descanso longo</button></div></div>`;
 }
 /** A classe da ficha conjura magias (tem habilidade ou lista de magias)? */
 const conjuraPelaClasse = f => !!(f.habConjuracao || f.listaMagias);
@@ -1986,6 +2057,7 @@ function textoGrimorio(f) {
 function atualizarCalculos() {
   const k = calcFicha(E.ficha);
   const gEl = app.querySelector('.grim'); if (gEl) { const novo = seletorMagias(E.ficha); if (novo) gEl.outerHTML = novo; }
+  const rEl = app.querySelector('.recursos'); if (rEl) rEl.outerHTML = recursosHTML(E.ficha); // os usos dependem dos atributos
   k.atributos.forEach(a => { const el = app.querySelector(`[data-mod="${a.id}"]`); if (el) el.textContent = a.modTxt; });
   k.salvaguardas.forEach(s => { const el = app.querySelector(`[data-st="${s.id}"]`); if (el) el.textContent = s.totalTxt; });
   k.pericias.forEach(p => { const el = app.querySelector(`[data-sk="${CSS.escape(p.nome)}"]`); if (el) el.textContent = p.totalTxt; });
@@ -2077,7 +2149,7 @@ document.addEventListener('keydown', e => {
 // também por cima de outra janela aberta.
 function mostrarDescricaoMagia(nome) {
   const x = listaMagias().find(y => y.nome === nome) || listaMagias(true).find(y => y.nome === nome) || arr(E.ficha?.magiasExtras).find(y => y.nome === nome); if (!x) return false;
-  aviso(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'}${x.escola ? ' · ' + esc(x.escola) : ''}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(x.texto || 'Sem descrição.')}</p>`);
+  aviso(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'}${x.escola ? ' · ' + esc(x.escola) : ''}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(window.FichaFirecast.util.textoComDados(x) || 'Sem descrição.')}</p>`);
   return true;
 }
 let seguraTimer = 0, seguraAbriu = false;
@@ -2192,7 +2264,7 @@ function secundariasDaFicha(f) {
  * reimportação aqui recupere grimório, livro extra e ids de criação.
  */
 function xmlFirecast(f, formato = window.FichaFirecast) {
-  const calc = calcFicha(f), secundarias = secundariasDaFicha(f);
+  const calc = calcFicha(f), dv = dadosVidaDaFicha(f), secundarias = secundariasDaFicha(f);
   let magias = [];
   if (temMagias(f)) {
     const d = dadosGrimorio(f);
@@ -2207,7 +2279,8 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
   // Na Ficha de Aedrim o pacto tem lugar próprio: sai dos espaços comuns do Bruxo.
   const pacto = formato === window.FichaAedrim ? pactoDaFicha(f) : null, espacos = espacosDaFicha(f);
   if (pacto?.puro) espacos[pacto.nivel - 1] = 0;
-  return formato.exportar(f, calc, { magias, dv: dadoVidaFicha(f), espacos, pacto: pacto && { total: pacto.total, nivel: pacto.nivel, gastos: pacto.gastos }, gastos: f.espacosGastos || {}, defesas: defesasDaFicha(f), secundarias, ajustes: f.magiasAjustes, dadosCriador: f });
+  return formato.exportar(f, calc, { magias, dadosVida: Object.fromEntries(dv.map(x => [x.dado, x.total])), dadosVidaGastos: Object.fromEntries(dv.map(x => [x.dado, x.gastos])), recursos: recursosDaFicha(f),
+    espacos, pacto: pacto && { total: pacto.total, nivel: pacto.nivel, gastos: pacto.gastos }, gastos: f.espacosGastos || {}, defesas: defesasDaFicha(f), secundarias, ajustes: f.magiasAjustes, dadosCriador: f });
 }
 /**
  * Converte um XML do Firecast numa ficha do criador.
@@ -2216,8 +2289,9 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
  * Firecast vale, e o que o Firecast não conhece (grimório, livro extra) não se perde.
  */
 function fichaDeFirecast(doc, formato = window.FichaFirecast) {
-  const { ficha, magias, criador } = formato.importar(doc);
-  const JOGO = ['pacto', 'periciasBonus', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
+  const { ficha, magias, criador, versao } = formato.importar(doc);
+  const recursos = ficha.recursos; delete ficha.recursos; // guardados abaixo, com a classe já definida
+  const JOGO = ['pacto', 'periciasBonus', 'salvaguardasBonus', 'dadosVidaGastos', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
     'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
@@ -2227,6 +2301,7 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
     if (nivel) { f.espacos[nivel - 1] = total; if (gastos) f.espacosGastos[nivel] = gastos; }
     delete f.pacto;
   }
+  if (recursos) guardaRecursos(f, recursos);
   // Magias que o criador não conhece (escritas à mão no Firecast) ficam guardadas com a descrição do arquivo.
   const conhecidasAqui = new Set(listaMagias().map(x => x.nome));
   const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => ({ nome: m.nome, nivel: m.nivel, texto: m.texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, conc: m.conc, ritual: m.ritual, bruta: true }));
@@ -2235,9 +2310,11 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   if (magias.some(m => m.efeitos)) {
     f.magiasAjustes = {};
     const porNome = new Map([...listaMagias(), ...arr(f.magiasExtras)].map(x => [x.nome, x]));
+    const U = window.FichaFirecast.util, iguais = (a, b) => { const t = l => JSON.stringify(l.map(e => [e.dados, e.tipo, !!e.cura, !!e.modificador, e.porCirculo, e.aCada, e.nota || ''])); return t(a) === t(b); };
     magias.forEach(m => {
       const x = porNome.get(m.nome) || m, a = {};
-      if (JSON.stringify(m.efeitos) !== JSON.stringify(window.FichaFirecast.util.efeitosMagia(x.texto))) a.efeitos = m.efeitos;
+      // Na versão 3 os dados vinham só da leitura do texto: o que bate com ela não é ajuste do jogador.
+      if (!iguais(m.efeitos, U.efeitosDaMagia(x)) && !(versao < 4 && iguais(m.efeitos, U.efeitosMagia(x.texto)))) a.efeitos = m.efeitos;
       if (m.ritual !== undefined && m.ritual !== !!x.ritual) a.ritual = m.ritual;
       if (m.conc !== undefined && m.conc !== !!pedeConcentracao(x)) a.conc = m.conc;
       if (Object.keys(a).length) f.magiasAjustes[m.nome] = a;
@@ -2728,7 +2805,7 @@ document.addEventListener('click', ev => {
   else if (t.id === 'mag-add' || t.id === 'mag-ver' || t.dataset.magVer !== undefined) {
     const nome = t.dataset.magVer !== undefined ? t.dataset.magVer : $('#mag-sel').value;
     const x = listaMagias().find(y => y.nome === nome); if (!x) return;
-    if (t.id !== 'mag-add') { modal(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'} · ${esc(x.escola)}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(x.texto)}</p>`); return; }
+    if (t.id !== 'mag-add') { modal(x.nome, `<p class="nota">${x.nivel ? x.nivel + 'º círculo' : 'Truque'} · ${esc(x.escola)}${x.ritual ? ' (ritual)' : ''}${x.tempo ? ' · ' + esc(x.tempo) + ' · ' + esc(x.alcance) + ' · ' + esc(x.comp) + ' · ' + esc(x.dur) : ''}${x.origem ? ' · ' + esc(x.origem) : ''}</p><p style="white-space:pre-line">${esc(window.FichaFirecast.util.textoComDados(x))}</p>`); return; }
     const g = grim(E.ficha); if (!g.conhecidas.includes(x.nome)) g.conhecidas.push(x.nome);
     salvar(); render(true); return;
   }
@@ -2761,7 +2838,11 @@ document.addEventListener('click', ev => {
     return;
   }
   else if (t.id === 'nova') { modal('Começar uma nova ficha?', '<p>A ficha atual fica guardada só se você exportá-la antes (XML ou PDF).</p><button type="button" class="btn pri" id="confirma-nova">Começar do zero</button>'); return; }
-  else if (t.id === 'descanso') { E.ficha.espacosGastos = {}; if (E.ficha.pacto) E.ficha.pacto.gastos = 0; arr(E.ficha.secundarias).forEach(s => { if (s.recarga !== 'nao') s.gastos = 0; }); salvar(); render(true); status('Espaços de magia recuperados.'); return; }
+  else if (t.id === 'descanso' || t.id === 'descanso-curto') {
+    const longo = t.id === 'descanso'; descansar(E.ficha, longo ? 'longo' : 'curto'); salvar(); render(true);
+    status(longo ? 'Descanso longo: PV, espaços de magia, recursos e metade dos dados de vida recuperados.' : 'Descanso curto: recursos recuperados. Marque os dados de vida que gastou.'); return;
+  }
+  else if (t.dataset.recInfo !== undefined) { const q = recursosDaFicha(E.ficha).find(x => x.nome === t.dataset.recInfo); if (q) aviso(q.nome, `<p style="white-space:pre-line">${esc(q.texto)}</p>`); return; }
   else if (t.id === 'travar') { E.travada = E.travada === false; salvar(); return render(); }
   else if (t.id === 'lvlup') { LVL = novoLvl(); abrirLvl(); return; }
   else if (t.dataset.nova !== undefined) {
@@ -2853,6 +2934,13 @@ document.addEventListener('change', ev => {
     g[d.slot] = app.querySelectorAll(`[data-slot="${d.slot}"]:checked`).length;
     salvar(); return;
   }
+  else if (d.dvg !== undefined || d.dvgn !== undefined || d.rec !== undefined || d.recn !== undefined) {
+    // Bolinhas (ou o número, nos recursos grandes) de dados de vida e recursos: guarda quantos foram gastos.
+    const dv = d.dvg ?? d.dvgn, chave = dv ?? d.rec ?? d.recn, campo = dv !== undefined ? 'dadosVidaGastos' : 'recursosGastos', bolinha = t.type === 'checkbox';
+    const n = bolinha ? app.querySelectorAll(`[data-${d.dvg !== undefined ? 'dvg' : 'rec'}="${CSS.escape(chave)}"]:checked`).length : Math.max(0, Math.min(Number(t.max), Math.trunc(Number(t.value)) || 0));
+    (E.ficha[campo] = E.ficha[campo] || {})[chave] = n;
+    salvar(); return;
+  }
   else if (d.esp !== undefined) { const e = espacosDaFicha(E.ficha); e[Number(d.esp) - 1] = Math.max(0, Math.min(9, Number(t.value) || 0)); E.ficha.espacos = e; }
   else if (d.magPrep !== undefined) { const g = grim(E.ficha); g.preparadas = t.checked ? [...new Set([...g.preparadas, d.magPrep])] : g.preparadas.filter(y => y !== d.magPrep); }
   else if (E.passo === 'ficha') { fichaInput(t); return; }
@@ -2877,6 +2965,7 @@ function fichaInput(t) {
   else if (d.fb) f[d.fb] = t.checked;
   else if (d.atr) f.atributos[d.atr] = Number(t.value);
   else if (d.salv) f.salvaguardas[d.salv] = t.checked;
+  else if (d.salvb) (f.salvaguardasBonus = f.salvaguardasBonus || {})[d.salvb] = Math.trunc(Number(t.value)) || 0;
   else if (d.per) f.pericias[d.per] = Number(t.value);
   else if (d.perb) (f.periciasBonus = f.periciasBonus || {})[d.perb] = Math.trunc(Number(t.value)) || 0;
   else if (d.moeda) f.moedas[d.moeda] = Number(t.value);

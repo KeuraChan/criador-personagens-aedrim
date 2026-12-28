@@ -5,7 +5,8 @@
   campo da ficha e valem para os dois sentidos: para um campo novo, basta uma linha aqui e uma no site.
   A versão 2 do formato acrescentou <armaduras>, <secundaria>, o bônus das perícias e, nas magias, "origem" e "concentra".
   A versão 3 trocou "dano" por uma linha <efeito> para cada dano ou cura e acrescentou "ritual".
-  Arquivos das versões 1 e 2 continuam valendo: o que falta neles fica como está na ficha.
+  A versão 4 acrescentou <recursos>, dadosVidaGastos, o bônus das salvaguardas e "nota" nos efeitos.
+  Arquivos das versões 1 a 3 continuam valendo: o que falta neles fica como está na ficha.
   A importação só mexe nos campos do XML; o resto da ficha (retrato, aliados, contadores...) fica.
 ]]
 require("firecast.lua");
@@ -38,7 +39,10 @@ local MAGIA = {
 	{"nome", "nome"}, {"tempo", "tempoDeFormulacao"}, {"alcance", "alcance"}, {"componentes", "componentes"}, {"duracao", "duracao"},
 	{"ataque", "ataque"}, {"resistencia", "resistencia"}
 };
-local EFEITO = {{"dados", "dados"}, {"tipo", "tipo"}, {"porCirculo", "extra"}, {"aCada", "cada"}};
+local EFEITO = {{"dados", "dados"}, {"tipo", "tipo"}, {"porCirculo", "extra"}, {"aCada", "cada"}, {"nota", "nota"}};
+-- Recarga dos recursos: código do XML → opção do contador. Os outros códigos levam um valor: "4" ou "1d4" soma, "=1" passa a ser.
+local CURTO, LONGO = "resetsDescanso Curto", "resetsDescanso Longo";
+local RECARGA = {tudo = "Completa", metade = "Recupera Metade (⌄)", ["metade+"] = "Recupera Metade (⌃)"};
 local SECUNDARIA = {{"id", "id"}, {"nome", "nome"}, {"habilidade", "habilidade"}, {"cdExtra", "cdExtra"}, {"ataqueExtra", "ataqueExtra"}};
 -- ca: a CA da armadura (16), o bônus do escudo e de outras defesas (+2) ou o atributo que soma (CON, SAB)
 -- usos da conjuração secundária: só mudam na ficha quando vêm no arquivo
@@ -58,6 +62,8 @@ local ATRIBUTOS = {
 local DEFESA_SITE = "Defesa calculada no criador"; -- item que leva a CA do site para a lista de armaduras
 
 M.DEFESA_SITE = DEFESA_SITE;
+--- O contador é de dados de vida? Vale para "Dados de Vida", "Dado de vida" e "Dados de Vida d10".
+function M.ehDadoDeVida(nome) return tostring(nome or ""):lower():find("^dados? de vida") ~= nil; end;
 
 local function vazio(v) return v == nil or v == ""; end;
 local function num(v) return tonumber((tostring(v or ""):gsub(",", "."))) or 0; end;
@@ -163,21 +169,70 @@ local function importaCA(sheet, ca, modDes, manterJogo, armaduras)
 	Aedrim.somaDefesas(sheet);
 end;
 
-local function importaDadosDeVida(sheet)
-	local total, dado = 0, nil;
-	for q, d in tostring(sheet.DadosDeVida or ""):gmatch("(%d+)[dD](%d+)") do total = total + int(q); dado = dado or d; end;
-	if total == 0 then return; end;
-	local contadores, c = no(sheet, "contadores"), nil;
+local function importaDadosDeVida(sheet, gastos)
+	local porDado = {};
+	for q, d in tostring(gastos or ""):gmatch("(%d+)[dD](%d+)") do porDado[d] = q; end;
+	for d in tostring(sheet.DadosDeVida or ""):gmatch("[dD](%d+)") do no(sheet, "dadosVidaGastos")["d" .. d] = porDado[d] or "0"; end;
+end;
+
+--- Recursos da aba Combate. Os que o site calcula ficam marcados com doSite (o nome no site), para saber quais tirar quando
+--- o personagem muda de classe; os que o jogador criou só mudam numa importação nova.
+local function importaRecursos(sheet, bloco, manterJogo)
+	if bloco == nil then return; end; -- arquivo de antes da versão 4
+	local contadores, vieram = no(sheet, "contadores"), {};
+	local function recarga(c, campo, codigo)
+		codigo = codigo or "";
+		c[campo .. "2"] = nil;
+		if codigo == "" then c[campo] = "Não Muda";
+		elseif RECARGA[codigo] then c[campo] = RECARGA[codigo];
+		else
+			c[campo] = codigo:sub(1, 1) == "=" and "Muda para" or "Muda em";
+			c[campo .. "2"] = codigo:gsub("^=", "");
+		end;
+	end;
+	for _, e in ipairs(filhos(bloco, "recurso")) do
+		local nome, proprio, c = atr(e, "nome") or "Recurso", atr(e, "proprio") == "1", nil;
+		for _, x in ipairs(NDB.getChildNodes(contadores)) do
+			if c == nil and (x.doSite == nome or tostring(x.name or ""):lower() == nome:lower()) then c = x; end;
+		end;
+		if not (proprio and c and manterJogo) then
+			if c == nil then c = NDB.createChildNode(contadores, "item"); c.name = nome; c.barColor = "red"; end;
+			local max = int(atr(e, "max"));
+			local resta = math.max(0, max - int(atr(e, "gastos")));
+			c.doSite = not proprio and nome or nil;
+			c.rolagem = atr(e, "rolar"); c.descricao = texto(e);
+			recarga(c, CURTO, atr(e, "curto")); recarga(c, LONGO, atr(e, "longo"));
+			c.valPrev = resta; c.valMax = max; c.valCur = resta; -- valPrev antes: importar não avisa no chat
+		end;
+		vieram[c] = true; vieram[nome] = true;
+	end;
 	for _, x in ipairs(NDB.getChildNodes(contadores)) do
-		if tostring(x.name or ""):lower():find("^dados? de vida") then c = x; end;
+		if not vazio(x.doSite) and not vieram[x.doSite] then NDB.deleteNode(x); end;
 	end;
-	if c == nil then
-		c = NDB.createChildNode(contadores, "item");
-		c.name = "Dados de Vida"; c.barColor = "red"; c.selectedResetTime = "Descanso Longo"; c.selectedResetVal = "Recupera Metade (⌄)";
-		c["resetsDescanso Curto"] = "Não Muda"; c["resetsDescanso Longo"] = "Recupera Metade (⌄)";
+end;
+
+--- As linhas de dano como um texto só, para saber depois se o jogador mexeu nelas.
+local function assinatura(magia)
+	local r = {};
+	for _, e in ipairs(NDB.getChildNodes(magia.efeitos)) do
+		r[#r + 1] = table.concat({tostring(e.dados or ""), tostring(e.tipo or ""), tostring(e.cura == true), tostring(e.soma == true), tostring(e.extra or ""), tostring(e.cada or ""), tostring(e.nota or "")}, "|");
 	end;
-	c.valMax = total; c.valCur = total;
-	c.rolagem = "1d" .. dado .. sinal(int(sheet.atributos.modconstituicao));
+	return table.concat(r, "/");
+end;
+--- Ao atualizar, as linhas de dano da ficha podem dar lugar às do arquivo? Sim, se ainda são as que o site mandou.
+--- Nas magias de antes da 1.8.0 não há como saber: só se o arquivo não perde nada do que está escrito nelas.
+local function podeTrocarEfeitos(magia, novos)
+	if magia.efeitosProntos ~= true then return true; end;
+	if not vazio(magia.efeitosDoSite) then return assinatura(magia) == magia.efeitosDoSite; end;
+	local linhas = NDB.getChildNodes(magia.efeitos);
+	if #linhas == 0 or #linhas > #novos then return false; end;
+	for i, e in ipairs(linhas) do
+		local x = novos[i];
+		local mesmoTipo = vazio(e.tipo) or e.tipo == "nenhum" or e.tipo == atr(x, "tipo") or e.cura == true;
+		if (not vazio(e.dados) and e.dados ~= atr(x, "dados")) or not mesmoTipo or (e.cura == true) ~= (atr(x, "cura") == "1")
+			or (e.soma == true and atr(x, "modificador") ~= "1") or (not vazio(e.extra) and (e.extra ~= atr(x, "porCirculo") or tostring(e.cada or "1") ~= atr(x, "aCada"))) then return false; end;
+	end;
+	return true;
 end;
 
 --- Lê o XML para a ficha. Só começa a mexer nela depois que o arquivo inteiro foi interpretado.
@@ -189,7 +244,6 @@ function M.importa(sheet, xml, manterJogo)
 	local personagem, combate, conj = filho(raiz, "personagem"), filho(raiz, "combate"), filho(raiz, "conjuracao");
 	for _, p in ipairs(PERSONAGEM) do grava(sheet, p[2], atr(personagem, p[1])); end;
 	for _, p in ipairs(COMBATE) do grava(sheet, p[2], atr(combate, p[1])); end;
-	sheet.DadosDeVidaTotal = sheet.DadosDeVida;
 	sheet.inspiracao = atr(combate, "inspiracao"); -- "1" ou vazio
 	sheet.concentracao = nil;
 	sheet.testesContraMorte = nil;
@@ -203,13 +257,18 @@ function M.importa(sheet, xml, manterJogo)
 		niveis[id] = num(atr(p, "nivel"));
 		if bonus then pericias["extra" .. id] = int(bonus) ~= 0 and sinal(int(bonus)) or nil; end;
 	end;
+	for _, e in ipairs(filhos(filho(raiz, "salvaguardas"), "salvaguarda")) do
+		for _, a in ipairs(ATRIBUTOS) do
+			if a[1] == atr(e, "id") then resist["extra" .. a[2]] = int(atr(e, "bonus")) ~= 0 and sinal(int(atr(e, "bonus"))) or nil; end;
+		end;
+	end;
 	local prof = int(sheet.bonusProficiencia);
 	for _, a in ipairs(ATRIBUTOS) do
 		local id, campo = a[1], a[2];
 		local valor = int(atr(filho(raiz, "atributos"), id) or 10);
 		local mod = valor // 2 - 5;
 		local tem = proficientes:find(" " .. id .. " ", 1, true) ~= nil;
-		local salva = mod + (tem and prof or 0) + int(sheet.bonusResistencias);
+		local salva = mod + (tem and prof or 0) + int(resist["extra" .. campo]);
 		resist[campo] = tem and 1 or 0; resist["bonus" .. campo] = salva; resist["bonus" .. campo .. "str"] = sinal(salva);
 		for _, p in ipairs(a[3]) do
 			local n = niveis[p] or 0;
@@ -220,7 +279,8 @@ function M.importa(sheet, xml, manterJogo)
 		atributos[campo] = valor; atributos["mod" .. campo] = mod; atributos["mod" .. campo .. "str"] = sinal(mod);
 	end;
 	importaCA(sheet, int(atr(combate, "ca") or 10), int(atributos.moddestreza), manterJogo, filhos(filho(raiz, "armaduras"), "defesa"));
-	importaDadosDeVida(sheet);
+	importaDadosDeVida(sheet, atr(combate, "dadosVidaGastos"));
+	importaRecursos(sheet, filho(raiz, "recursos"), manterJogo);
 
 	local moedas = filho(raiz, "moedas");
 	for _, k in ipairs(MOEDAS) do no(no(sheet, "equipamento"), "dinheiro")[k] = atr(moedas, k); end;
@@ -261,17 +321,19 @@ function M.importa(sheet, xml, manterJogo)
 			item.descricao = texto(el);
 			-- Ao atualizar, as linhas de dano já montadas aqui ficam; numa importação nova, vale o arquivo.
 			local linhas = NDB.getChildNodes(item.efeitos);
-			if not (manterJogo and item.efeitosProntos == true) then
+			local novos = filhos(el, "efeito");
+			if not manterJogo or (versao >= 4 and podeTrocarEfeitos(item, novos)) or (versao < 4 and item.efeitosProntos ~= true) then
 				for _, e in ipairs(linhas) do NDB.deleteNode(e); end;
 				item.efeitosProntos = nil; item.damageType = nil;
 				item.damageValue = atr(el, "dano"); item.dadosExtra = atr(el, "dadosExtra"); item.dadosCada = atr(el, "dadosCada"); -- versão 2
-				for _, x in ipairs(filhos(el, "efeito")) do
+				for _, x in ipairs(novos) do
 					local e = NDB.createChildNode(no(item, "efeitos"), "item");
 					for _, p in ipairs(EFEITO) do grava(e, p[2], atr(x, p[1])); end;
 					e.tipo = e.tipo or "nenhum"; e.cada = e.cada or "1";
 					e.cura = atr(x, "cura") == "1" or nil; e.soma = atr(x, "modificador") == "1" or nil;
 				end;
 				if versao >= 3 then item.efeitosProntos = true; end;
+				item.efeitosDoSite = versao >= 4 and #novos > 0 and assinatura(item) or nil;
 			end;
 			if atr(el, "ritual") then item.ritual = atr(el, "ritual"); end;
 			if atr(el, "concentra") then item.concentra = atr(el, "concentra"); end;
@@ -333,20 +395,29 @@ function M.exporta(sheet)
 	table.insert(personagem, {"xp", tostring(le(sheet, {"experiencia", "valor"}) or ""):match("^%s*(%d+)") or "0"});
 	local combate = pares(sheet, COMBATE);
 	table.insert(combate, 1, {"ca", sheet.CA});
+	local gastos = {};
+	for d in tostring(sheet.DadosDeVida or ""):gmatch("[dD](%d+)") do
+		local n = int(le(sheet, {"dadosVidaGastos", "d" .. d}));
+		if n > 0 then gastos[#gastos + 1] = n .. "d" .. d; end;
+	end;
+	table.insert(combate, {"dadosVidaGastos", #gastos > 0 and table.concat(gastos, " + ") or "0"});
 	local insp = sheet.inspiracao;
 	table.insert(combate, {"inspiracao", not (vazio(insp) or insp == false or insp == "0" or insp == 0 or insp == "False") and "1" or nil});
 
-	local atributos, proficientes, pericias = {}, {}, {};
+	local atributos, proficientes, pericias, salvaguardas = {}, {}, {}, {};
+	local doSite = not vazio(le(sheet, {"criadorAedrim", "dados"}));
 	for _, a in ipairs(ATRIBUTOS) do
 		table.insert(atributos, {a[1], le(sheet, {"atributos", a[2]})});
 		local salva = le(sheet, {"resistencias", a[2]});
 		if salva == true or num(salva) == 1 then table.insert(proficientes, a[1]); end;
+		local bonus = int(le(sheet, {"resistencias", "extra" .. a[2]}));
+		if bonus ~= 0 or doSite then table.insert(salvaguardas, el("salvaguarda", {{"id", a[1]}, {"bonus", bonus}})); end;
 		for _, p in ipairs(a[3]) do
 			local n = le(sheet, {"pericias", p});
 			n = n == true and 1 or int(n);
 			local extra = int(le(sheet, {"pericias", "extra" .. p}));
 			-- o bônus zerado também vai, para o site não ficar com um antigo
-			if n > 0 or extra ~= 0 or not vazio(le(sheet, {"criadorAedrim", "dados"})) then
+			if n > 0 or extra ~= 0 or doSite then
 				table.insert(pericias, el("pericia", {{"id", p}, {"nivel", n == 3 and "0.5" or n}, {"bonus", extra}}));
 			end;
 		end;
@@ -373,6 +444,20 @@ function M.exporta(sheet)
 		if not vazio(a.nome) then table.insert(ataques, el("ataque", pares(a, ATAQUE))); end;
 	end;
 
+	local recursos = {};
+	local function codigo(c, campo)
+		local v, valor = c[campo], tostring(c[campo .. "2"] or "");
+		for k, opcao in pairs(RECARGA) do
+			if v == opcao then return k; end;
+		end;
+		return v == "Muda para" and valor ~= "" and "=" .. valor or v == "Muda em" and valor or nil;
+	end;
+	for _, c in ipairs(itens(sheet, "contadores")) do
+		if not vazio(c.name) and not M.ehDadoDeVida(c.name) then
+			table.insert(recursos, el("recurso", {{"nome", vazio(c.doSite) and c.name or c.doSite}, {"max", int(c.valMax)}, {"gastos", math.max(0, int(c.valMax) - int(c.valCur))},
+				{"curto", codigo(c, CURTO)}, {"longo", codigo(c, LONGO)}, {"rolar", c.rolagem}, {"proprio", vazio(c.doSite) and "1" or nil}}, escapa(c.descricao or "")));
+		end;
+	end;
 	local conj = {};
 	for n = 1, 9 do
 		local total = int(le(sheet, {"magias", "espacosTotais" .. n}));
@@ -402,7 +487,7 @@ function M.exporta(sheet)
 				local efeitos = {};
 				for i, e in ipairs(Aedrim.efeitosDaMagia(m)) do
 					efeitos[i] = el("efeito", {{"dados", e.dados}, {"tipo", e.tipo ~= "nenhum" and e.cura ~= true and e.tipo or nil}, {"cura", e.cura == true and "1" or nil},
-						{"modificador", e.soma == true and "1" or nil}, {"porCirculo", e.extra}, {"aCada", not vazio(e.extra) and e.cada or nil}});
+						{"modificador", e.soma == true and "1" or nil}, {"porCirculo", e.extra}, {"aCada", not vazio(e.extra) and e.cada or nil}, {"nota", e.nota}});
 				end;
 				table.insert(conj, el("magia", at, table.concat(efeitos) .. escapa(m.descricao or "")));
 			end;
@@ -414,10 +499,10 @@ function M.exporta(sheet)
 		if not vazio(v) then table.insert(textos, el("texto", {{"nome", p[1]}}, escapa(v))); end;
 	end;
 
-	return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="3">\n  ' .. table.concat({
+	return '<?xml version="1.0" encoding="UTF-8"?>\n<fichaAedrim versao="4">\n  ' .. table.concat({
 		el("personagem", personagem), el("combate", combate), el("atributos", atributos),
-		el("salvaguardas", {{"proficientes", table.concat(proficientes, " ")}}), bloco("pericias", pericias), el("moedas", moedas),
-		bloco("armaduras", armaduras), bloco("ataques", ataques), bloco("conjuracao", conj, pares(sheet, CONJURACAO)), bloco("textos", textos),
+		el("salvaguardas", {{"proficientes", table.concat(proficientes, " ")}}, table.concat(salvaguardas)), bloco("pericias", pericias), el("moedas", moedas),
+		bloco("armaduras", armaduras), bloco("ataques", ataques), bloco("recursos", recursos), bloco("conjuracao", conj, pares(sheet, CONJURACAO)), bloco("textos", textos),
 		el("criador", {}, escapa(le(sheet, {"criadorAedrim", "dados"}) or "{}"))
 	}, "\n  ") .. "\n</fichaAedrim>\n";
 end;

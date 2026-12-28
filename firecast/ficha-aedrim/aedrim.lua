@@ -19,7 +19,6 @@ local RITUAIS = require("rituais.lua");
 
 Aedrim = {};
 
-local NOME_DV = "Dados de Vida"; -- mesmo nome que xml-aedrim.lua usa
 local CURTO, LONGO = "resetsDescanso Curto", "resetsDescanso Longo"; -- campos de recarga dos contadores
 -- XP mínimo de cada nível (Livro do Jogador), igual ao do site.
 local XP = {0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000};
@@ -62,6 +61,40 @@ local function rola(sheet, dados, texto, depois)
 	chat:rolarDados(dados, texto .. " (" .. (sheet.nome or "Personagem") .. ")", function(r)
 		if r then depois(math.floor(r.resultado), r); end;
 	end);
+end;
+local function subno(sheet, nome)
+	if sheet[nome] == nil then sheet[nome] = {}; end;
+	return sheet[nome];
+end;
+-- Perícias de cada atributo.
+local DOS_ATRIBUTOS = {
+	forca = {"atletismo"},
+	destreza = {"acrobacia", "furtividade", "prestidigitacao"},
+	constituicao = {},
+	inteligencia = {"arcanismo", "historia", "investigacao", "natureza", "religiao"},
+	sabedoria = {"adestrarAnimais", "intuicao", "medicina", "percepcao", "sobrevivencia"},
+	carisma = {"atuacao", "enganacao", "intimidacao", "persuasao"}
+};
+-- Dados de vida: o campo DadosDeVida guarda o total ("5d10 + 2d6") e dadosVidaGastos, quantos de cada tipo já foram gastos.
+--- Lista {dado, total, gastos}, do maior dado para o menor.
+local function dadosVida(sheet)
+	local lista, porDado = {}, {};
+	for q, d in tostring(sheet.DadosDeVida or ""):gmatch("(%d*)[dD](%d+)") do
+		local x = porDado[d];
+		if not x then x = {dado = d, total = 0}; porDado[d] = x; lista[#lista + 1] = x; end;
+		x.total = x.total + (tonumber(q) or 1);
+	end;
+	for _, x in ipairs(lista) do x.gastos = math.min(x.total, int(sheet.dadosVidaGastos and sheet.dadosVidaGastos["d" .. x.dado])); end;
+	table.sort(lista, function(a, b) return int(a.dado) > int(b.dado); end);
+	return lista;
+end;
+local function totalDV(sheet)
+	local total = 0;
+	for _, x in ipairs(dadosVida(sheet)) do total = total + x.total; end;
+	return total;
+end;
+local function poeGastos(sheet, dado, gastos)
+	subno(sheet, "dadosVidaGastos")["d" .. dado] = tostring(math.max(0, gastos));
 end;
 
 -- ---------------------------------------------------------------- importar e exportar
@@ -112,6 +145,12 @@ local function devolveSoDoFirecast(sheet, antes)
 			if sheet.pericias[extra] == nil then sheet.pericias[extra] = antes.pericias[extra]; end;
 		end;
 	end;
+	if antes.resistencias ~= nil and sheet.resistencias ~= nil then -- e de cada resistência
+		for atr in pairs(DOS_ATRIBUTOS) do
+			local extra = "extra" .. atr;
+			if sheet.resistencias[extra] == nil then sheet.resistencias[extra] = antes.resistencias[extra]; end;
+		end;
+	end;
 	local grupos = {caracteristicas = {"olhos", "pele", "cabelo"}, outros = {"anotacoes2", "anotacoes_melhorado"}};
 	for no, campos in pairs(grupos) do
 		if antes[no] ~= nil then
@@ -150,6 +189,9 @@ local function devolveEstadoDeJogo(sheet, antes)
 			end;
 		end;
 	end;
+	for _, x in ipairs(dadosVida(sheet)) do
+		poeGastos(sheet, x.dado, math.min(x.total, int(antes.dadosVidaGastos and antes.dadosVidaGastos["d" .. x.dado])));
+	end;
 	if antes.contadores == nil then return; end;
 	if sheet.contadores == nil then sheet.contadores = {}; end;
 	local novos = {};
@@ -159,8 +201,9 @@ local function devolveEstadoDeJogo(sheet, antes)
 		if novo then
 			-- Guarda quantos usos foram GASTOS, para o nível novo já vir com o uso a mais.
 			local gastos = math.max(0, int(velho.valMax) - int(velho.valCur));
-			novo.valCur = math.max(0, int(novo.valMax) - gastos);
-		else
+			local resta = math.max(0, int(novo.valMax) - gastos);
+			novo.valPrev = resta; novo.valCur = resta; -- valPrev antes: importar não é gastar, então não avisa no chat
+		elseif vazio(velho.doSite) then -- os do site que não vieram são de uma classe que saiu
 			NDB.copy(NDB.createChildNode(sheet.contadores, "item"), velho);
 		end;
 	end;
@@ -168,6 +211,7 @@ end;
 
 --- Troca o conteúdo da ficha pelo XML. A cópia de antes fica no formulário para o botão Desfazer.
 function Aedrim.aplicaXML(sheet, form, xml, manterJogo)
+	Aedrim.migraDadosDeVida(sheet);
 	local antes = NDB.newMemNodeDatabase();
 	NDB.importXML(antes, NDB.exportXML(sheet));
 	local ok, erro = pcall(function()
@@ -177,6 +221,7 @@ function Aedrim.aplicaXML(sheet, form, xml, manterJogo)
 			NDB.importXML(sheet, xml);
 			devolveSoDoFirecast(sheet, antes);
 		end;
+		Aedrim.migraDadosDeVida(sheet);
 		Aedrim.preparaPacto(sheet);
 		if manterJogo then devolveEstadoDeJogo(sheet, antes); end;
 	end);
@@ -528,35 +573,62 @@ local function devolveUsos(sheet, longo)
 end;
 
 -- ---------------------------------------------------------------- descansos
---- Fichas feitas à mão usam variações do nome ("Dado de vida"): todas valem.
-local function ehDV(c)
-	return tostring(c.name or ""):lower():find("^dados? de vida") ~= nil;
-end;
---- Total de dados de vida do campo da ficha: "5d10 + 2d6" dá 7.
-local function totalDV(sheet)
-	local total = 0;
-	for q in tostring(sheet.DadosDeVida or ""):gmatch("(%d+)[dD]%d+") do total = total + int(q); end;
-	return total;
-end;
---- Contador de dados de vida. Numa ficha feita à mão ele pode não existir: é criado do campo "Dados de Vida".
-local function contadorDV(sheet)
-	if sheet.contadores == nil then sheet.contadores = {}; end;
-	for _, c in ipairs(NDB.getChildNodes(sheet.contadores)) do
-		if ehDV(c) then return c; end;
-	end;
-	local total = totalDV(sheet);
-	if total == 0 then return nil; end;
-	local c = NDB.createChildNode(sheet.contadores, "item");
-	c.name = NOME_DV; c.barColor = "red"; c.valMax = total; c.valCur = total;
-	return c;
-end;
 --- Tipos de dado de vida do personagem: {"10", "6"} numa multiclasse "5d10 + 2d6".
 function Aedrim.tiposDV(sheet)
-	local tipos, vistos = {}, {};
-	for d in tostring(sheet.DadosDeVida or ""):gmatch("%d+[dD](%d+)") do
-		if not vistos[d] then vistos[d] = true; tipos[#tipos + 1] = d; end;
-	end;
+	local tipos = {};
+	for i, x in ipairs(dadosVida(sheet)) do tipos[i] = x.dado; end;
 	return tipos;
+end;
+--- Até a 1.7.0 (e na ficha D&D 5e) os dados de vida eram um contador, "Dados de Vida" ou "Dados de Vida d10".
+--- Os gastos passam para o campo próprio e o contador sai da lista de recursos.
+function Aedrim.migraDadosDeVida(sheet)
+	for _, c in ipairs(NDB.getChildNodes(sheet.contadores)) do
+		if XMLAedrim.ehDadoDeVida(c.name) then
+			local gastos = math.max(0, int(c.valMax) - int(c.valCur));
+			local tipo = tostring(c.name):match("[dD](%d+)%s*$") or tostring(c.rolagem or ""):match("[dD](%d+)");
+			if vazio(sheet.DadosDeVida) and tipo and int(c.valMax) > 0 then sheet.DadosDeVida = int(c.valMax) .. "d" .. tipo; end;
+			local lista = dadosVida(sheet);
+			for _, x in ipairs(lista) do -- sem o tipo no nome, os maiores são os gastos primeiro
+				if not tostring(c.name):find("[dD]%d+%s*$") or x.dado == tipo then
+					local n = math.min(gastos, x.total - x.gastos);
+					if n > 0 then poeGastos(sheet, x.dado, x.gastos + n); gastos = gastos - n; end;
+				end;
+			end;
+			if #lista > 0 then NDB.deleteNode(c); end;
+		end;
+	end;
+end;
+local MAX_TIPOS_DV = 4; -- quadros de dado de vida na aba Personagem
+function Aedrim.mostraDadosDeVida(sheet, form)
+	if sheet == nil then return; end;
+	local lista = dadosVida(sheet);
+	for i = 1, MAX_TIPOS_DV do
+		local x = lista[i];
+		form["aedParteDV" .. i]:setVisible(x ~= nil);
+		if x then
+			form["aedRolaDV" .. i]:setText("🎲 d" .. x.dado);
+			form["aedValDV" .. i]:setText((x.total - x.gastos) .. " de " .. x.total);
+		end;
+	end;
+end;
+--- Os sinais − e + do quadro: gasta (1) ou devolve (-1) um dado sem rolar.
+function Aedrim.dadoDeVida(sheet, i, delta)
+	local x = sheet and dadosVida(sheet)[i];
+	if not x then return; end;
+	if x.gastos + delta > x.total then showMessage("Não restam dados de vida d" .. x.dado .. "."); return; end;
+	poeGastos(sheet, x.dado, x.gastos + delta);
+end;
+--- Gasta um dado de vida: rola, soma a Constituição e recupera os PV (no mínimo 0).
+function Aedrim.rolaDadoDeVida(sheet, i)
+	local x = sheet and dadosVida(sheet)[i];
+	if not x then return; end;
+	if x.gastos >= x.total then showMessage("Não restam dados de vida d" .. x.dado .. "."); return; end;
+	if int(sheet.PVMax) > 0 and int(sheet.PV) >= int(sheet.PVMax) then showMessage("Os PV já estão no máximo. O dado de vida não foi gasto."); return; end;
+	local con = int(sheet.atributos and sheet.atributos.modconstituicao);
+	rola(sheet, "1d" .. x.dado .. (con ~= 0 and sinal(con) or ""), "Dado de vida", function(total)
+		poeGastos(sheet, x.dado, x.gastos + 1);
+		Aedrim.aplicaCura(sheet, math.max(0, total));
+	end);
 end;
 
 --- Aplica num contador a recarga escolhida no recurso (mesmas opções da ficha oficial).
@@ -575,40 +647,56 @@ end;
 --- O que um descanso curto recupera sozinho (sem contar os dados de vida).
 local function fimDescansoCurto(sheet)
 	for _, c in ipairs(NDB.getChildNodes(sheet.contadores)) do
-		if not ehDV(c) then recarrega(sheet, c, c[CURTO], c[CURTO .. "2"]); end;
+		recarrega(sheet, c, c[CURTO], c[CURTO .. "2"]);
 	end;
 	devolveUsos(sheet, false);
 	avisaChat(sheet, "terminou um descanso curto.");
 end;
 
+--- Pergunta quantos dados de cada tipo gastar, rola todos juntos e termina o descanso.
 function Aedrim.descansoCurto(sheet)
-	local dv = contadorDV(sheet);
-	local restam = dv and int(dv.valCur) or 0;
-	local tipos = Aedrim.tiposDV(sheet);
-	if restam <= 0 or #tipos == 0 then fimDescansoCurto(sheet); return; end;
-	local function gasta(dado)
-		Dialogs.inputQuery("Descanso curto", "Quantos dados de vida gastar? Restam " .. restam .. ". Use 0 para nenhum.", "0", function(v)
+	local lista, partes, quantos = {}, {}, 0;
+	for _, x in ipairs(dadosVida(sheet)) do
+		if x.gastos < x.total then lista[#lista + 1] = x; end;
+	end;
+	local function rolaTudo()
+		if quantos == 0 then fimDescansoCurto(sheet); return; end;
+		local con = int(sheet.atributos and sheet.atributos.modconstituicao) * quantos;
+		rola(sheet, table.concat(partes, "+") .. (con ~= 0 and sinal(con) or ""), "Dados de vida", function(total)
+			for _, x in ipairs(lista) do
+				if x.usa > 0 then poeGastos(sheet, x.dado, x.gastos + x.usa); end;
+			end;
+			Aedrim.aplicaCura(sheet, math.max(0, total));
+			fimDescansoCurto(sheet);
+		end);
+	end;
+	local function perguntaTipo(i)
+		local x = lista[i];
+		if not x then rolaTudo(); return; end;
+		local restam = x.total - x.gastos;
+		Dialogs.inputQuery("Descanso curto", "Quantos dados de vida d" .. x.dado .. " gastar? Restam " .. restam .. ". Use 0 para nenhum.", "0", function(v)
 			local n = tonumber(v);
 			if n == nil or n < 0 or n ~= math.floor(n) or n > restam then
 				showMessage("Digite um número de 0 a " .. restam .. ".");
 				return;
 			end;
-			n = math.floor(n);
-			if n == 0 then fimDescansoCurto(sheet); return; end;
-			local con = int(sheet.atributos and sheet.atributos.modconstituicao);
-			rola(sheet, n .. "d" .. dado .. sinal(con * n), "Dados de vida", function(total)
-				dv.valCur = restam - n;
-				Aedrim.aplicaCura(sheet, math.max(0, total));
-				fimDescansoCurto(sheet);
-			end);
+			x.usa = math.floor(n);
+			if x.usa > 0 then partes[#partes + 1] = x.usa .. "d" .. x.dado; quantos = quantos + x.usa; end;
+			perguntaTipo(i + 1);
 		end);
 	end;
-	if #tipos == 1 then gasta(tipos[1]); return; end;
-	local opcoes = {};
-	for i, d in ipairs(tipos) do opcoes[i] = "d" .. d; end;
-	Dialogs.choose("Qual dado de vida gastar?", opcoes, function(escolheu, i)
-		if escolheu then gasta(tipos[i]); end;
-	end, 1);
+	perguntaTipo(1);
+end;
+
+--- Livro do Jogador: o descanso longo devolve metade do total de dados de vida (no mínimo 1), aqui dos maiores para
+--- os menores. Devolve o texto do que voltou: "2d10 + 1d8".
+local function devolveDadosVida(sheet)
+	local volta, r = math.max(1, totalDV(sheet) // 2), {};
+	for _, x in ipairs(dadosVida(sheet)) do
+		local n = math.min(volta, x.gastos);
+		if n > 0 then poeGastos(sheet, x.dado, x.gastos - n); volta = volta - n; r[#r + 1] = n .. "d" .. x.dado; end;
+	end;
+	return table.concat(r, " + ");
 end;
 
 function Aedrim.aplicaDescansoLongo(sheet)
@@ -618,23 +706,20 @@ function Aedrim.aplicaDescansoLongo(sheet)
 	sheet.concentracao = nil;
 	devolveEspacos(sheet);
 	devolveUsos(sheet, true);
-	contadorDV(sheet); -- garante que o contador exista antes de recarregar
+	local dados = devolveDadosVida(sheet);
 	for _, c in ipairs(NDB.getChildNodes(sheet.contadores)) do
-		if ehDV(c) and c[LONGO] ~= "Completa" then
-			-- Livro do Jogador: recupera metade do total, arredondada para baixo, no mínimo 1.
-			c.valCur = math.min(int(c.valMax), int(c.valCur) + math.max(1, math.floor(int(c.valMax) / 2)));
-		elseif vazio(c[LONGO]) or c[LONGO] == "Não Muda" then
+		if vazio(c[LONGO]) or c[LONGO] == "Não Muda" then
 			-- O que volta num descanso curto também volta num longo.
 			if not vazio(c[CURTO]) and c[CURTO] ~= "Não Muda" then c.valCur = int(c.valMax); end;
 		else
 			recarrega(sheet, c, c[LONGO], c[LONGO .. "2"]);
 		end;
 	end;
-	avisaChat(sheet, "terminou um descanso longo.");
+	avisaChat(sheet, "terminou um descanso longo" .. (dados ~= "" and " e recuperou " .. dados .. " em dados de vida" or "") .. ".");
 end;
 function Aedrim.descansoLongo(sheet)
 	if int(sheet.PV) < 1 then showMessage("É preciso ter ao menos 1 PV para ganhar os benefícios de um descanso longo."); return; end;
-	Dialogs.confirmYesNo("Fazer um descanso longo? PV, espaços de magia e contadores serão recuperados.", function(sim)
+	Dialogs.confirmYesNo("Fazer um descanso longo? PV, espaços de magia, recursos e metade dos dados de vida serão recuperados.", function(sim)
 		if sim then Aedrim.aplicaDescansoLongo(sheet); end;
 	end);
 end;
@@ -746,24 +831,13 @@ function Aedrim.detalhes(item, quadro)
 end;
 
 -- ---------------------------------------------------------------- contas da ficha
-local DOS_ATRIBUTOS = {
-	forca = {"atletismo"},
-	destreza = {"acrobacia", "furtividade", "prestidigitacao"},
-	constituicao = {},
-	inteligencia = {"arcanismo", "historia", "investigacao", "natureza", "religiao"},
-	sabedoria = {"adestrarAnimais", "intuicao", "medicina", "percepcao", "sobrevivencia"},
-	carisma = {"atuacao", "enganacao", "intimidacao", "persuasao"}
-};
+
 local CONJURACAO = {int = "inteligencia", sab = "sabedoria", car = "carisma"};
 local MARCAS = {[0] = "○", [1] = "●", [2] = "★", [3] = "◐"}; -- 3 é a meia proficiência (Pau pra Toda Obra)
 
 --- Grava só o que mudou, para uma conta não disparar outra sem necessidade.
 local function poe(no, campo, valor)
 	if no[campo] ~= valor then no[campo] = valor; end;
-end;
-local function subno(sheet, nome)
-	if sheet[nome] == nil then sheet[nome] = {}; end;
-	return sheet[nome];
 end;
 --- Grau de proficiência de 0 a 3. Fichas antigas guardam verdadeiro/falso.
 local function grau(v)
@@ -784,6 +858,11 @@ function Aedrim.recalcula(sheet, form)
 		end;
 		sheet.bonusHabilidades = nil;
 	end;
+	-- O mesmo com o bônus único das resistências.
+	if int(sheet.bonusResistencias) ~= 0 then
+		for atr in pairs(DOS_ATRIBUTOS) do resist["extra" .. atr] = sinal(int(resist["extra" .. atr]) + int(sheet.bonusResistencias)); end;
+	end;
+	if sheet.bonusResistencias ~= nil then sheet.bonusResistencias = nil; end;
 	local mods = {};
 	for atr in pairs(DOS_ATRIBUTOS) do
 		local valor = tonumber(atributos[atr]);
@@ -802,7 +881,7 @@ function Aedrim.recalcula(sheet, form)
 	end;
 	for atr, lista in pairs(DOS_ATRIBUTOS) do
 		local n = grau(resist[atr]) == 1 and 1 or 0; -- resistência só tem proficiência inteira
-		total(resist, atr, atr, int(sheet.bonusResistencias), n);
+		total(resist, atr, atr, int(resist["extra" .. atr]), n);
 		if form then form["aedProfSalva_" .. atr]:setText(MARCAS[n]); end;
 		for _, id in ipairs(lista) do
 			n = grau(pericias[id]);
@@ -1274,6 +1353,7 @@ function Aedrim.efeitosDaMagia(magia)
 		magia.efeitosProntos = true; magia.damageValue = nil; magia.dadosExtra = nil; magia.dadosCada = nil;
 		lista = NDB.getChildNodes(magia.efeitos);
 	end;
+	if not vazio(magia.efeitosDoSite) then return lista; end; -- o site já mandou os dados que crescem
 	local algum = false;
 	for _, e in ipairs(lista) do algum = algum or not vazio(e.extra); end;
 	if lista[1] and not algum then -- escrever 0 em uma linha desliga
@@ -1305,12 +1385,30 @@ function Aedrim.mostraEfeito(e, form)
 	form.aedMarcaEfDano:setText(cura and "○" or "●");
 	form.aedMarcaEfCura:setText(cura and "●" or "○");
 	form.aedMarcaEfSoma:setText(e.soma == true and "●" or "○");
-	form.aedMarcaRotEfSoma:setText("Somar modificador (" .. sinal(Aedrim.modificadorDaMagia(NDB.getParent(NDB.getParent(e)))) .. ")");
+	local magia = NDB.getParent(NDB.getParent(e));
+	local truque = Aedrim.nivelDaMagia(magia) == 0;
+	form.aedMarcaRotEfSoma:setText("Somar mod. (" .. sinal(Aedrim.modificadorDaMagia(magia)) .. ")");
+	form.aedRotEfExtra:setText(truque and "5º, 11º e 17º nível" or "Por círculo acima");
+	form.aedParteEfCada:setVisible(not truque);
 	form.aedParteEfTipo:setVisible(not cura);
+end;
+--- Quantas vezes os dados a mais de uma linha entram. Num truque, conta o nível do personagem (5º, 11º e 17º); nas
+--- outras, o círculo usado: de tantos em tantos ("2") ou ao chegar em cada um da lista ("3,5,7").
+local function vezesDoEfeito(magia, e, usado)
+	local base, vezes = Aedrim.nivelDaMagia(magia), 0;
+	if base == 0 then
+		local nivel = Aedrim.nivel(NDB.getRoot(magia));
+		return nivel >= 17 and 3 or nivel >= 11 and 2 or nivel >= 5 and 1 or 0;
+	end;
+	if not tostring(e.cada or ""):find(",", 1, true) then return (usado - base) // math.max(1, int(e.cada)); end;
+	for n in tostring(e.cada):gmatch("%d+") do
+		if usado >= int(n) then vezes = vezes + 1; end;
+	end;
+	return vezes;
 end;
 --- Os dados que uma linha ganha no círculo usado: "1d6" três vezes vira "3d6". Vazio quando não há nenhum.
 local function extraDoEfeito(magia, e, usado)
-	local vezes = (usado - Aedrim.nivelDaMagia(magia)) // math.max(1, int(e.cada));
+	local vezes = vezesDoEfeito(magia, e, usado);
 	if vazio(e.extra) or e.extra == "0" or vezes <= 0 then return ""; end;
 	local partes = {};
 	for parte in tostring(e.extra):gsub("%s", ""):gmatch("[^%+]+") do
@@ -1330,6 +1428,26 @@ function Aedrim.dadosNoCirculo(magia, usado)
 	end;
 	return table.concat(r, " e ");
 end;
+--- O que a rolagem é: "Dano (fogo), por turno", "Cura", "PV afetados".
+local function nomeDoEfeito(e)
+	local nome = e.cura == true and "Cura" or e.tipo == "pv afetados" and "PV afetados" or "Dano" .. (not vazio(e.tipo) and e.tipo ~= "nenhum" and " (" .. e.tipo .. ")" or "");
+	return nome .. (not vazio(e.nota) and ", " .. e.nota or "");
+end;
+--- "1d10+1d10" vira "2d10": junta os dados de mesmo tamanho para a rolagem ficar legível.
+local function juntaDados(partes)
+	local ordem, soma, resto = {}, {}, {};
+	for parte in table.concat(partes, "+"):gsub("%s", ""):gmatch("[^%+]+") do
+		local q, faces = parte:match("^(%d*)[dD](%d+)$");
+		if faces then
+			if not soma[faces] then soma[faces] = 0; ordem[#ordem + 1] = faces; end;
+			soma[faces] = soma[faces] + (tonumber(q) or 1);
+		else resto[#resto + 1] = parte; end;
+	end;
+	local r = {};
+	for i, faces in ipairs(ordem) do r[i] = soma[faces] .. "d" .. faces; end;
+	for _, parte in ipairs(resto) do r[#r + 1] = parte; end;
+	return table.concat(r, "+");
+end;
 --- As rolagens da magia no círculo usado: {{rolagem, texto}}.
 function Aedrim.rolagensDaMagia(magia, usado)
 	local r = {};
@@ -1337,11 +1455,11 @@ function Aedrim.rolagensDaMagia(magia, usado)
 		local partes, extra = {}, extraDoEfeito(magia, e, usado);
 		if not vazio(e.dados) then partes[1] = e.dados; end;
 		if extra ~= "" then partes[#partes + 1] = extra; end;
-		if #partes > 0 then
-			local mod = e.soma == true and Aedrim.modificadorDaMagia(magia) or 0;
-			local rolagem = table.concat(partes, "+") .. (mod ~= 0 and sinal(mod) or "");
-			local tipo = not vazio(e.tipo) and e.tipo ~= "nenhum" and " (" .. e.tipo .. ")" or "";
-			r[#r + 1] = {rolagem = common.interpreta(NDB.getRoot(magia), rolagem), texto = e.cura == true and "Cura" or "Dano" .. tipo};
+		local mod = e.soma == true and Aedrim.modificadorDaMagia(magia) or 0;
+		if #partes > 0 or e.soma == true then -- só o modificador também vale (Heroísmo)
+			local rolagem = juntaDados(partes);
+			rolagem = rolagem == "" and tostring(mod) or rolagem .. (mod ~= 0 and sinal(mod) or "");
+			r[#r + 1] = {rolagem = common.interpreta(NDB.getRoot(magia), rolagem), texto = nomeDoEfeito(e)};
 		end;
 	end;
 	return r;
@@ -1463,9 +1581,10 @@ function Aedrim.magiaNoChat(magia)
 	end;
 	if Aedrim.podeRitual(magia) then linhas[#linhas + 1] = "Pode ser conjurada como ritual"; end;
 	for _, e in ipairs(Aedrim.efeitosDaMagia(magia)) do
-		local tipo = e.cura ~= true and not vazio(e.tipo) and e.tipo ~= "nenhum" and " (" .. e.tipo .. ")" or "";
-		linhas[#linhas + 1] = (e.cura == true and "Cura" or "Dano") .. tipo .. ": " .. (vazio(e.dados) and "-" or e.dados) .. (e.soma == true and " + modificador" or "")
-			.. (not vazio(e.extra) and e.extra ~= "0" and ", +" .. e.extra .. " por círculo acima" or "");
+		local quando = Aedrim.nivelDaMagia(magia) == 0 and " no 5º, 11º e 17º nível" or tostring(e.cada or ""):find(",", 1, true) and " no " .. e.cada:gsub(",", "º, ") .. "º círculo"
+			or int(e.cada) > 1 and " a cada " .. e.cada .. " círculos acima" or " por círculo acima";
+		local dados = (vazio(e.dados) and "" or e.dados) .. (e.soma == true and (vazio(e.dados) and "modificador" or " + modificador") or "");
+		linhas[#linhas + 1] = nomeDoEfeito(e) .. ": " .. (dados == "" and "-" or dados) .. (not vazio(e.extra) and e.extra ~= "0" and ", +" .. e.extra .. quando or "");
 	end;
 	if not vazio(magia.descricao) then linhas[#linhas + 1] = magia.descricao; end;
 	chat:enviarMensagem("\n" .. table.concat(linhas, "\n"));

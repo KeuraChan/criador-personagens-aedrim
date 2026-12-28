@@ -1,5 +1,7 @@
 """Testa a ficha: monta o formulário com o SDK real e clica nos botões.
 Uso: python3 testa_ficha.py pasta-do-rpk-extraido ficha-do-site.xml saida.xml   (precisa de: pip install lupa)"""
+import os
+import re
 import sys
 from motor import Motor
 
@@ -51,7 +53,7 @@ def faz(*cod, resp=(), dados=()):
     for c in cod: L.execute(c)
     confere('respostas usadas', ev('#RESP'), 0); confere('dados usados', ev('#DADOS'), 0)
 def aviso(): return ev('AVISOS[#AVISOS]')
-def dv(): return ev('(function() for _,c in ipairs(NDB.getChildNodes(sheet.contadores)) do if c.name=="Dados de Vida" then return math.floor(c.valCur) end end end)()')
+def dv(d=6, total=5): return total - int(ev(f'sheet.dadosVidaGastos and sheet.dadosVidaGastos.d{d} or "0"'))
 def ficha(): return m.exporta(m.h[ev('NDB.getNodeHandle(sheet)')])
 
 
@@ -64,7 +66,7 @@ confere('classe', ev('sheet.classeENivel'), 'Mago 5 (Evocação)')
 confere('nível', ev('Aedrim.nivel(sheet)'), 5)
 # o que só existe no Firecast
 L.execute('sheet.imagens={aparencia="http://x/y.png"}; sheet.caracteristicas.olhos="verdes"; sheet.outros={anotacoes2="rico"}; sheet.bonusResistencias="1"')
-L.execute('local c=NDB.createChildNode(sheet.contadores,"item"); c.name="Sorte"; c.valMax=3; c.valCur=3; c["resetsDescanso Longo"]="Completa"')
+L.execute('sheet.contadores=sheet.contadores or {}; local c=NDB.createChildNode(sheet.contadores,"item"); c.name="Sorte"; c.valMax=3; c.valCur=3; c["resetsDescanso Longo"]="Completa"')
 # dano: temporários primeiro, concentração
 faz('clica("Temp")', resp=['5']); confere('temp', ev('sheet.PVTemporario'), 5)
 L.execute('sheet.concentracao="Névoa"')
@@ -126,11 +128,11 @@ estado = ficha()
 faz('clica("Colar")', resp=[1])
 confere('PV mantido', ev('sheet.PV'), 18); confere('DV mantido', dv(), 3); confere('espaços mantidos', ev('Aedrim.textoEspacos(sheet,1)'), '1 de 4')
 confere('retrato', ev('sheet.imagens.aparencia'), 'http://x/y.png'); confere('olhos', ev('sheet.caracteristicas.olhos'), 'verdes')
-confere('anotações ricas', ev('sheet.outros.anotacoes2'), 'rico'); confere('contadores', ev('#NDB.getChildNodes(sheet.contadores)'), 2)
+confere('anotações ricas', ev('sheet.outros.anotacoes2'), 'rico'); confere('contadores', ev('#NDB.getChildNodes(sheet.contadores)'), 1)
 faz('clica("Colar")', resp=[2]); confere('PV do arquivo', ev('sheet.PV'), '27'); confere('retrato 2', ev('sheet.imagens.aparencia'), 'http://x/y.png')
 # o XML simples não mexe nos contadores do jogador; o <database> antigo troca a ficha inteira
-confere('contadores ao substituir', ev('#NDB.getChildNodes(sheet.contadores)'), 2 if '<fichaAedrim' in xml else 1)
-faz('clica("Desfazer")', resp=[True]); confere('desfeito PV', ev('sheet.PV'), 18); confere('desfeito cont.', ev('#NDB.getChildNodes(sheet.contadores)'), 2)
+confere('contadores ao substituir', ev('sheet.contadores and #NDB.getChildNodes(sheet.contadores) or 0'), 1 if '<fichaAedrim' in xml else 0)
+faz('clica("Desfazer")', resp=[True]); confere('desfeito PV', ev('sheet.PV'), 18); confere('desfeito cont.', ev('#NDB.getChildNodes(sheet.contadores)'), 1)
 faz('clica("Desfazer")'); confere('nada a desfazer', 'Não há' in aviso(), True)
 faz('clica("Colar")', resp=[False]); confere('cancelar', ev('sheet.PV'), 18)
 G.CLIP = '<database nome="x"'; faz('clica("Colar")')  # cortado antes do ">" 
@@ -294,9 +296,9 @@ faz('CZ.classeENivel="Bruxo 7"; Aedrim.preparaPacto(CZ)'); confere('acompanha o 
 faz('CZ.magias.pactoNivel="3"; CZ.classeENivel="Bruxo 11"; Aedrim.preparaPacto(CZ)'); confere('não mexe no que foi mudado', pacto(), '2,3,1')
 L.execute('BF=magia(3,"Bola de Fogo","Dano.\\nQuando você conjura esta magia usando um espaço de magia de 4º nível ou superior, o dano aumenta em 1d6 para cada nível de espaço acima do 3º."); BF.damageValue="8d6"; CZ.magias.espacosTotais5="2"; CZ.magias.espacosTotais3="1"; CZ.magias.espacosGastos3="1"')
 faz('Aedrim.conjura(BF,true)', resp=[1]); confere('opções', ev('OPC'), '5º círculo (2 de 2), +2d6|Magia de Pacto, 3º círculo (1 de 2)|Sem gastar espaço (ritual, item...)')
-confere('superior', (ev('DANOS[#DANOS]'), ev('CZ.magias.espacosGastos5'), 'espaço de 5º círculo' in ev('ACOES[#ACOES]')), ('8d6+2d6', '1', True))
+confere('superior', (ev('DANOS[#DANOS]'), ev('CZ.magias.espacosGastos5'), 'espaço de 5º círculo' in ev('ACOES[#ACOES]')), ('10d6', '1', True))
 faz('Aedrim.conjura(BF,true)', resp=[2]); confere('com pacto', (ev('DANOS[#DANOS]'), pacto(), 'Magia de Pacto' in ev('ACOES[#ACOES]')), ('8d6', '2,3,2', True))
-faz('Aedrim.conjura(BF,true)', resp=[2, 3]); confere('sem gastar em outro círculo', (ev('DANOS[#DANOS]'), pacto(), ev('CZ.magias.espacosGastos5')), ('8d6+2d6', '2,3,2', '1'))
+faz('Aedrim.conjura(BF,true)', resp=[2, 3]); confere('sem gastar em outro círculo', (ev('DANOS[#DANOS]'), pacto(), ev('CZ.magias.espacosGastos5')), ('10d6', '2,3,2', '1'))
 N = ev('#ACOES'); faz('Aedrim.conjura(BF,true)', resp=[False]); confere('cancelar não conjura', ev('#ACOES'), N)
 L.execute('AE=magia(2,"Arma Espiritual","o dano aumenta em 1d8 para cada dois níveis de espaço acima do 2º.")')
 confere('a cada dois', [ev(f'Aedrim.dadosNoCirculo(AE,{n})') for n in (2, 3, 4, 7)], ['', '', '1d8', '2d8'])
@@ -321,9 +323,9 @@ L.execute("""CZ.atributos={}; CZ.atributos.modsabedoria=3; CZ.atributos.modcaris
   FL={append=function() if FI.efeitos==nil then FI.efeitos={} end return NDB.createChildNode(FI.efeitos,"item") end}""")
 confere('dano antigo vira linha com tipo', ev('(function() local e=Aedrim.efeitosDaMagia(FI)[1]; return e.dados..e.tipo..tostring(FI.damageValue) end)()'), '1d10perfurantenil')
 L.execute('F2=FL.append(); Aedrim.novoEfeito(F2,false); F2.dados="2d6"; F2.tipo="frio"; F2.extra="1d6"; fe=item("frmAedEfeito",F2)')
-confere('modificador no rótulo', ev('fe.aedMarcaRotEfSoma:getText()'), 'Somar modificador (+3)')
+confere('modificador no rótulo', ev('fe.aedMarcaRotEfSoma:getText()'), 'Somar mod. (+3)')
 faz('dispara(fe.aedMarcaEfSoma)', 'dispara(fe.aedLinkEf)'); confere('soma marcada', (ev('F2.soma'), ev('fe.aedMarcaEfSoma:getText()')), (True, '●'))
-L.execute('DANOS={}; ROT={}'); faz('Aedrim.conjura(FI,true)', resp=[1]); confere('rolagens separadas', (ev('table.concat(DANOS,"|")'), ev('table.concat(ROT,"|")')), ('1d10|2d6+4d6+3', 'Dano (perfurante)|Dano (frio)'))
+L.execute('DANOS={}; ROT={}'); faz('Aedrim.conjura(FI,true)', resp=[1]); confere('rolagens separadas', (ev('table.concat(DANOS,"|")'), ev('table.concat(ROT,"|")')), ('1d10|6d6+3', 'Dano (perfurante)|Dano (frio)'))
 faz('FI.ataque="Ataque a Distância"', 'DANOS={}', 'Aedrim.conjura(FI,true)', resp=[1]); confere('ataque e depois os danos', ev('#DANOS'), 3); L.execute('FI.ataque=nil')
 faz('dispara(fe.aedMarcaEfCura)', 'dispara(fe.aedLinkEf)'); confere('cura', (ev('F2.cura'), ev('fe.aedMarcaEfCura:getText()'), ev('fe.aedMarcaEfDano:getText()'), ev('fe.aedParteEfTipo:getVisible()'), ev('Aedrim.rolagensDaMagia(FI,1)[2].texto')), (True, '●', '○', False, 'Cura'))
 L.execute('CF=magia(1,"Curar Ferimentos","A criatura recupera pontos de vida."); CF.damageValue="1d8+SAB"'); confere('cura do site antigo', ev('(function() local e=Aedrim.efeitosDaMagia(CF)[1]; return e.dados..tostring(e.soma)..tostring(e.cura).." "..Aedrim.rolagensDaMagia(CF,1)[1].rolagem end)()'), '1d8truetrue 1d8+3')
@@ -346,7 +348,64 @@ L.execute('MC=NDB.newMemNodeDatabase(); MC.classeENivel="Mago 3 / Bruxo 2"; MC.m
 confere('multiclasse', (ev('MC.magias.pactoTotal..MC.magias.pactoNivel'), ev('MC.magias.espacosTotais2'), ev('NB.magias')), ('21', '2', None))
 confere('campos do pacto só para Bruxo', ev('(function() local c=sheet.classeENivel; sheet.classeENivel="Bruxo 1"; Aedrim.mostraPacto(sheet,form); local a=form.aedPartePactoTotal:getVisible(); sheet.classeENivel="Mago 5"; Aedrim.mostraPacto(sheet,form); local b=form.aedPartePactoTotal:getVisible(); sheet.classeENivel=c; return tostring(a)..tostring(b) end)()'), 'truefalse')
 confere('sem espaços de pacto, só o total aparece', ev('(function() local c,p=sheet.classeENivel,sheet.magias.pactoTotal; sheet.classeENivel="Bruxo 1"; local r=""; for _,t in ipairs({"0","2"}) do sheet.magias.pactoTotal=t; Aedrim.mostraPacto(sheet,form); for _,x in ipairs({"aedPartePactoTotal","aedParteUsoPacto","aedPartePactoNivel"}) do r=r..(form[x]:getVisible() and 1 or 0) end end; sheet.classeENivel=c; sheet.magias.pactoTotal=p; Aedrim.mostraPacto(sheet,form); return r end)()'), '100111')
-L.execute('common.onClick=RO; MESA.chat.rolarDados=RD; Dialogs.choose=ESC; Dialogs.confirmYesNo=CYN')
+# 1.8.0: dados que crescem no truque pelo nível, círculos em lista, valor fixo, só o modificador e a nota
+L.execute("""CZ.magias.magias.nivel0={}; CZ.classeENivel="Mago 4"; NDB.deleteNode(CZ.magias.secundarias); CZ.magias.habilidadeDeConjuracao="sab"
+  function linha(m,t) if m.efeitos==nil then m.efeitos={} end local e=NDB.createChildNode(m.efeitos,"item"); for k,v in pairs(t) do e[k]=v end; m.efeitosProntos=true; return e end
+  RF=NDB.createChildNode(CZ.magias.magias.nivel0,"item"); RF.nome="Raio de Fogo"; linha(RF,{dados="1d10",tipo="fogo",extra="1d10",cada="1"})
+  LS=magia(2,"Lâmina Sombria"); linha(LS,{dados="2d8",tipo="psíquico",extra="1d8",cada="3,5,7"})
+  CC=magia(3,"Cura Completa"); linha(CC,{dados="70",cura=true,extra="10",cada="1"}); linha(CC,{cura=true,soma=true,nota="PV temporários por turno"}); linha(CC,{dados="5d8",tipo="pv afetados"})
+  function rol(m,n) local r={}; for i,x in ipairs(Aedrim.rolagensDaMagia(m,n)) do r[i]=x.rolagem.." "..x.texto end return table.concat(r,"|") end""")
+def truque(n): L.execute(f'CZ.classeENivel="Mago {n}"'); return ev('Aedrim.rolagensDaMagia(RF,0)[1].rolagem')
+confere('truque por nível', [truque(n) for n in (4, 5, 10, 11, 17)], ['1d10', '2d10', '2d10', '3d10', '4d10'])
+confere('círculos em lista', [ev(f'Aedrim.rolagensDaMagia(LS,{n})[1].rolagem') for n in (2, 3, 4, 5, 7, 9)], ['2d8', '3d8', '3d8', '4d8', '5d8', '5d8'])
+confere('fixo, modificador e PV', ev('rol(CC,3)'), '70 Cura|3 Cura, PV temporários por turno|5d8 PV afetados'); confere('fixo cresce', ev('Aedrim.rolagensDaMagia(CC,5)[1].rolagem'), '70+20')
+L.execute('ACOES={}; DANOS={}; CZ.magias.espacosTotais3="9"'); faz('Aedrim.conjura(CC,true)', resp=[1]); confere('fixo vai como texto', (ev('table.concat(ACOES,"|")').endswith('Cura: 70|Cura, PV temporários por turno: 3'), ev('table.concat(DANOS,"|")')), (True, '5d8'))
+L.execute('Aedrim.magiaNoChat(LS)'); confere('texto no chat', '+1d8 no 3º, 5º, 7º círculo' in ev('CHAT[#CHAT]'), True)
+L.execute('fr0=item("frmAedEfeito",Aedrim.efeitosDaMagia(RF)[1]); fl2=item("frmAedEfeito",Aedrim.efeitosDaMagia(LS)[1])')
+confere('quadro do truque', (ev('fr0.aedRotEfExtra:getText()'), ev('fr0.aedParteEfCada:getVisible()'), ev('fl2.aedRotEfExtra:getText()'), ev('fl2.aedParteEfCada:getVisible()')), ('5º, 11º e 17º nível', False, 'Por círculo acima', True))
+# dados de vida de vários tipos, no arquivo novo do site
+xml4 = open(os.path.join(os.path.dirname(xml_site), 'exemplo-v4.xml'), encoding='utf-8').read(); velho4 = open(os.path.join(os.path.dirname(xml_site), 'exemplo-v4-antigo.xml'), encoding='utf-8').read()
+L.execute('common.onClick=RO; MESA.chat.rolarDados=RD; Dialogs.choose=ESC; Dialogs.confirmYesNo=CYN; Z=NDB.newMemNodeDatabase(); FZ={}')
+def poexml(x, manter=False): G.X4 = x; faz(f'assert(Aedrim.aplicaXML(Z, FZ, X4, {str(manter).lower()}), AVISOS[#AVISOS])')
+def rec(no='Z'): return ev(f'(function() local r={{}}; for i,c in ipairs(NDB.getChildNodes({no}.contadores)) do r[i]=c.name.." "..math.floor(c.valCur).."/"..math.floor(c.valMax)..(c.doSite and "s" or "") end return table.concat(r,"; ") end)()')
+def gastos(): return ev('table.concat({Z.dadosVidaGastos.d10 or "-", Z.dadosVidaGastos.d6 or "-"},",")')
+poexml(xml4); confere('gastos do site', (ev('Z.DadosDeVida'), gastos()), ('4d10 + 5d6', '3,1'))
+confere('recursos do site', rec(), 'Recuperação Arcana 1/1s; Retomar o Fôlego 1/1s; Surto de Ação 0/1s; Dados de Superioridade 4/4s; Sentido Divino 2/4s; Cura pelas Mãos 5/5s')
+confere('recarga', ev('(function() local c=NDB.getChildNodes(Z.contadores)[2]; return c["resetsDescanso Curto"]..c["resetsDescanso Longo"]..c.rolagem..tostring(#c.descricao>50) end)()'), 'CompletaCompleta1d10+3true')
+L.execute('form:setNodeObject(Z); dispara(form)')
+confere('quadros', (ev('form.aedRolaDV1:getText()..form.aedValDV1:getText()'), ev('form.aedRolaDV2:getText()..form.aedValDV2:getText()'), ev('form.aedParteDV3:getVisible()')), ('🎲 d101 de 4', '🎲 d64 de 5', False))
+faz('Z.PV=5; ROLAGENS={}', 'dispara(form.aedBtnRolaDV1)', dados=[9]); confere('rola um d10', (ev('ROLAGENS[1]').startswith('1d10+2 | Dado de vida'), gastos(), ev('Z.PV')), (True, '4,1', 14))
+faz('dispara(form.aedBtnRolaDV1)'); confere('acabaram os d10', 'Não restam dados de vida d10' in aviso(), True)
+faz('Z.PV=27', 'dispara(form.aedBtnRolaDV2)'); confere('PV cheio não gasta', ('no máximo' in aviso(), gastos()), (True, '4,1'))
+faz('dispara(form.aedGastaDV2)', 'dispara(form.aedVoltaDV1)', 'dispara(form.aedLinkDadosVida)'); confere('sinais', (gastos(), ev('form.aedValDV2:getText()')), ('3,2', '3 de 5'))
+faz('dispara(form.aedVoltaDV2)', 'dispara(form.aedVoltaDV2)', 'dispara(form.aedVoltaDV2)'); confere('não passa do total', gastos(), '3,0')
+faz('Z.PV=3; ROLAGENS={}', 'Aedrim.descansoCurto(Z)', resp=['1', '2'], dados=[15]); confere('curto com dois tipos', (ev('ROLAGENS[1]').startswith('1d10+2d6+6 | '), gastos(), ev('Z.PV')), (True, '4,2', 18))
+confere('curto recarrega', rec(), 'Recuperação Arcana 1/1s; Retomar o Fôlego 1/1s; Surto de Ação 1/1s; Dados de Superioridade 4/4s; Sentido Divino 2/4s; Cura pelas Mãos 5/5s')
+faz('Aedrim.aplicaDescansoLongo(Z)'); confere('longo devolve metade', (gastos(), 'recuperou 4d10 em dados de vida' in ev('CHAT[#CHAT]'), 'Sentido Divino 4/4s' in rec()), ('0,2', True, True))
+faz('Aedrim.aplicaDescansoLongo(Z)'); confere('o resto no seguinte', gastos(), '0,0')
+faz('Z.DadosDeVida="1d8"; Z.dadosVidaGastos.d8="1"', 'Aedrim.aplicaDescansoLongo(Z)'); confere('nível 1 devolve um', ev('Z.dadosVidaGastos.d8'), '0')
+# recursos: Atualizar guarda o gasto e o contador do jogador, e tira o de uma classe que saiu
+poexml(xml4); L.execute('C5=NDB.createChildNode(Z.contadores,"item"); Aedrim.novoRecurso(C5); C5.name="Flechas"; C5.valMax=20; C5.valCur=12; for _,c in ipairs(NDB.getChildNodes(Z.contadores)) do if c.name=="Cura pelas Mãos" then c.valCur=1 end end; Z.dadosVidaGastos.d6="4"')
+semfolego = re.sub(r'\s*<recurso nome="Retomar o Fôlego".*?</recurso>', '', xml4, flags=re.S).replace('nome="Cura pelas Mãos" max="5"', 'nome="Cura pelas Mãos" max="10"')
+N = ev('#CHAT'); poexml(semfolego, True); confere('atualizar recursos', rec(), 'Recuperação Arcana 1/1s; Surto de Ação 0/1s; Dados de Superioridade 4/4s; Sentido Divino 2/4s; Cura pelas Mãos 6/10s; Flechas 12/20'); confere('atualizar dados', gastos(), '3,4')
+L.execute('XV=XX.exporta(Z); Z2=NDB.newMemNodeDatabase(); XX.importa(Z2,XV,false)'); confere('recursos no XML', (rec('Z2'), 'nome="Flechas" max="20" gastos="8" longo="tudo" proprio="1"' in ev('XV'), 'dadosVidaGastos="3d10 + 4d6"' in ev('XV')), (rec(), True, True))
+confere('ida e volta da 4', ev('XX.exporta(Z2)==XV'), True)
+# linhas de dano: Atualizar troca as que o jogador não mexeu
+L.execute('function magZ(n) for i=0,9 do for _,m in ipairs(NDB.getChildNodes(Z.magias.magias["nivel"..i])) do if m.nome==n then return m end end end end; function ef(n) local r={}; for i,e in ipairs(Aedrim.efeitosDaMagia(magZ(n))) do r[i]=tostring(e.dados)..tostring(e.tipo)..tostring(e.extra or "")..tostring(e.nota or "") end return table.concat(r,"|") end')
+confere('efeitos do site', (ev('ef("Armadura de Agathys")'), ev('ef("Raio de Fogo")')), ('5nenhum5PV temporários|5frio5quem acertar você', '1d10fogo1d10'))
+L.execute('Aedrim.efeitosDaMagia(magZ("Sono"))[1].dados="6d8"'); poexml(xml4.replace('dados="5d8"', 'dados="9d8"').replace('dados="8d6"', 'dados="7d6"'), True)
+confere('mexida fica, intacta atualiza', (ev('ef("Sono")'), ev('ef("Bola de Fogo")')), ('6d8pv afetados2d8', '7d6fogo1d6'))
+L.execute('for _,n in ipairs({"Raio de Fogo","Bola de Fogo"}) do magZ(n).efeitosDoSite=nil end; local e=Aedrim.efeitosDaMagia(magZ("Raio de Fogo"))[1]; e.extra=nil; Aedrim.efeitosDaMagia(magZ("Bola de Fogo"))[1].tipo="frio"'); poexml(xml4, True)
+confere('ficha da 1.7.0', (ev('ef("Raio de Fogo")'), ev('ef("Bola de Fogo")')), ('1d10fogo1d10', '7d6frio1d6'))
+# XML antigo (<database>): os contadores de dados de vida viram o campo novo
+poexml(velho4); confere('formato antigo', (gastos(), rec()), ('3,1', 'Recuperação Arcana 1/1; Retomar o Fôlego 1/1; Surto de Ação 1/2; Dados de Superioridade 4/4; Sentido Divino 2/4; Cura pelas Mãos 5/5; Flechas 15/20'))
+L.execute('Y=NDB.newMemNodeDatabase(); Y.DadosDeVida="2d6 + 3d10"; Y.contadores={}; local c=NDB.createChildNode(Y.contadores,"item"); c.name="Dado de vida"; c.valMax=5; c.valCur=1; Aedrim.migraDadosDeVida(Y); W=NDB.newMemNodeDatabase(); W.contadores={}; c=NDB.createChildNode(W.contadores,"item"); c.name="Dados de Vida"; c.valMax=3; c.valCur=2; c.rolagem="1d8+1"; Aedrim.migraDadosDeVida(W)')
+confere('contador único', (ev('Y.dadosVidaGastos.d10..Y.dadosVidaGastos.d6..#NDB.getChildNodes(Y.contadores)'), ev('W.DadosDeVida..W.dadosVidaGastos.d8..#NDB.getChildNodes(W.contadores)')), ('310', '3d810'))
+# bônus próprio de cada resistência
+poexml(xml4); L.execute('Aedrim.recalcula(Z)'); confere('bônus da resistência no arquivo', (ev('Z.resistencias.extraconstituicao'), ev('Z.resistencias.bonusconstituicaostr')), ('+2', '+4'))
+L.execute('Z.resistencias.extraforca="1"; B0=Z.resistencias.bonusforca; Z.resistencias.extraforca=nil; Aedrim.recalcula(Z); B0=Z.resistencias.bonusforca; Z.bonusResistencias="1"; Aedrim.recalcula(Z)'); confere('o bônus único vai para cada uma', (ev('Z.resistencias.extraconstituicao'), ev('Z.resistencias.extraforca'), ev('Z.bonusResistencias'), ev('Z.resistencias.bonusforca - B0')), ('+3', '+1', None, 1))
+L.execute('Z3=NDB.newMemNodeDatabase(); XX.importa(Z3,XX.exporta(Z),false)'); confere('bônus na ida e volta', (ev('Z3.resistencias.extraconstituicao'), ev('Z3.resistencias.extraforca'), ev('Z3.resistencias.bonusforca')), ('+3', '+1', ev('Z.resistencias.bonusforca')))
+L.execute('form:setNodeObject(sheet)')
 # PV no Combate
 faz('sheet.PV=20', 'clica("Dano2")', resp=['3']); confere('dano pelo Combate', ev('sheet.PV'), 17); confere('campo do Combate', ev('form.aedEdtPV2:getField()') in ('PV', None), True)
 faz('clica("RicoNotas")', 'dispara(form.aedLinkRicoNotas)'); confere('editor rico', ev('form.aedRicoNotas:getVisible()'), True); confere('texto simples some', ev('form.aedTxtNotas:getVisible()'), False)

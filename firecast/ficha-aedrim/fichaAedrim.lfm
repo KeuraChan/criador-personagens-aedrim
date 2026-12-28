@@ -83,6 +83,7 @@
 			'atributos.forca', 'atributos.destreza', 'atributos.constituicao', 'atributos.inteligencia', 'atributos.sabedoria', 'atributos.carisma',
 			'resistencias.forca', 'resistencias.destreza', 'resistencias.constituicao', 'resistencias.inteligencia', 'resistencias.sabedoria', 'resistencias.carisma',
 			'resistencias.bonusforcastrAltAtr', 'resistencias.bonusdestrezastrAltAtr', 'resistencias.bonusconstituicaostrAltAtr', 'resistencias.bonusinteligenciastrAltAtr', 'resistencias.bonussabedoriastrAltAtr', 'resistencias.bonuscarismastrAltAtr',
+			'resistencias.extraforca', 'resistencias.extradestreza', 'resistencias.extraconstituicao', 'resistencias.extrainteligencia', 'resistencias.extrasabedoria', 'resistencias.extracarisma',
 			'pericias.acrobacia', 'pericias.adestrarAnimais', 'pericias.arcanismo', 'pericias.atletismo', 'pericias.atuacao', 'pericias.enganacao', 'pericias.furtividade', 'pericias.historia', 'pericias.intimidacao', 'pericias.intuicao', 'pericias.investigacao', 'pericias.medicina', 'pericias.natureza', 'pericias.percepcao', 'pericias.persuasao', 'pericias.prestidigitacao', 'pericias.religiao', 'pericias.sobrevivencia',
 			'pericias.bonusacrobaciastrAltAtr', 'pericias.bonusadestrarAnimaisstrAltAtr', 'pericias.bonusarcanismostrAltAtr', 'pericias.bonusatletismostrAltAtr', 'pericias.bonusatuacaostrAltAtr', 'pericias.bonusenganacaostrAltAtr', 'pericias.bonusfurtividadestrAltAtr', 'pericias.bonushistoriastrAltAtr', 'pericias.bonusintimidacaostrAltAtr', 'pericias.bonusintuicaostrAltAtr', 'pericias.bonusinvestigacaostrAltAtr', 'pericias.bonusmedicinastrAltAtr', 'pericias.bonusnaturezastrAltAtr', 'pericias.bonuspercepcaostrAltAtr', 'pericias.bonuspersuasaostrAltAtr', 'pericias.bonusprestidigitacaostrAltAtr', 'pericias.bonusreligiaostrAltAtr', 'pericias.bonussobrevivenciastrAltAtr',
 			'pericias.extraacrobacia', 'pericias.extraadestrarAnimais', 'pericias.extraarcanismo', 'pericias.extraatletismo', 'pericias.extraatuacao', 'pericias.extraenganacao', 'pericias.extrafurtividade', 'pericias.extrahistoria', 'pericias.extraintimidacao', 'pericias.extraintuicao', 'pericias.extrainvestigacao', 'pericias.extramedicina', 'pericias.extranatureza', 'pericias.extrapercepcao', 'pericias.extrapersuasao', 'pericias.extraprestidigitacao', 'pericias.extrareligiao', 'pericias.extrasobrevivencia'}">
@@ -90,6 +91,9 @@
 	</dataLink>
 	<dataLink name="aedLinkCabeca" fields="{'nome', 'raca', 'classeENivel', 'PV', 'PVMax', 'PVTemporario', 'CA'}">
 		<event name="onChange">if sheet then Aedrim.cabecalho(sheet, self); end;</event>
+	</dataLink>
+	<dataLink name="aedLinkDadosVida" fields="{'DadosDeVida', 'dadosVidaGastos.d4', 'dadosVidaGastos.d6', 'dadosVidaGastos.d8', 'dadosVidaGastos.d10', 'dadosVidaGastos.d12', 'dadosVidaGastos.d20'}">
+		<event name="onChange">if sheet then Aedrim.mostraDadosDeVida(sheet, self); end;</event>
 	</dataLink>
 	<dataLink name="aedLinkMorte" fields="{'testesContraMorte.s0', 'testesContraMorte.s1', 'testesContraMorte.s2', 'testesContraMorte.f0', 'testesContraMorte.f1', 'testesContraMorte.f2'}">
 		<event name="onChange">if sheet then Aedrim.marcaMorte(sheet, self); end;</event>
@@ -112,6 +116,8 @@
 		Aedrim.escolheBarras(sheet);
 		Aedrim.preparaPacto(sheet);
 		Aedrim.mostraPacto(sheet, self);
+		Aedrim.migraDadosDeVida(sheet);
+		Aedrim.mostraDadosDeVida(sheet, self);
 		Aedrim.recalcula(sheet, self);
 		Aedrim.cabecalho(sheet, self);
 		Aedrim.marcaMorte(sheet, self);
