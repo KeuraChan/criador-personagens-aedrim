@@ -26,6 +26,8 @@
 	</template>
 
 	<rectangle name="aedFundo" align="client" color="#141017">
+		<!-- A janela de detalhes aberta acompanha o tamanho da ficha -->
+		<event name="onResize">Aedrim.mudouTamanho(self);</event>
 		<rectangle name="aedCabeca" align="top" height="74" color="#0E0B12">
 			<layout name="aedCabecaSelo" align="left" width="54" height="54" margins="{left=16, top=10, bottom=8, right=12}">
 				<image name="aedSelo" align="client" src="imagens/selo.png" style="proportional" hitTest="false"/>

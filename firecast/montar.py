@@ -18,7 +18,7 @@ from pathlib import Path
 PASTA = Path(__file__).parent / 'ficha-aedrim'
 TEXTOS = {'text', 'hint', 'textPrompt', 'title', 'description', 'name', 'field'}  # sempre texto, mesmo se parecer número
 PARAMS = {'onClick': 'event', 'onMenu': 'x, y, event', 'onChange': 'field, oldValue, newValue', 'onUserChange': 'field, oldValue, newValue', 'onCompare': 'nodeA, nodeB',
-          'onItemAdded': 'node, form', 'onItemRemoved': 'node, form', 'onResize': '', 'onNodeReady': ''}
+          'onItemAdded': 'node, form', 'onItemRemoved': 'node, form', 'onResize': '', 'onNodeReady': '', 'onCalculateSize': 'dueToResize, width, height'}
 # O RDK grava estas propriedades direto, sem setX: elas não têm um método próprio no SDK.
 DIRETAS = {'cacheMode', 'autoScopeNode', 'backgroundColor', 'defaultFontColor', 'defaultFontSize', 'hideSelection', 'animateImages', 'animate'}
 SETTERS = {'src': 'setSRC'}  # os que não seguem setNome

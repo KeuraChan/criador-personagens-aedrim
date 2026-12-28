@@ -2,16 +2,18 @@
 <!-- Aba Magias: conjuração, espaços e magias de cada círculo. -->
 <layout name="aedCorpoMagias" align="client">
 	<popup name="popAedMagia" width="760" height="720" backOpacity="0.5" autoScopeNode="false">
+		<!-- O Firecast pede o tamanho ao abrir e de novo quando a janela dele muda de tamanho -->
+		<event name="onCalculateSize">return Aedrim.tamanhoDaJanela(self.popAedMagia, 'popAedMagia', self);</event>
 		<rectangle name="aedFundopopAedMagia" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
-			<aedCaixa id="PopMagNome" align="top" height="36" field="nome" fontSize="18" exemplo="Nome da magia" margins="{bottom=8}"/>
-			<flowLayout name="aedPopMagBotoes" align="bottom" height="38" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=8}">
-				<aedBotaoFlex id="MagiaChat" min="140" text="Descrição no chat" hint="Envia a descrição da magia ao chat" acao="Aedrim.magiaNoChat(self.popAedMagia:getNodeObject());"/>
-				<aedBotaoFlex id="MagiaConc" min="140" text="Concentrar / parar" hint="Começa a se concentrar nesta magia, ou para" acao="Aedrim.concentra(self.popAedMagia:getNodeObject()); Aedrim.mostraMarcasMagia(self.popAedMagia);"/>
-			</flowLayout>
-			<!-- Nome e botões ficam presos; o resto rola junto até a descrição. A altura do miolo é sempre a que
-			     Aedrim.arrumaPopMagia calcula: deixada por conta do Firecast, a rolagem travava no meio da janela. -->
+			<!-- Tudo rola junto, do nome aos botões. A altura do miolo é sempre a que Aedrim.arrumaPop calcula: deixada por
+			     conta do Firecast, a rolagem travava no meio da janela. -->
 			<scrollBox name="aedRolPopMag" align="client">
-				<layout name="aedPopMagMiolo" align="top" height="560" margins="{right=14}">
+				<layout name="aedMiolopopAedMagia" align="top" height="690" margins="{right=14}">
+					<aedCaixa id="PopMagNome" align="top" height="36" field="nome" fontSize="18" exemplo="Nome da magia" margins="{bottom=8}"/>
+					<flowLayout name="aedPopMagBotoes" align="bottom" height="38" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=8}">
+						<aedBotaoFlex id="MagiaChat" min="140" text="Descrição no chat" hint="Envia a descrição da magia ao chat" acao="Aedrim.magiaNoChat(self.popAedMagia:getNodeObject());"/>
+						<aedBotaoFlex id="MagiaConc" min="140" text="Concentrar / parar" hint="Começa a se concentrar nesta magia, ou para" acao="Aedrim.concentra(self.popAedMagia:getNodeObject()); Aedrim.mostraMarcasMagia(self.popAedMagia);"/>
+					</flowLayout>
 					<layout name="aedPopMagMarcas" align="top" height="30" margins="{bottom=4}">
 						<aedMarcaTexto id="PopConc" width="116" text="Concentração" hint="A magia pede concentração" acao="Aedrim.alternaMarcaMagia(self.popAedMagia, 'concentra');"/>
 						<aedMarcaTexto id="PopRitual" width="130" text="Pode ser ritual" hint="Conjurar como ritual leva 10 minutos a mais e não gasta espaço" acao="Aedrim.alternaMarcaMagia(self.popAedMagia, 'ritual');"/>
@@ -30,8 +32,8 @@
 						<label name="aedPopMagRotEf" align="client" text="Rolagens" fontFamily="Cinzel" fontStyle="bold" fontSize="16" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
 					</layout>
 					<recordList name="aedListaEfeitos" align="top" height="6" field="efeitos" templateForm="frmAedEfeito" hitTest="false">
-						<event name="onItemAdded">Aedrim.arrumaPopMagia(self.popAedMagia);</event>
-						<event name="onItemRemoved">Aedrim.arrumaPopMagia(self.popAedMagia);</event>
+						<event name="onItemAdded">Aedrim.arrumaPop(self.popAedMagia, 'popAedMagia');</event>
+						<event name="onItemRemoved">Aedrim.arrumaPop(self.popAedMagia, 'popAedMagia');</event>
 					</recordList>
 					<aedRotulo id="PopMagDesc" text="Descrição" horz="leading"/>
 					<rectangle name="aedCxPopMagDesc" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" padding="{left=6, right=2, top=4, bottom=4}">
