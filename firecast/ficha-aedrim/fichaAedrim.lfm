@@ -92,6 +92,13 @@
 	<dataLink name="aedLinkCabeca" fields="{'nome', 'raca', 'classeENivel', 'PV', 'PVMax', 'PVMaxAjuste', 'PVTemporario', 'CA'}">
 		<event name="onChange">if sheet then Aedrim.cabecalho(sheet, self); end;</event>
 	</dataLink>
+	<!-- Ficam aqui, e não na aba Magias: dentro do flowLayout de lá o aviso de mudança pode não chegar no Firecast (suspeita, não confirmada) -->
+	<dataLink name="aedLinkBruxo" fields="{'classeENivel', 'magias.classeConjuradora'}">
+		<event name="onChange">if sheet then Aedrim.preparaPacto(sheet); Aedrim.mostraPacto(sheet, self); end;</event>
+	</dataLink>
+	<dataLink name="aedLinkPacto" fields="{'magias.pactoTotal', 'magias.pactoGastos'}">
+		<event name="onChange">if sheet then Aedrim.mostraPacto(sheet, self); end;</event>
+	</dataLink>
 	<dataLink name="aedLinkDadosVida" fields="{'DadosDeVida', 'dadosVidaGastos.d4', 'dadosVidaGastos.d6', 'dadosVidaGastos.d8', 'dadosVidaGastos.d10', 'dadosVidaGastos.d12', 'dadosVidaGastos.d20'}">
 		<event name="onChange">if sheet then Aedrim.mostraDadosDeVida(sheet, self); end;</event>
 	</dataLink>
