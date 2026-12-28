@@ -393,6 +393,34 @@ L.execute('DM=magia(1,"Detectar Magia"); fdm=item("frmAedMagia",DM); fpn=item("f
 faz('Aedrim.conjura(DM,true)', resp=[2, True]); confere('opção de ritual', ('Como ritual, sem gastar espaço|Sem gastar espaço (item...)' in ev('OPC'), 'como ritual' in ev('ACOES[#ACOES]')), (True, True))
 faz('DM.origem=SC.id; SC.usosGastos="0"', 'Aedrim.conjura(DM,true)', resp=[2]); confere('ritual não gasta uso', (ev('SC.usosGastos'), 'como ritual' in ev('ACOES[#ACOES]')), ('0', True))
 faz('SC.usosGastos="1"; SC.comEspaco="nao"', 'Aedrim.conjura(DM,true)', resp=[True]); confere('sem usos, ainda ritual', 'como ritual' in ev('ACOES[#ACOES]'), True); L.execute('SC.comEspaco="sim"')
+# as janelas de detalhes cabem na ficha, mesmo numa tela baixa, e o miolo rola do título aos botões
+L.execute("""AL={}; M3={efeitos={{},{},{}}, optsAttack={{},{}}}
+  NDBFILHOS=NDB.getChildNodes; NDB.getChildNodes=function(n) if n==M3.efeitos or n==M3.optsAttack then return n end return NDBFILHOS(n) end
+  local function ctl(nome,l,a) return {setWidth=function(_,v) AL[nome.."L"]=v end, setHeight=function(_,v) AL[nome]=v end, getWidth=function() return l end, getHeight=function() return a end} end
+  function tela(l,a) local f={aedFundo=ctl("fundo",l,a)}
+    for _,q in ipairs{"popAedMagia","popAedAtaque","popAedRecurso"} do f[q]=ctl(q); f[q].getNodeObject=function() return M3 end; f[q].findControlByName=function(_,k) return ctl(k) end end
+    Aedrim.mudouTamanho(f) end""")
+def tela(l, a, q='popAedMagia'): L.execute(f'tela({l},{a})'); return ev(f'AL.{q}L'), ev(f'AL.{q}'), ev(f'AL.aedMiolo{q}')
+def lista(): return ev('AL.aedPopMagLin'), ev('AL.aedListaEfeitos')
+confere('tela alta', tela(1400, 900), (760, 720, 786)); confere('partes', lista(), (104, 300)); confere('tela baixa', tela(1180, 288), (760, 272, 786))
+confere('estreita', tela(360, 900), (344, 720, 1046)); confere('partes na estreita', lista(), (208, 456)); confere('linha em duas fileiras', (ev('Aedrim.alturaDaRolagem()'), ev('Aedrim.cabeANota()'), ev('Aedrim.alturaDaOpcao()')), (150, False, 168))
+confere('ataque', tela(1180, 288, 'popAedAtaque'), (534, 272, 526)); confere('ataque na alta', tela(1180, 900, 'popAedAtaque'), (534, 600, 576)); confere('recurso', tela(1180, 288, 'popAedRecurso'), (534, 272, 370)); confere('recurso na alta', tela(1180, 900, 'popAedRecurso'), (534, 400, 376))
+L.execute('M3.efeitos={}'); confere('sem rolagens, a descrição usa a sobra', tela(1400, 900), (760, 720, 696)); confere('baixa, com a descrição mínima', tela(1180, 288), (760, 272, 492))
+confere('sem medida, tamanho normal', tela(10, 10)[:2], (760, 720)); L.execute('TL,TA=Aedrim.tamanhoDaJanela({getNodeObject=function() return M3 end, findControlByName=function(_,k) return {setHeight=function(_,v) AL[k]=v end} end}, "popAedMagia", {getWidth=function() return 961 end, getHeight=function() return 288 end})')
+confere('a tela diminui com a janela aberta', (ev('TL'), ev('TA'), ev('AL.aedMiolopopAedMagia')), (760, 272, 492)); L.execute('NDB.getChildNodes=NDBFILHOS')
+# abrir cada janela de verdade: acha os controles na ficha, recebe os dados, mede e mostra
+L.execute("""local gui=require("gui.lua"); local base=gui.Popup
+  AT1=NDB.getChildNodes(sheet.equipamentos.ataques)[1]; RC1=NDB.getChildNodes(sheet.contadores)[1]
+  function abre(quadro,no)
+    local pop=form[quadro]; local ordem={}; local function acha(_,k) return form[k] end
+    pop.findControlByName=acha; pop.showPopupEx=function(p) ordem.abriu=true end
+    form.aedFundo.getWidth=function() return 961 end; form.aedFundo.getHeight=function() return 288 end
+    local miolo=form["aedMiolo"..quadro]; miolo.setHeight=function(_,v) ordem[#ordem+1]=v end
+    Aedrim.detalhes({sheet=no, findControlByName=acha}, quadro)
+    ABRIU, FINAL, PRIMEIRO, DADOS_OK = ordem.abriu, ordem[#ordem], ordem[1], pop:getNodeObject()==no
+  end""")
+for q, no, h in (('popAedMagia', 'DM', None), ('popAedAtaque', 'AT1', None), ('popAedRecurso', 'RC1', 370)):
+    L.execute(f'abre("{q}",{no})'); confere('abre ' + q, (ev('ABRIU'), ev('DADOS_OK'), ev('PRIMEIRO')), (True, True, 10)); confere('rola ' + q, ev('FINAL') >= (h or 380), True)
 L.execute('POP=form.popAedMagia; POP:setNodeObject(DM); form.sheet=form.sheet; Aedrim.mostraMarcasMagia(POP)')
 confere('círculos do quadro', (ev('form.aedMarcaPopRitual:getText()'), ev('form.aedMarcaPopConc:getText()')), ('●', '●'))
 faz('dispara(form.aedMarcaPopRitual)', 'dispara(form.aedMarcaRotPopConc)'); confere('desmarcar', (ev('DM.ritual'), ev('DM.concentra'), ev('form.aedMarcaPopRitual:getText()'), ev('form.aedMarcaPopConc:getText()')), ('nao', 'nao', '○', '○'))
