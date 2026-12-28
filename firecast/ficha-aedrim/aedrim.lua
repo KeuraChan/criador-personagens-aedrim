@@ -1357,10 +1357,10 @@ end;
 local function tipoNaDescricao(magia, dados)
 	local texto = tostring(magia.descricao or ""):gsub("%s+", " ");
 	local _, fim = texto:find(tostring(dados):gsub("%s", ""), 1, true);
-	if not fim then return "nenhum"; end;
+	if not fim then return nil; end;
 	local palavra = texto:sub(fim + 1):match("^ de dano de ([^%s%.,;:]+)") or texto:sub(fim + 1):match("^ de dano ([^%s%.,;:]+)") or "";
 	palavra = palavra == "contundente" and "concussão" or palavra;
-	return TIPOS_DANO[palavra] and palavra or "nenhum";
+	return TIPOS_DANO[palavra] and palavra or nil;
 end;
 function Aedrim.efeitosDaMagia(magia)
 	local lista = NDB.getChildNodes(magia.efeitos);
@@ -1375,8 +1375,8 @@ function Aedrim.efeitosDaMagia(magia)
 		if base and atributo:lower() ~= minha then base = nil; end;
 		local e = NDB.createChildNode(subno(magia, "efeitos"), "item");
 		e.dados = base or dados; e.soma = base ~= nil or nil; e.extra = extra; e.cada = vazio(cada) and "1" or cada;
-		e.tipo = vazio(e.dados) and "nenhum" or tipoNaDescricao(magia, e.dados);
-		if e.tipo == "nenhum" and tostring(magia.descricao or ""):find("recupera", 1, true) then e.cura = true; end;
+		e.tipo = not vazio(e.dados) and tipoNaDescricao(magia, e.dados) or nil;
+		if vazio(e.tipo) and tostring(magia.descricao or ""):find("recupera", 1, true) then e.cura = true; end;
 		magia.efeitosProntos = true; magia.damageValue = nil; magia.dadosExtra = nil; magia.dadosCada = nil;
 		lista = NDB.getChildNodes(magia.efeitos);
 	end;
@@ -1389,9 +1389,10 @@ function Aedrim.efeitosDaMagia(magia)
 	end;
 	return lista;
 end;
-function Aedrim.novoEfeito(e, cura)
+--- Botão "+ Rolagem": a linha nova começa como dano; quem quiser cura marca nela.
+function Aedrim.novoEfeito(e)
 	if e == nil then return; end;
-	e.cura = cura or nil; e.tipo = "nenhum"; e.cada = "1";
+	e.cada = "1";
 	local magia = NDB.getParent(NDB.getParent(e));
 	magia.efeitosProntos = true;
 end;
@@ -1406,7 +1407,7 @@ function Aedrim.modificadorDaMagia(magia)
 end;
 function Aedrim.mostraEfeito(e, form)
 	if e == nil then return; end;
-	if vazio(e.tipo) then e.tipo = "nenhum"; end;
+	if e.tipo == "nenhum" then e.tipo = nil; end; -- até a 1.9.0 era uma opção da lista
 	if vazio(e.cada) then e.cada = "1"; end;
 	local cura = e.cura == true;
 	form.aedMarcaEfDano:setText(cura and "○" or "●");
@@ -1414,10 +1415,11 @@ function Aedrim.mostraEfeito(e, form)
 	form.aedMarcaEfSoma:setText(e.soma == true and "●" or "○");
 	local magia = NDB.getParent(NDB.getParent(e));
 	local truque = Aedrim.nivelDaMagia(magia) == 0;
-	form.aedMarcaRotEfSoma:setText("Somar mod. (" .. sinal(Aedrim.modificadorDaMagia(magia)) .. ")");
 	form.aedRotEfExtra:setText(truque and "5º, 11º e 17º nível" or "Por círculo acima");
 	form.aedParteEfCada:setVisible(not truque);
-	form.aedParteEfTipo:setVisible(not cura);
+	-- Cura não tem tipo de dano: o campo fica no lugar, apagado e sem edição.
+	form.aedEdtEfTipo:setEnabled(not cura);
+	form.aedParteEfTipo:setOpacity(cura and 0.35 or 1);
 end;
 --- Quantas vezes os dados a mais de uma linha entram. Num truque, conta o nível do personagem (5º, 11º e 17º); nas
 --- outras, o círculo usado: de tantos em tantos ("2") ou ao chegar em cada um da lista ("3,5,7").
@@ -1457,7 +1459,9 @@ function Aedrim.dadosNoCirculo(magia, usado)
 end;
 --- O que a rolagem é: "Dano (fogo), por turno", "Cura", "PV afetados".
 local function nomeDoEfeito(e)
-	local nome = e.cura == true and "Cura" or e.tipo == "pv afetados" and "PV afetados" or "Dano" .. (not vazio(e.tipo) and e.tipo ~= "nenhum" and " (" .. e.tipo .. ")" or "");
+	local tipo = tostring(e.tipo or ""):match("^%s*(.-)%s*$");
+	if tipo == "nenhum" then tipo = ""; end;
+	local nome = e.cura == true and "Cura" or tipo:lower() == "pv afetados" and "PV afetados" or "Dano" .. (tipo ~= "" and " (" .. tipo .. ")" or "");
 	return nome .. (not vazio(e.nota) and ", " .. e.nota or "");
 end;
 --- "1d10+1d10" vira "2d10": junta os dados de mesmo tamanho para a rolagem ficar legível.
