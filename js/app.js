@@ -157,7 +157,29 @@ function bonusRaciais() {
   return b;
 }
 /** Valor final = compra de pontos + bônus raciais, limitado a 20 (teto da 5e). */
-const atributosFinais = () => { const b = bonusRaciais(); return Object.fromEntries(ATR.map(a => [a.id, Math.min(20, E.pontos[a.id] + b[a.id])])); };
+/** Atributos com compra de pontos e bônus raciais, antes dos aumentos de nível da criação. */
+const atributosBase = () => { const b = bonusRaciais(), at = Object.fromEntries(ATR.map(a => [a.id, Math.min(20, E.pontos[a.id] + b[a.id])]));
+  // +1 do talento da raça (Humano Variante e afins)
+  const tr = valoresEscolha('talento')[0], a = tr ? atrEscolhido(tr, E.talentoRacaAtr) : ''; if (a) at[a] = Math.min(20, at[a] + 1);
+  return at; };
+/**
+ * Aumentos no Valor de Habilidade da criação (pedido de Keura, 28/12): quem começa num nível alto escolhe, em cada
+ * nível de aumento da classe (4, 8... e os extras do Guerreiro e do Ladino), +2 em um atributo, +1 em dois ou um talento,
+ * como no LVL UP. E.asiCriacao[i] = { tipo: 'atr' | 'tal', modo: '2' | '11', a, b, tal }, na ordem dos níveis.
+ */
+const niveisAsiCriacao = () => { const c = classe(); return c ? (NIVEIS_ASI[c.id] || NIVEIS_ASI.padrao).filter(k => k <= E.nivel) : []; };
+const asiCriacao = i => { E.asiCriacao = arr(E.asiCriacao); return (E.asiCriacao[i] = Object.assign({ tipo: 'atr', modo: '2', a: '', b: '', tal: '' }, E.asiCriacao[i] || {})); };
+/** Valores dos atributos depois dos primeiros `ate` aumentos da criação (nenhum passa de 20). */
+function atributosComAsi(ate = Infinity) {
+  const at = atributosBase();
+  niveisAsiCriacao().slice(0, ate).forEach((_, i) => {
+    const q = asiCriacao(i), soma = (a, v) => { if (a) at[a] = Math.min(20, at[a] + v); };
+    if (q.tipo !== 'atr') { const a = atrEscolhido(q.tal, q.talAtr); if (a) at[a] = Math.min(20, at[a] + 1); return; }
+    if (q.modo === '2') soma(q.a, 2); else if (q.b !== q.a) { soma(q.a, 1); soma(q.b, 1); }
+  });
+  return at;
+}
+const atributosFinais = () => atributosComAsi();
 /** Total gasto na compra de pontos, pela tabela de custos de rules.js (14 e 15 custam mais). */
 const pontosGastos = () => ATR.reduce((t, a) => t + window.COMPRA_PONTOS.custo[E.pontos[a.id]], 0);
 
@@ -364,9 +386,83 @@ function riquezaClasse() {
   return E.riqueza.rolagem ? E.riqueza.rolagem.total * c.riqueza.mult : 0;
 }
 /** Características das classes/subclasses retrabalhadas de Aedrim até o nível "ate". */
+// ===================== escolhas de características por nível (js/data/escolhas.js) =====================
+// Pedido de Keura (29/12): toda característica que pede uma escolha num nível (Estilo de Luta Adicional, Invocações,
+// Metamagia, Manobras...) é escolhida na criação, para os níveis já alcançados, e no LVL UP, para o nível novo.
+const ESC_NIVEL = window.ESCOLHAS_NIVEL || [];
+/** Características que só valem para quem as escolhe: saem das listas automáticas e entram pela escolha. */
+const OCULTAS_ESC = new Set(ESC_NIVEL.flatMap(e => e.oculta || []));
+/** Escolhas da classe e da subclasse (sc pode ser null). */
+const escolhasDe = (c, sc) => c ? ESC_NIVEL.filter(e => e.classe === c.id && (!e.sub || e.sub === sc?.id)) : [];
+/** Quantas opções da escolha o personagem conhece no nível. */
+const qtdEscolha = (e, nivel) => Object.entries(e.qtd).sort((a, b) => a[0] - b[0]).reduce((t, [n, q]) => Number(n) <= nivel ? q : t, 0);
+const _opcEsc = {};
+/** Opções da escolha, com o texto de cada uma (do Livro do Jogador, do documento de Aedrim ou do compêndio). */
+function opcoesEscolha(e) {
+  if (_opcEsc[e.id]) return _opcEsc[e.id];
+  let l = [];
+  if (Array.isArray(e.opcoes)) l = e.opcoes.map(o => {
+    let texto = o.texto || '';
+    if (!texto && o.srdId) texto = SRD.features[o.srdId]?.texto || '';
+    if (!texto && o.aedrim) texto = (window.AEDRIM_EXTRAIDO[o.aedrim[0]]?.features || []).find(f => f.nome === o.aedrim[1])?.texto || '';
+    if (!texto && o.comp) texto = (Object.values(COMP?.classes?.[o.comp[0]]?.subs || {}).find(x => x.en === o.comp[1])?.feats || []).find(f => f.nome === o.comp[2])?.texto || '';
+    return Object.assign({}, o, { texto });
+  });
+  else if (e.opcoes.srd) l = Object.entries(SRD.features).filter(([k, f]) => k.startsWith(e.opcoes.srd) && /:/.test(f.nome))
+    .map(([, f]) => ({ nome: f.nome.replace(/^[^:]*:\s*/, ''), texto: f.texto, nivelMin: f.nivel })).sort((a, b) => a.nome.localeCompare(b.nome));
+  else if (e.opcoes.aedrimFlechas) {
+    // As Opções de Disparo Arcano estão num texto só no documento ("Flecha de Explosão. ... Flecha da Sedução. ...").
+    const t = (window.AEDRIM_EXTRAIDO.guerreiro_arqueiro_arcano?.features || []).find(f => f.nome === 'Arquearia Melhorada')?.texto || '';
+    l = t.split(/(?=Flecha (?:de |da |do )?[A-ZÀ-Ú][a-zà-ú]+\. )/).map(x => x.trim().match(/^(Flecha [^.]+)\. ([\s\S]*)$/)).filter(Boolean).map(m => ({ nome: m[1], texto: m[2] }));
+  }
+  return (_opcEsc[e.id] = l);
+}
+/**
+ * Opções que valem agora: até o nível alcançado e com os pré-requisitos (estilo do 1º nível, Dádiva do Pacto).
+ * ctx = { nivel, estilo, vals: { id: [...] } } com o que o personagem já escolheu.
+ */
+const opcoesValidas = (e, ctx) => opcoesEscolha(e).filter(o => (!o.nivelMin || o.nivelMin <= ctx.nivel)
+  && (!o.requer || (o.requer.escolha === 'estilo' ? ctx.estilo === o.requer.valor : arr(ctx.vals[o.requer.escolha]).includes(o.requer.valor)))
+  && (!o.excluiEstilo || o.nome !== ctx.estilo)
+  && (!e.requerPacto?.[o.nome] || arr(ctx.vals.pacto).includes(e.requerPacto[o.nome])));
+/** Uma linha da ficha para a opção escolhida. */
+const linhaEscolha = (e, nome, txt, fonte) => { const o = opcoesEscolha(e).find(x => x.nome === nome);
+  return `${e.label}: ${nome}${txt ? ' (' + txt + ')' : ''} (${fonte})${o?.texto ? ': ' + o.texto : ''}`; };
+/** Seletores de uma escolha. vals = valores atuais; fixos = já conhecidos de níveis anteriores (só no LVL UP). */
+function escolhaSelectsHTML(e, opcs, vals, txts, n, attr, fixos = []) {
+  return Array.from({ length: n }, (_, j) => {
+    const v = vals[j] || '', outros = vals.filter((x, k) => k !== j && x).concat(fixos), o = opcs.find(x => x.nome === v);
+    return `<div class="esc-op"><select ${attr}="${e.id}" data-j="${j}" aria-label="${esc(e.label)} ${j + 1}"><option value="">Escolha…</option>${opcs.map(x =>
+      `<option ${x.nome === v ? 'selected' : ''} ${outros.includes(x.nome) ? 'disabled' : ''}>${esc(x.nome)}</option>`).join('')}</select>
+      ${o?.livre ? `<input ${attr}-txt="${e.id}" data-j="${j}" value="${esc(txts[j] || '')}" placeholder="${esc(o.livre)}" aria-label="${esc(o.livre)}">` : ''}
+      ${o?.texto ? `<p class="nota" style="white-space:pre-line">${esc(o.texto)}</p>` : ''}</div>`;
+  }).join('');
+}
+/** Contexto das escolhas na criação. */
+const ctxEscCriacao = () => ({ nivel: E.nivel, estilo: E.classeEscolhas.estilo || '', vals: E.escolhasNivel || {} });
+/** Escolhas da criação que valem no nível escolhido (a de subclasse só depois do nível da subclasse). */
+const escolhasCriacao = () => { const c = classe(); return c ? escolhasDe(c, E.nivel >= c.nivelSub ? subclasse() : null).filter(e => qtdEscolha(e, E.nivel) > 0) : []; };
+/** Painel "Escolhas de características" do passo Classe. */
+function escolhasCriacaoHTML() {
+  const l = escolhasCriacao(); if (!l.length) return '';
+  E.escolhasNivel = E.escolhasNivel || {}; E.escolhasNivelTxt = E.escolhasNivelTxt || {};
+  const ctx = ctxEscCriacao();
+  return `<div class="painel"><h3 style="margin-top:0">Escolhas de características</h3>
+    <p class="nota">Características dos níveis que seu personagem já alcançou e que pedem uma escolha.</p>
+    ${l.map(e => { const n = qtdEscolha(e, E.nivel);
+      return `<fieldset class="lvl-asi"><legend>${esc(e.label)} <span class="nota">(${n} no nível ${E.nivel})</span></legend>${e.nota ? `<p class="nota">${esc(e.nota)}</p>` : ''}
+        ${escolhaSelectsHTML(e, opcoesValidas(e, ctx), arr(E.escolhasNivel[e.id]), arr(E.escolhasNivelTxt[e.id]), n, 'data-escn')}</fieldset>`; }).join('')}</div>`;
+}
+/** O que falta escolher (para as pendências). */
+const faltaEscolhas = (lista, nivelDe, vals, txts, ctx) => lista.flatMap(e => {
+  const n = nivelDe(e), v = arr(vals[e.id]).slice(0, n), ok = opcoesValidas(e, ctx).map(o => o.nome);
+  const falta = v.filter(x => x && ok.includes(x)).length < n || v.some((x, j) => opcoesEscolha(e).find(o => o.nome === x)?.livre && !String(arr(txts[e.id])[j] || '').trim());
+  return falta ? [e.label] : [];
+});
+
 function featuresAedrim(chave, ate) {
   const d = window.AEDRIM_EXTRAIDO[chave]; if (!d) return [];
-  return d.features.filter(f => f.nivel <= ate);
+  return d.features.filter(f => f.nivel <= ate && !OCULTAS_ESC.has(f.nome));
 }
 
 // ===================== Monge dos Quatro Elementos: disciplinas elementares =====================
@@ -386,6 +482,8 @@ const telemCriacao = () => mongeElemCriacao() ? arr(E.truquesElem).filter(n => M
 /** Linha da disciplina para o campo Características de classe. */
 const linhaDisciplina = d => `Disciplina elemental: ${d.nome} (${d.ki ? d.ki + ' ki' : 'sem custo de ki'}${d.magia ? ', conjura ' + d.magia : ''}): ${d.texto}`;
 /** Magias que as disciplinas e o Iniciado no Caminho põem na ficha (extras do grimório). */
+/** Magias que vêm de escolhas (truque da Tradição do Arqueiro Arcano): entram como extras do grimório. */
+const magiasDeEscolhas = (lista, vals, nivelDe) => lista.filter(e => e.magia).flatMap(e => arr(vals[e.id]).slice(0, nivelDe(e)).filter(Boolean).map(nome => ({ nome, fonte: e.label })));
 const extrasDisciplinas = (disc, truques) => truques.map(n => ({ nome: n, fonte: 'Iniciado no Caminho' }))
   .concat(disc.map(discPorNome).filter(d => d && d.magia).map(d => ({ nome: d.magia, fonte: `Disciplina: ${d.nome} (${d.ki} ki)` })));
 /**
@@ -700,7 +798,7 @@ function subComp(c, sc) {
   return sb && permitido(sb.origem) ? sb : null;
 }
 /** Características da subclasse vindas do compêndio, até o nível "ate". */
-const featsCompSub = (c, sc, ate) => (subComp(c, sc)?.feats || []).filter(f => f.nivel <= ate);
+const featsCompSub = (c, sc, ate) => (subComp(c, sc)?.feats || []).filter(f => f.nivel <= ate && !OCULTAS_ESC.has(f.nome));
 /** Talentos do compêndio permitidos para este personagem, em ordem alfabética. */
 const talentosPermitidos = () => (COMP?.feats || []).filter(f => permitido(f.origem)).sort((a, b) => a.nome.localeCompare(b.nome));
 /** Painel "Compêndio pessoal" (botão de carregar arquivos e resumo do que foi aceito). */
@@ -971,6 +1069,7 @@ function pendencias(passo) {
     (op.escolha || []).forEach((esc, i) => { for (let j = 0; j < esc.qtd; j++) if (!E.asiEscolhas['r' + i + '_' + j]) p.push('Escolha os atributos do aumento racial.'); });
     (subraca()?.asiEscolha || []).forEach((esc, i) => { for (let j = 0; j < esc.qtd; j++) if (!E.asiEscolhas['s' + i + '_' + j]) p.push('Escolha o atributo da sub-raça.'); });
     escolhasRaca().forEach(e => { if (valoresEscolha(e.id).length < e.qtd) p.push(`Complete: ${e.label}.`); });
+    { const tr = valoresEscolha('talento')[0]; if (tr && atrDoTalento(tr).length > 1 && !atrEscolhido(tr, E.talentoRacaAtr)) p.push(`Escolha o atributo que ${tr} aumenta.`); }
     if (valoresEscolha('caracteristicas').includes('Sentidos Felinos') && arr(E.racaEscolhas.sentidosFelinos).filter(Boolean).length < 2) p.push('Escolha as 2 perícias de Sentidos Felinos.');
   }
   if (passo === 'classe') {
@@ -979,12 +1078,15 @@ function pendencias(passo) {
     if (E.nivel > 1 && arr(E.pvRolagens).length < E.nivel - 1) p.push('Role os dados de vida dos níveis acima do 1º.');
     if (E.subclasseId === 'outra' && !E.subclasseOutra.trim()) p.push('Escreva o nome da subclasse e o livro.');
     (c.escolhas || []).forEach(e => { if (!E.classeEscolhas[e.id]) p.push(`Escolha: ${e.label}.`); });
+    faltaEscolhas(escolhasCriacao(), e => qtdEscolha(e, E.nivel), E.escolhasNivel || {}, E.escolhasNivelTxt || {}, ctxEscCriacao()).forEach(l => p.push(`Escolha: ${l}.`));
     if (mongeElemCriacao()) {
       if (telemCriacao().length < porNivel(ME.truques.qtd, E.nivel)) p.push('Escolha os truques do Iniciado no Caminho.');
       if (discCriacao().length < porNivel(ME.qtd, E.nivel)) p.push('Escolha as disciplinas elementares.');
     }
   }
   if (passo === 'atributos' && pontosGastos() > window.COMPRA_PONTOS.total) p.push('Você gastou mais de 27 pontos.');
+  if (passo === 'atributos') niveisAsiCriacao().forEach((k, i) => { const q = asiCriacao(i);
+    if (q.tipo === 'tal' ? !q.tal || (atrDoTalento(q.tal).length > 1 && !atrEscolhido(q.tal, q.talAtr)) : (!q.a || (q.modo === '11' && (!q.b || q.b === q.a)))) p.push(`Escolha o Aumento no Valor de Habilidade do nível ${k}.`); });
   if (passo === 'antecedente') {
     const a = antecedente(); if (!a) return ['Escolha um antecedente.'];
     if (a.periciasEscolha && E.antecedenteEscolhas.filter(Boolean).length < a.periciasEscolha.qtd) p.push('Escolha as perícias do antecedente.');
@@ -1137,7 +1239,7 @@ function telaRaca() {
     const escolhaHTML = e => {
       const vals = arr(E.racaEscolhas[e.id]);
       if (e.id === 'ancestral' && r.dragoes) return dragaoHTML(r);
-      if (e.id === 'talento' && talentosPermitidos().length) return `<div class="tal-escolha"><label>${esc(e.label)}</label>${selectHTML(`data-re="talento" data-j="0"`, talentosPermitidos().map(t => t.nome), vals[0])}${talentosHTML(vals[0])}</div>`;
+      if (e.id === 'talento' && talentosPermitidos().length) return `<div class="tal-escolha"><label>${esc(e.label)}</label>${selectHTML(`data-re="talento" data-j="0"`, talentosPermitidos().map(t => t.nome), vals[0])}${talentosHTML(vals[0], 'raca', E.talentoRacaAtr || '')}</div>`;
       if (e.opcoes === 'texto') return Array.from({ length: e.qtd }, (_, j) => `<div><label for="re-${e.id}-${j}">${esc(e.label)}${e.qtd > 1 ? ' ' + (j + 1) : ''}</label><input id="re-${e.id}-${j}" data-re="${e.id}" data-j="${j}" value="${esc(vals[j] || '')}"></div>`).join('');
       const ops = e.opcoes === 'pericias' ? TODAS_PERICIAS : e.opcoes;
       return Array.from({ length: e.qtd }, (_, j) => `<div><label>${esc(e.label)}${e.qtd > 1 ? ' ' + (j + 1) : ''}</label>${selectHTML(`data-re="${e.id}" data-j="${j}"`, ops, vals[j], 'Escolha…', vals.filter((_, k) => k !== j))}</div>`).join('');
@@ -1207,7 +1309,7 @@ function telaClasse() {
       ${E.subclasseId === 'outra' ? `<label for="sub-outra">Nome da subclasse${temLivro ? ' (' + esc(E.livroExtra) + ')' : ' e o livro'}</label><input id="sub-outra" value="${esc(E.subclasseOutra)}" placeholder="${temLivro ? 'Nome da subclasse neste livro' : 'Nome da subclasse — livro'}">` : ''}
       ${sc && !sc.aedrim && !sc.srd && sc.id !== 'outra' ? (subComp(c, sc) ? `<p class="nota">Características de ${esc(sc.nome)} (${esc(subComp(c, sc).origem)}), do compêndio embutido.</p>` : `<p class="nota">${esc(sc.livro || 'Livro do Jogador')}: este conteúdo não é aberto, então nenhuma API traz o texto. Carregue seu compêndio abaixo ou registre as características na ficha a partir do livro.</p>`) : ''}
       ${subFeats.length ? `<details ${E.nivel >= c.nivelSub ? 'open' : ''}><summary>Características de ${esc(sc.id === 'outra' ? E.subclasseOutra || sc.nome : sc.nome)}${sc.srd ? ' (Livro do Jogador)' : ''}</summary>${tracosHTML(subFeats.map(f => ({ nome: f.nome + ' (nível ' + f.nivel + ')', texto: f.texto })))}</details>` : ''}
-    </div>${disciplinasCriacaoHTML()}${compHTML(c)}`;
+    </div>${disciplinasCriacaoHTML()}${escolhasCriacaoHTML()}${compHTML(c)}`;
   }
   return `<div class="grade"><section>
     <h2>Escolha sua classe</h2>
@@ -1218,9 +1320,29 @@ function telaClasse() {
   </section>${resumoHTML()}</div>`;
 }
 
+/** Escolhas de Aumento no Valor de Habilidade dos níveis já alcançados na criação (mesmas opções do LVL UP). */
+function asiCriacaoHTML() {
+  const niveis = niveisAsiCriacao(), c = classe(); if (!niveis.length) return '';
+  const tal = talentosPermitidos();
+  const opt = (antes, sel, inc) => '<option value="">Escolha…</option>' + ATR.map(a => { const bloq = antes[a.id] + inc > 20;
+    return `<option value="${a.id}" ${a.id === sel ? 'selected' : ''} ${bloq ? 'disabled' : ''}>${a.nome} (${antes[a.id]}${bloq ? ', máximo 20' : ''})</option>`; }).join('');
+  return `<h3 style="margin-top:18px">Aumento no Valor de Habilidade</h3>
+    <p class="nota">Seu personagem começa no nível ${E.nivel}: em cada nível de aumento da classe, escolha atributos ou um talento, como no LVL UP.</p>
+    ${niveis.map((k, i) => {
+      const q = asiCriacao(i), antes = atributosComAsi(i), inc = q.modo === '2' ? 2 : 1;
+      return `<fieldset class="lvl-asi"><legend>${esc(c.nome)} ${k}</legend>
+        <div class="linha" role="radiogroup">
+          <label><input type="radio" name="asic-tipo-${i}" data-asic-tipo="${i}" value="atr" ${q.tipo === 'atr' ? 'checked' : ''}> Aumentar atributos</label>
+          ${tal.length ? `<label><input type="radio" name="asic-tipo-${i}" data-asic-tipo="${i}" value="tal" ${q.tipo === 'tal' ? 'checked' : ''}> Escolher um talento</label>` : ''}</div>
+        ${q.tipo === 'atr' ? `<select data-asic-modo="${i}" aria-label="Tipo de aumento do nível ${k}"><option value="2" ${q.modo === '2' ? 'selected' : ''}>+2 em um atributo</option><option value="11" ${q.modo === '11' ? 'selected' : ''}>+1 em dois atributos</option></select>
+          <div class="linha"><select data-asic-a="${i}" aria-label="Primeiro atributo do nível ${k}">${opt(antes, q.a, inc)}</select>${q.modo === '11' ? `<select data-asic-b="${i}" aria-label="Segundo atributo do nível ${k}">${opt(antes, q.b, 1)}</select>` : ''}</div>`
+        : talentosHTML(q.tal, 'asi' + i, q.talAtr, antes)}</fieldset>`;
+    }).join('')}
+    <p class="nota">Nenhum atributo passa de 20: as opções que passariam ficam bloqueadas.</p>`;
+}
 /** Passo 3: compra de pontos (27 pontos, 8 a 15). Os botões "+" ficam desativados quando o próximo valor custa mais do que resta. */
 function telaAtributos() {
-  const b = bonusRaciais(), at = atributosFinais(), resta = window.COMPRA_PONTOS.total - pontosGastos();
+  const b = bonusRaciais(), base = atributosBase(), at = atributosFinais(), resta = window.COMPRA_PONTOS.total - pontosGastos();
   const cst = window.COMPRA_PONTOS.custo;
   return `<div class="grade"><section>
     <h2>Compra de pontos</h2>
@@ -1231,10 +1353,11 @@ function telaAtributos() {
       const podeSubir = v < 15 && cst[v + 1] - cst[v] <= resta;
       return `<div class="atr"><h4>${a.nome}</h4>
         <div class="ctl"><button type="button" data-pt="${a.id}" data-d="-1" aria-label="Diminuir ${a.nome}" ${v <= 8 ? 'disabled' : ''}>−</button><span class="val">${v}</span><button type="button" data-pt="${a.id}" data-d="1" aria-label="Aumentar ${a.nome}" ${podeSubir ? '' : 'disabled'}>+</button></div>
-        <div class="bon">Raça ${sinal(b[a.id])}</div>
+        <div class="bon">Raça ${sinal(b[a.id])}${at[a.id] !== base[a.id] ? ` · Aumento ${sinal(at[a.id] - base[a.id])}` : ''}</div>
         <div class="tot">${at[a.id]}</div><span class="mod">${sinal(mod(at[a.id]))}</span></div>`;
     }).join('')}</div>
     <div class="linha" style="margin-top:14px"><button type="button" class="btn" id="pt-reset">Recomeçar (tudo 8)</button><button type="button" class="btn" id="pt-padrao">Sugerir 15, 14, 13, 12, 10, 8</button></div>
+    ${asiCriacaoHTML()}
     ${at.int <= 10 ? `<p class="aviso">Regra de Aedrim: com Inteligência ${at.int}, ${at.int <= 8 ? 'seu personagem não sabe ler nem escrever.' : 'seu personagem lê e escreve apenas uma língua.'}</p>` : ''}
     ${navegacao('classe', 'antecedente')}
   </section>${resumoHTML()}</div>`;
@@ -1282,13 +1405,32 @@ function alfaHTML() {
 /** Texto de um talento para a prévia (pré-requisito + descrição). */
 const talentoPrevia = t => t ? `<b>${esc(t.nome)}</b> <span class="nota">(${esc(t.origem)})</span>${t.prereq ? `<p class="nota">Pré-requisito: ${esc(t.prereq)}</p>` : ''}<p style="white-space:pre-line">${esc(t.texto)}</p>` : '<p class="nota">Passe o mouse sobre um talento para ver o que ele faz; clique para escolher.</p>';
 /**
+ * +1 de atributo dos talentos "meio talento" (pedido de Keura, 28/12: somar ao escolher o talento). Tirado dos
+ * modificadores dos XML dos livros (o texto traduzido de alguns, como Ator e Robusto, não traz a linha do +1).
+ * '*' = qualquer atributo (Resiliente). Talento fora da tabela não dá atributo.
+ */
+const TALENTO_ATR = {"Agilidade Atarracada": "for des", "Armadura Leve": "for des", "Armadura Média": "for des", "Armadura Pesada": "for", "Atirador": "des", "Atleta": "for des", "Ator": "car", "Brigão de Taverna": "for con", "Chamas de Flegetos": "int car", "Chef": "con sab", "Constituição Infernal": "con", "Couro Dracônico": "for con car", "Desvanecer": "des int", "Esmagador": "for con", "Fortitude Anã": "con", "Fúria Órquica": "for con", "Linguista": "int", "Medo Dracônico": "for con car", "Mente Afiada": "int", "Mestre de Armas": "for des", "Mestre em Armadura Pesada": "for", "Observador": "int sab", "Perfurador": "for des", "Precisão Élfica": "des int sab car", "Resiliente": "*", "Retalhador": "for des", "Robusto": "con", "Segunda Chance": "des con car", "Telecinético": "int sab car", "Telepático": "int sab car", "Teletransporte Feérico": "int car", "Tocado pelas Fadas": "int sab car", "Tocado pelas Sombras": "int sab car"};
+/** Atributos que o talento pode aumentar em 1 (lista vazia se nenhum). */
+const atrDoTalento = t => { const v = t && TALENTO_ATR[t.nome || t]; return !v ? [] : v === '*' ? ATR.map(a => a.id) : v.split(' '); };
+/** Atributo que o talento aumenta: o único possível, ou o escolhido se estiver entre as opções. */
+const atrEscolhido = (t, sel) => { const l = atrDoTalento(t); return l.length === 1 ? l[0] : l.includes(sel) ? sel : ''; };
+/** Texto "+1 Força" para a linha do talento na ficha. */
+const txtTalAtr = (t, sel) => { const a = atrEscolhido(t, sel); return a ? ` (+1 ${ATR_NOME[a]})` : ''; };
+/** Seletor do atributo do talento escolhido (some quando o talento não dá atributo). antes: valores atuais, para travar o 20. */
+function talAtrHTML(t, alvo, sel, antes) {
+  const l = atrDoTalento(t); if (!l.length) return '';
+  if (l.length === 1) return `<p class="nota tal-atr">${esc(t.nome)} aumenta ${ATR_NOME[l[0]]} em 1 (até 20).</p>`;
+  return `<div class="tal-atr"><label for="tal-atr-${alvo}">${esc(t.nome)}: +1 em</label><select id="tal-atr-${alvo}" data-tal-atr="${alvo}"><option value="">Escolha…</option>${l.map(a => { const v = antes ? antes[a] : null, bloq = v !== null && v >= 20;
+    return `<option value="${a}" ${a === sel ? 'selected' : ''} ${bloq ? 'disabled' : ''}>${ATR_NOME[a]}${v !== null ? ` (${v}${bloq ? ', máximo 20' : ''})` : ''}</option>`; }).join('')}</select></div>`;
+}
+/**
  * Lista de talentos com prévia ao passar o mouse (Humano Variante e afins).
  * Por que não só o <select>: a lista nativa não mostra descrição no hover. A prévia é trocada
  * direto no DOM (evento mouseover), sem re-renderizar a tela, para não perder a rolagem da lista.
  */
-function talentosHTML(escolhido, alvo = 'raca') {
+function talentosHTML(escolhido, alvo = 'raca', atrSel = '', antes = null) {
   const tal = talentosPermitidos();
-  return `<div class="tal-picker">
+  return `${talAtrHTML(tal.find(t => t.nome === escolhido), alvo, atrSel, antes)}<div class="tal-picker">
       <div class="tal-lista" role="listbox" aria-label="Talentos">${tal.map(t => `<button type="button" role="option" class="tal-item" data-tal="${esc(t.nome)}" data-tal-alvo="${alvo}" aria-selected="${t.nome === escolhido}">${esc(t.nome)}${t.prereq ? ' <span class="nota">*</span>' : ''}</button>`).join('')}</div>
       <div class="tal-prev">${talentoPrevia(tal.find(t => t.nome === escolhido))}</div>
     </div><p class="nota">* tem pré-requisito.</p>`;
@@ -1566,9 +1708,13 @@ function construirFicha() {
   feats = G.classe;
   add(c.nome, featuresClasse(c, E.nivel).map(f => ({ nome: f.nome + ' [nível ' + f.nivel + ']', texto: f.texto })));
   Object.entries(E.classeEscolhas).forEach(([k, v]) => v && feats.push(`${(c.escolhas || []).find(e => e.id === k)?.label || k}: ${v}`));
+  escolhasCriacao().forEach(e => arr((E.escolhasNivel || {})[e.id]).slice(0, qtdEscolha(e, E.nivel)).forEach((v, j) => v && feats.push(linhaEscolha(e, v, arr((E.escolhasNivelTxt || {})[e.id])[j], e.sub ? (sc?.nome || c.nome) : c.nome))));
   if (E.nivel >= c.nivelSub) add(sc?.nome || c.rotuloSub, featuresSub(sc, E.nivel).map(f => ({ nome: f.nome + ' [nível ' + f.nivel + ']', texto: f.texto })));
   if (mongeElemCriacao()) { const t = telemCriacao(); if (t.length) feats.push('Truques do Iniciado no Caminho: ' + t.join(', ')); discCriacao().map(discPorNome).filter(Boolean).forEach(d => feats.push(linhaDisciplina(d))); }
-  valoresEscolha('talento').forEach(n => { const t = talentosPermitidos().find(x => x.nome === n); if (t) add('Talento', [{ nome: t.nome, texto: (t.prereq ? 'Pré-requisito: ' + t.prereq + '. ' : '') + t.texto }], G.talentos); });
+  niveisAsiCriacao().forEach((k, i) => { const q = asiCriacao(i);
+    if (q.tipo === 'tal') { const t = talentosPermitidos().find(x => x.nome === q.tal); if (t) G.talentos.push(`Talento: ${t.nome}${txtTalAtr(t, q.talAtr)}${t.prereq ? ' (pré-requisito: ' + t.prereq + ')' : ''}: ${t.texto}`); }
+    else if (q.a) G.talentos.push(`Aumento no Valor de Habilidade (${c.nome} ${k}): ${q.modo === '2' ? '+2 ' + ATR_NOME[q.a] : '+1 ' + ATR_NOME[q.a] + ', +1 ' + ATR_NOME[q.b]}`); });
+  valoresEscolha('talento').forEach(n => { const t = talentosPermitidos().find(x => x.nome === n); if (t) add('Talento', [{ nome: t.nome + txtTalAtr(t, E.talentoRacaAtr), texto: (t.prereq ? 'Pré-requisito: ' + t.prereq + '. ' : '') + t.texto }], G.talentos); });
   feats = G.outros;
   add('Antecedente', [a.recurso]);
   // Devoção: obrigações e bênção do deus escolhido entram como características (para consulta na mesa).
@@ -1596,14 +1742,14 @@ function construirFicha() {
     espacos: Array.from({ length: 9 }, (_, i) => info.espacos[i] || 0), espacosGastos: {},
     listaMagias: hab ? (sc?.conjuracao && !c.conjuracao ? 'wizard' : c.srd) : '', maxCirculo: info.maxCirculo,
     equipamento: a.equipamento + (E.compras.length ? '\n' + E.compras.map(x => x.qtd + '× ' + x.nome).join(', ') : ''),
-    moedas, grimorio: (g => (g.extras = g.extras.concat(extrasDisciplinas(discCriacao(), telemCriacao())), g))(grimorioCriacao()),
+    moedas, grimorio: (g => (g.extras = g.extras.concat(extrasDisciplinas(discCriacao(), telemCriacao()), magiasDeEscolhas(escolhasCriacao(), E.escolhasNivel || {}, e => qtdEscolha(e, E.nivel))), g))(grimorioCriacao()),
     proficiencias: profs.join('\n'),
     idiomas: [...id.fixos, ...E.idiomas.filter(Boolean)].join(', ') + '. ' + textoAlfabetizacao(),
     caracRaca: G.raca.join('\n\n'), caracClasse: G.classe.join('\n\n'), caracTalentos: G.talentos.join('\n\n'),
     caracteristicas: G.outros.join('\n\n') + (ca.nota ? '\n\nCA: ' + ca.nota : ''),
     tracosPersonalidade: d.tracos, ideais: d.ideais, vinculos: d.vinculos, defeitos: d.defeitos,
     idade: d.idade, altura: d.altura, peso: d.peso, aparencia: d.aparencia, historia: d.historia, notas: '',
-    criacao: { racaId: E.racaId, subracaId: E.subracaId, classeId: E.classeId, subclasseId: (E.nivel >= c.nivelSub && E.subclasseId) || '', subclasseOutra: E.subclasseOutra || '', antecedenteId: E.antecedenteId, pontos: E.pontos, disciplinas: discCriacao(), truquesElem: telemCriacao(), opcionais: arr(E.opcionais) }
+    criacao: { racaId: E.racaId, subracaId: E.subracaId, classeId: E.classeId, subclasseId: (E.nivel >= c.nivelSub && E.subclasseId) || '', subclasseOutra: E.subclasseOutra || '', antecedenteId: E.antecedenteId, pontos: E.pontos, disciplinas: discCriacao(), truquesElem: telemCriacao(), opcionais: arr(E.opcionais), classeEscolhas: Object.assign({}, E.classeEscolhas), escolhasNivel: JSON.parse(JSON.stringify(E.escolhasNivel || {})), escolhasNivelTxt: JSON.parse(JSON.stringify(E.escolhasNivelTxt || {})) }
   };
 }
 
@@ -2539,7 +2685,21 @@ const ganhosDoNivel = (f, n, sc) => ganhosClasse(f, classeDaFicha(f), n - mcs(f)
 
 /** Estado da janela LVL UP (entre re-desenhos): classe que sobe, dado rolado, escolhas de aumento/talento. */
 let LVL = {};
-const novoLvl = () => ({ alvo: 'principal', nova: '', asiTipo: 'atr', modo: '2', a: '', b: '', tal: '', sub: '', prof: [], ex: [] });
+const novoLvl = () => ({ alvo: 'principal', nova: '', asiTipo: 'atr', modo: '2', a: '', b: '', tal: '', sub: '', prof: [], ex: [], esc: {}, escTxt: {} });
+/** Onde a ficha guarda as escolhas de características da classe que sobe (classe principal ou entrada de multiclasse). */
+const lojaEscolhas = (f, m, principal) => principal ? (f.criacao?.escolhasNivel || {}) : (m?.escolhasNivel || {});
+/**
+ * Escolhas de características que o LVL UP pede: as que a classe (ou a subclasse) passa a conhecer neste nível.
+ * Fichas antigas, feitas antes das escolhas existirem, recebem aqui também as que faltavam.
+ */
+function escolhasLvl(f, c, k, sc, m, principal) {
+  const loja = lojaEscolhas(f, m, principal);
+  const estilo = (principal ? f.criacao?.classeEscolhas?.estilo : '') || (String(f.caracClasse || '').match(/Estilo de Luta: ([^\n(]+?)\s*(?:\n|$)/) || [])[1] || '';
+  return escolhasDe(c, k >= c.nivelSub ? sc : null).map(e => {
+    const fixos = arr(loja[e.id]).filter(Boolean), n = qtdEscolha(e, k) - fixos.length;
+    return { e, n, fixos, ctx: { nivel: k, estilo, vals: Object.assign({}, loja, ...Object.entries(LVL.esc || {}).map(([id, v]) => ({ [id]: arr(loja[id]).concat(v) }))) } };
+  }).filter(x => x.n > 0);
+}
 /** Classes cuja multiclasse dá uma perícia à escolha (Livro do Jogador). */
 const MULTI_PERICIA = { bardo: 1, ladino: 1, guardiao: 1 };
 /** A ficha já tem Especialização nas ferramentas de ladrão? (fica anotada nas proficiências) */
@@ -2685,8 +2845,15 @@ function levelUpHTML(f) {
       ${LVL.asiTipo === 'atr' ? `<select id="asi-modo" aria-label="Tipo de aumento"><option value="2" ${LVL.modo === '2' ? 'selected' : ''}>+2 em um atributo</option><option value="11" ${LVL.modo === '11' ? 'selected' : ''}>+1 em dois atributos</option></select>
         <div class="linha"><select id="asi-a" aria-label="Primeiro atributo">${optAtr(f, LVL.a, inc)}</select>${LVL.modo === '11' ? `<select id="asi-b" aria-label="Segundo atributo">${optAtr(f, LVL.b, 1)}</select>` : ''}</div>
         <p class="nota">Nenhum atributo passa de 20: as opções que passariam ficam bloqueadas.</p>`
-      : talentosHTML(LVL.tal, 'lvl')}</fieldset>`;
+      : talentosHTML(LVL.tal, 'lvl', LVL.talAtr, Object.fromEntries(ATR.map(a => [a.id, Number(f.atributos[a.id]) || 10])))}</fieldset>`;
   }
+  // 4b. escolhas de características deste nível (Estilo de Luta Adicional, Invocações, Metamagia...)
+  const escL = escolhasLvl(f, c, k, sc, m, principal);
+  if (escL.length) html += `<fieldset class="lvl-asi"><legend>Escolhas de características</legend>${escL.map(({ e, n, fixos, ctx }) =>
+    `<p style="margin:6px 0 2px"><b>${esc(e.label)}</b>${n > 1 ? ` <span class="nota">(${n} novas)</span>` : ''}${fixos.length ? ` <span class="nota">· já conhece: ${esc(fixos.join(', '))}</span>` : ''}</p>${e.nota ? `<p class="nota">${esc(e.nota)}</p>` : ''}
+    ${escolhaSelectsHTML(e, opcoesValidas(e, ctx), arr(LVL.esc?.[e.id]), arr(LVL.escTxt?.[e.id]), n, 'data-lesc', fixos)}`).join('')}</fieldset>`;
+  const faltaEsc = escL.some(({ e, n, fixos, ctx }) => { const v = arr(LVL.esc?.[e.id]).slice(0, n), ok = opcoesValidas(e, ctx).map(o => o.nome);
+    return v.filter(x => x && ok.includes(x) && !fixos.includes(x)).length < n || v.some((x, j) => opcoesEscolha(e).find(o => o.nome === x)?.livre && !String(arr(LVL.escTxt?.[e.id])[j] || '').trim()); });
   // 5. características opcionais do livro que já podem ser adotadas na classe que sobe
   const opcLvl = comContextoDaFicha(f, () => opcionaisClasse(c).filter(o => o.nivel <= k && !arr(E.opcionais).includes(o.nome)));
   if (opcLvl.length) html += `<fieldset class="lvl-asi"><legend>Características opcionais (${esc(opcLvl[0].origem)})</legend>
@@ -2695,7 +2862,7 @@ function levelUpHTML(f) {
   const ganhos = ganhosClasse(f, c, k, sc, precisaSub);
   html += `<h4>Novidades de ${esc(c.nome)} ${k}</h4>
     ${ganhos.length ? `<ul class="tracos">${ganhos.map(g => `<li><b>${esc(g.nome)}</b> (${esc(g.fonte)})</li>`).join('')}</ul>` : '<p class="nota">Nenhuma característica nova listada para este nível.</p>'}`;
-  const falta = [!rolLvl() && 'role o dado de vida', asi && LVL.asiTipo === 'tal' && !LVL.tal && 'escolha o talento', asi && LVL.asiTipo === 'atr' && (!LVL.a || (LVL.modo === '11' && (!LVL.b || LVL.b === LVL.a))) && 'escolha os atributos',
+  const falta = [!rolLvl() && 'role o dado de vida', faltaEsc && 'faça as escolhas de características', asi && LVL.asiTipo === 'tal' && !LVL.tal && 'escolha o talento', asi && LVL.asiTipo === 'tal' && LVL.tal && atrDoTalento(LVL.tal).length > 1 && !atrEscolhido(LVL.tal, LVL.talAtr) && 'escolha o atributo do talento', asi && LVL.asiTipo === 'atr' && (!LVL.a || (LVL.modo === '11' && (!LVL.b || LVL.b === LVL.a))) && 'escolha os atributos',
     LVL.prof.slice(0, pl.slots.length).filter(Boolean).length < pl.slots.length && 'escolha as novas perícias',
     LVL.ex.slice(0, pl.qEx).filter(Boolean).length < pl.qEx && 'escolha a Especialização', ...faltaDiscLvl(dl)].filter(Boolean);
   return html + `${falta.length ? `<p class="nota">Falta: ${falta.join(', ')}.</p>` : ''}<button type="button" class="btn pri" id="lvl-ok" ${falta.length ? 'disabled' : ''}>Subir para o nível ${n}</button>`;
@@ -2727,12 +2894,23 @@ function aplicarLevelUp(f) {
   if ((NIVEIS_ASI[c.id] || NIVEIS_ASI.padrao).includes(k)) {
     if (LVL.asiTipo === 'tal') {
       const t = talentosPermitidos().find(x => x.nome === LVL.tal);
-      if (t) talentosLvl.push(`Talento: ${t.nome}${t.prereq ? ' (pré-requisito: ' + t.prereq + ')' : ''}: ${t.texto}`);
+      const at1 = t ? atrEscolhido(t, LVL.talAtr) : ''; if (at1) f.atributos[at1] = Math.min(20, (Number(f.atributos[at1]) || 10) + 1);
+      if (t) talentosLvl.push(`Talento: ${t.nome}${txtTalAtr(t, LVL.talAtr)}${t.prereq ? ' (pré-requisito: ' + t.prereq + ')' : ''}: ${t.texto}`);
     } else if (LVL.a) {
       const soma = (a, v) => { f.atributos[a] = Math.min(20, (Number(f.atributos[a]) || 10) + v); };
       if (LVL.modo === '2') soma(LVL.a, 2); else { soma(LVL.a, 1); soma(LVL.b, 1); }
       talentosLvl.push(`Aumento no Valor de Habilidade (${c.nome} ${k}): ${LVL.modo === '2' ? '+2 ' + ATR_NOME[LVL.a] : '+1 ' + ATR_NOME[LVL.a] + ', +1 ' + ATR_NOME[LVL.b]}`);
     }
+  }
+  // 2a. escolhas de características deste nível: ficam guardadas na ficha e entram em Características de classe
+  const escL = escolhasLvl(f, c, k, sc, entrada === m ? m : entrada, principal);
+  if (escL.length) {
+    const dono = principal ? (f.criacao = Object.assign({}, f.criacao)) : entrada;
+    const loja = dono.escolhasNivel = Object.assign({}, dono.escolhasNivel), lojaTxt = dono.escolhasNivelTxt = Object.assign({}, dono.escolhasNivelTxt);
+    escL.forEach(({ e, n }) => arr(LVL.esc?.[e.id]).slice(0, n).forEach((v, j) => { if (!v) return; const tx = arr(LVL.escTxt?.[e.id])[j] || '';
+      loja[e.id] = arr(loja[e.id]).concat([v]); lojaTxt[e.id] = arr(lojaTxt[e.id]).concat([tx]);
+      extras.push(linhaEscolha(e, v, tx, e.sub ? (sc?.nome || c.nome) : c.nome));
+      if (e.magia) { const g = grim(f); g.extras = arr(g.extras); if (!g.extras.some(y => y.nome === v)) g.extras.push({ nome: v, fonte: e.label }); } }));
   }
   // 2b. características opcionais marcadas
   const opcNovas = [...document.querySelectorAll('.lvl-opc:checked')].map(x => x.value);
@@ -2869,13 +3047,14 @@ document.addEventListener('click', ev => {
   else if (g === 'dragao') E.racaEscolhas.ancestral = [t.dataset.id];
   else if (g === 'subraca') { E.subracaId = t.dataset.id; Object.keys(E.asiEscolhas).filter(k => k.startsWith('s')).forEach(k => delete E.asiEscolhas[k]); }
   else if (g === 'asi') { E.asiOpcao = Number(t.dataset.id); E.asiEscolhas = {}; }
-  else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.pvRolagens = []; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.periciasSub = []; E.especializacao = []; E.magiasEscolha = {}; E.riqueza = { modo: 'rolar', rolagem: null }; } }
+  else if (g === 'classe') { if (E.classeId !== t.dataset.id) { E.classeId = t.dataset.id; E.pvRolagens = []; E.asiCriacao = []; E.escolhasNivel = {}; E.escolhasNivelTxt = {}; E.subclasseId = null; E.compSub = ''; E.opcionais = []; E.classeEscolhas = {}; E.periciasClasse = []; E.periciasSub = []; E.especializacao = []; E.magiasEscolha = {}; E.riqueza = { modo: 'rolar', rolagem: null }; } }
   else if (t.dataset.tal !== undefined) {
     // Re-renderiza (as pendências mudam), mas devolve a rolagem da lista para onde estava.
     const topo = t.closest('.tal-lista')?.scrollTop || 0;
-    if (t.dataset.talAlvo === 'lvl') { LVL.tal = t.dataset.tal; abrirLvl(); }
-    else { E.racaEscolhas.talento = [t.dataset.tal]; salvar(); render(); }
-    const l = (t.dataset.talAlvo === 'lvl' ? $('#modal') : app).querySelector('.tal-lista'); if (l) l.scrollTop = topo;
+    if (t.dataset.talAlvo === 'lvl') { if (LVL.tal !== t.dataset.tal) LVL.talAtr = ''; LVL.tal = t.dataset.tal; abrirLvl(); }
+    else if (t.dataset.talAlvo.startsWith('asi')) { const q = asiCriacao(Number(t.dataset.talAlvo.slice(3))); if (q.tal !== t.dataset.tal) q.talAtr = ''; q.tal = t.dataset.tal; salvar(); render(); }
+    else { if (valoresEscolha('talento')[0] !== t.dataset.tal) E.talentoRacaAtr = ''; E.racaEscolhas.talento = [t.dataset.tal]; salvar(); render(); }
+    const l = t.dataset.talAlvo === 'lvl' ? $('#modal .tal-lista') : app.querySelector(`[data-tal-alvo="${t.dataset.talAlvo}"]`)?.closest('.tal-lista'); if (l) l.scrollTop = topo;
     return;
   }
   else if (g === 'subclasse') {
@@ -2995,6 +3174,11 @@ document.addEventListener('change', ev => {
     if (d.lp !== undefined) { LVL.prof[Number(d.lp)] = t.value; LVL.ex = []; } else LVL.ex[Number(d.lx)] = t.value;
     return abrirLvl();
   }
+  if (t.closest?.('#modal') && d.talAtr === 'lvl') { lerLvl(); LVL.talAtr = t.value; return abrirLvl(); }
+  if (t.closest?.('#modal') && (d.lesc !== undefined || d.lescTxt !== undefined)) {
+    lerLvl(); const chave = d.lesc !== undefined ? 'esc' : 'escTxt', id = d.lesc ?? d.lescTxt;
+    LVL[chave] = LVL[chave] || {}; const v = arr(LVL[chave][id]).slice(); v[Number(d.j)] = t.value; LVL[chave][id] = v; return abrirLvl();
+  }
   if (t.closest?.('#modal') && ['lvl-classe', 'lvl-nova', 'lvl-sub', 'asi-modo', 'asi-a', 'asi-b'].includes(t.id) || t.name === 'asi-tipo') {
     lerLvl();
     if (t.id === 'lvl-classe') { LVL.alvo = t.value; LVL.sub = ''; LVL.nova = ''; LVL.prof = []; LVL.ex = []; LVL.disc = null; LVL.telem = null; }
@@ -3018,7 +3202,15 @@ document.addEventListener('change', ev => {
   }
   if ((d.det !== undefined || d.re !== undefined) && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'checkbox'))) return; // já salvo no evento input; re-renderizar aqui engoliria o clique seguinte
   if (d.asi !== undefined) E.asiEscolhas[d.asi] = t.value;
-  else if (d.re !== undefined) { const v = arr(E.racaEscolhas[d.re]).slice(); v[Number(d.j)] = t.value; E.racaEscolhas[d.re] = v; if (d.re === 'caracteristicas' || d.re === 'pericias' || d.re === 'pericia') E.periciasLivres = []; }
+  else if (d.escn !== undefined) { const m = E.escolhasNivel = E.escolhasNivel || {}; const v = arr(m[d.escn]).slice(); v[Number(d.j)] = t.value; m[d.escn] = v; }
+  else if (d.escnTxt !== undefined) { const m = E.escolhasNivelTxt = E.escolhasNivelTxt || {}; const v = arr(m[d.escnTxt]).slice(); v[Number(d.j)] = t.value; m[d.escnTxt] = v; }
+  else if (d.talAtr !== undefined && d.talAtr.startsWith('asi')) asiCriacao(Number(d.talAtr.slice(3))).talAtr = t.value;
+  else if (d.talAtr === 'raca') E.talentoRacaAtr = t.value;
+  else if (d.asicTipo !== undefined) asiCriacao(Number(d.asicTipo)).tipo = t.value;
+  else if (d.asicModo !== undefined) Object.assign(asiCriacao(Number(d.asicModo)), { modo: t.value, a: '', b: '' });
+  else if (d.asicA !== undefined) asiCriacao(Number(d.asicA)).a = t.value;
+  else if (d.asicB !== undefined) asiCriacao(Number(d.asicB)).b = t.value;
+  else if (d.re !== undefined) { if (d.re === 'talento') E.talentoRacaAtr = ''; const v = arr(E.racaEscolhas[d.re]).slice(); v[Number(d.j)] = t.value; E.racaEscolhas[d.re] = v; if (d.re === 'caracteristicas' || d.re === 'pericias' || d.re === 'pericia') E.periciasLivres = []; }
   else if (t.id === 'nivel') { E.nivel = Number(t.value); E.opcionais = opcionaisClasse(classe()).filter(o => o.nivel <= E.nivel && arr(E.opcionais).includes(o.nome)).map(o => o.nome); if (classe() && E.nivel < classe().nivelSub) { E.subclasseId = null; E.subclasseOutra = ''; } }
   else if (d.opc !== undefined) { const s = new Set(arr(E.opcionais)); if (t.checked) s.add(d.opc); else s.delete(d.opc); E.opcionais = [...s]; }
   else if (t.id === 'mag-sel' || t.id === 'tal-sel') return;

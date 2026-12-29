@@ -2,6 +2,11 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.5
+- Criação em nível alto: em cada nível de Aumento no Valor de Habilidade da classe, o passo Atributos pede atributos ou talento, como no LVL UP.
+- Talentos que dão +1 em um atributo somam o ponto ao serem escolhidos (na criação, no LVL UP e no talento da raça), com a escolha do atributo quando há mais de um.
+- Escolhas de características por nível, na criação (passo Classe) e no LVL UP: Estilo de Luta Adicional do Campeão, Invocações e Dádiva do Pacto do Bruxo, Metamagia e Ancestral Dracônico do Feiticeiro, Manobras do Mestre de Batalha, Opções de Disparo Arcano e truque do Arqueiro Arcano, totens do Guerreiro Totêmico, terreno do Círculo da Terra, Inimigo Favorito e Explorador Nato do Guardião.
+
 ## 1.1.4
 - Ficha do Firecast 1.14.5 (1.14.3 a 1.14.5): as janelas de detalhes de magia, ataque e recurso cabem na ficha, acompanham a mudança de tamanho do Firecast e rolam do título aos botões; a descrição da magia tem altura mínima; "Dano e cura" virou "Rolagens".
 
