@@ -5,9 +5,9 @@
  * Depois da 1.1, cada envio soma 1 ao último número de novo (1.1.1, 1.1.2...).
  * Ao fazer o merge na main: aumente este número e acrescente a versão no topo do CHANGELOG.md.
  */
-window.VERSAO = '1.1.8';
+window.VERSAO = '1.1.9';
 /*
  * Versão do plugin da Ficha de Aedrim em downloads/Ficha-de-Aedrim.rpk (pedido de Keura, 30/12: o site avisa
  * qual versão está baixando). Tem que ser igual ao <version> do module.xml dentro do .rpk: troque junto com o arquivo.
  */
-window.VERSAO_FICHA = '1.16.0';
+window.VERSAO_FICHA = '1.15.0.2';
