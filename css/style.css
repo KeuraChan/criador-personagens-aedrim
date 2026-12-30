@@ -382,3 +382,12 @@ body:has(.avisos-ficha){padding-bottom:50vh}
 .btn.ico.rem{color:#e0485a}
 .btn.ico.rem:hover{background:#e0485a;color:#fff;border-color:#e0485a}
 .grim .mp{flex:none;white-space:nowrap}
+/* Linha da magia (Keura, 30/12): nome quebra a linha; olho, lixeira e bolinha "Preparada" em colunas fixas à direita,
+   alinhadas em todas as magias. Com a ficha travada, a coluna da lixeira some em todas as linhas. */
+.grim .it.mag{flex-wrap:nowrap;gap:6px;align-items:center}
+.grim .it.mag .mn{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.mag-acoes{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+.mag-acoes .slot{display:flex;align-items:center;justify-content:center;width:30px;min-height:30px}
+.mag-acoes .slot-prep{width:24px}
+.mag-acoes .mp{cursor:pointer}
+.ficha.travada .mag-acoes .slot-rem{display:none}
