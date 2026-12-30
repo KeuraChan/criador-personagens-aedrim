@@ -1179,7 +1179,7 @@ function telaInicio() {
         <label class="btn grande" for="arquivo" style="margin:0;font-weight:600">Importar ficha (XML)<small>Abra um arquivo exportado por este criador.</small></label>
         <input type="file" id="arquivo" accept=".xml,text/xml,application/xml" hidden>
         <button type="button" class="btn" id="colar">Colar XML em vez de abrir arquivo</button>
-        <button type="button" class="btn grande" id="inicio-ficha-fc">⬇ Baixar a Ficha de Aedrim para o Firecast<small>O plugin da ficha, com o passo a passo para instalar.</small></button>
+        <button type="button" class="btn grande" id="inicio-ficha-fc">⬇ Baixar a Ficha de Aedrim para o Firecast<small>O plugin da ficha${versaoFichaTxt() ? ` (${versaoFichaTxt()})` : ''}, com o passo a passo para instalar.</small></button>
       </div>
       ${versaoHTML()}
     </div>
@@ -2212,6 +2212,8 @@ function abrirListaMagias() {
 // Botões da aba de consulta do topo (fora do #app, então têm tratador próprio).
 /** Arquivo do plugin da Ficha de Aedrim para o Firecast (gerado na pasta firecast/ do repositório e copiado para downloads/). */
 const ARQ_FICHA_FC = 'downloads/Ficha-de-Aedrim.rpk';
+/** "versão 1.16.0" do plugin (window.VERSAO_FICHA, em js/versao.js), para os avisos do download. Vazio se faltar. */
+const versaoFichaTxt = () => window.VERSAO_FICHA ? `versão ${esc(String(window.VERSAO_FICHA))}` : '';
 /**
  * Aba "Ficha do Firecast" (pedido de Keura, 28/12): baixa o plugin e mostra, com as imagens de img/firecast/,
  * o caminho para instalar: Configurações → Plugins → Instalar um plugin → escolher o arquivo → Abrir.
@@ -2219,7 +2221,8 @@ const ARQ_FICHA_FC = 'downloads/Ficha-de-Aedrim.rpk';
 function abrirDownloadFicha() {
   modal('Ficha de Aedrim para o Firecast', `<div class="dl-ficha">
     <p>A Ficha de Aedrim é um plugin do Firecast com o mesmo formato que este site exporta: o XML do menu "Exportar" (ou o "Copiar para o Firecast") abre nela sem perder nada, e o que você muda lá volta para cá pela importação.</p>
-    <p><a class="btn pri" id="dl-ficha-baixar" href="${ARQ_FICHA_FC}" download="Ficha-de-Aedrim.rpk">⬇ Baixar a Ficha de Aedrim (.rpk)</a> <span class="nota" id="dl-ficha-msg"></span></p>
+    ${versaoFichaTxt() ? `<p class="dl-ficha-versao">Este download é a Ficha de Aedrim <b>${versaoFichaTxt()}</b>. No Firecast, a versão instalada aparece em Configurações → Plugins.</p>` : ''}
+    <p><a class="btn pri" id="dl-ficha-baixar" href="${ARQ_FICHA_FC}" download="Ficha-de-Aedrim.rpk">⬇ Baixar a Ficha de Aedrim${window.VERSAO_FICHA ? ' ' + esc(String(window.VERSAO_FICHA)) : ''} (.rpk)</a> <span class="nota" id="dl-ficha-msg"></span></p>
     <h4>Como instalar</h4>
     <ol>
       <li>No Firecast, clique em <b>Configurações</b> (a engrenagem, à esquerda).</li>
@@ -2246,7 +2249,7 @@ document.addEventListener('click', async e => {
   try {
     const r = await fetch(ARQ_FICHA_FC); if (!r.ok) throw new Error(r.status);
     const ok = await baixar('Ficha-de-Aedrim.rpk', new Uint8Array(await r.arrayBuffer()), 'application/octet-stream');
-    if (msg) msg.textContent = ok ? 'Pronto. Se veio um .zip, descompacte para obter o .rpk.' : 'Não foi possível baixar.';
+    if (msg) msg.textContent = ok ? `Pronto: Ficha de Aedrim ${versaoFichaTxt()}. Se veio um .zip, descompacte para obter o .rpk.` : 'Não foi possível baixar.';
   } catch (err) { if (msg) msg.textContent = 'Não foi possível baixar o arquivo da ficha.'; }
 }, true);
 $('#consulta-itens').addEventListener('click', abrirCatalogoItens);

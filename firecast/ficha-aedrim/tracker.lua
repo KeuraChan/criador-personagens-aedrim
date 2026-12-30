@@ -1,12 +1,13 @@
 --[[
-  tracker.lua — Anota no Tracker de Combate do Firecast a magia em que o personagem se concentra.
+  tracker.lua — Anota no Tracker de Combate do Firecast a magia em que o personagem se concentra e a iniciativa rolada.
 
   O tracker é um plugin do próprio Firecast (Plugins/Core/rrpginlua/turnos, no repositório oficial). Os dados dele
   ficam num banco da mesa com o nome do dataType: atores > ator > dadosSensiveis > efeitos > efeito, e cada efeito
-  tem "descricao" e "duracao" (em rodadas). O ator criado ao arrastar um personagem guarda o código dele em
+  tem "descricao" e "duracao" (em rodadas). A iniciativa é o campo "iniciativa" do ator, e o tracker se reordena
+  quando ela muda. O ator criado ao arrastar um personagem guarda o código dele em
   "chavePer"; o de um jogador sem personagem guarda "login"; o do botão que adiciona todos tem só o nome.
 
-  Em geral só o mestre escreve ali. Quando quem se concentra não pode, a ficha manda um pedido pelo banco do tracker,
+  Em geral só o mestre escreve ali. Quando quem usa a ficha não pode, ela manda um pedido pelo banco do tracker,
   e o Firecast do mestre, com este plugin instalado, faz a anotação.
 ]]
 require("firecast.lua");
@@ -15,8 +16,8 @@ require("utils.lua");
 require("log.lua");
 
 local Tracker = {};
-local BANCO, PEDIDO = "RRPG.TB.COMBAT.TRACKER.v1", "aedConcentracao";
-local abertos = {}; -- por mesa: {no = raiz do banco, escuta = receptor dos pedidos}
+local BANCO = "RRPG.TB.COMBAT.TRACKER.v1";
+local abertos = {}; -- por mesa: {no = raiz do banco, escuta = receptores dos pedidos}
 
 local function vazio(v) return v == nil or v == ""; end;
 local function limpo(nome)
@@ -72,12 +73,21 @@ local function podeEscrever(ator)
 	return NDB.testPermission(no, "write") == true and NDB.testPermission(no, "createChild") == true and NDB.testPermission(no, "delete") == true;
 end;
 
+--- O que a ficha sabe anotar. A chave é também o nome do pedido ao mestre: cada anotação tem o seu, para que um mestre
+--- com uma versão antiga da ficha ignore o pedido que não conhece em vez de confundi-lo com outro.
+local ANOTACOES = {
+	aedConcentracao = {escreve = escreve, pode = podeEscrever},
+	aedIniciativa = {
+		escreve = function(ator, p) if p.iniciativa ~= nil then ator.iniciativa = p.iniciativa; end; end,
+		pode = function(ator) return NDB.testPermission(ator, "write") == true; end}};
+
 --- Um pedido vindo da ficha de um jogador. Só o Firecast do mestre atende, e só com valores do tipo esperado.
-local function atende(mesa, raiz, pedido)
+local function atende(mesa, raiz, qual, pedido)
 	if not souMestre(mesa) or type(pedido) ~= "table" then return; end;
 	local function texto(v) return type(v) == "string" and v:sub(1, 120) or nil; end;
 	local p = {codigo = tonumber(pedido.codigo), login = texto(pedido.login), nick = texto(pedido.nick), nome = texto(pedido.nome),
-		magia = texto(pedido.magia), rodadas = tonumber(pedido.rodadas), renova = pedido.renova == true};
+		magia = texto(pedido.magia), rodadas = tonumber(pedido.rodadas), renova = pedido.renova == true, iniciativa = tonumber(pedido.iniciativa)};
+	if p.iniciativa and not (math.abs(p.iniciativa) < 1000) then p.iniciativa = nil; end;
 	-- Com mais de um mestre na mesa, cada um espera a sua vez: quando ela chega, a anotação já está lá e nada se repete.
 	local vez, eu = 0, tostring(mesa.meuJogador.login or "");
 	for _, j in ipairs(mesa.jogadores or {}) do
@@ -86,11 +96,15 @@ local function atende(mesa, raiz, pedido)
 	local function faz()
 		local ok, erro = pcall(function()
 			local ator = achaAtor(raiz, p);
-			if ator then escreve(ator, p); end;
+			if ator then ANOTACOES[qual].escreve(ator, p); end;
 		end);
 		if not ok then Log.i("Ficha de Aedrim", "pedido do tracker: " .. tostring(erro)); end;
 	end;
 	if vez == 0 then faz(); else setTimeout(faz, vez * 2000); end;
+end;
+
+local function paraDeOuvir(aberto)
+	for _, e in ipairs(aberto.escuta) do pcall(function() e:destroy(); end); end;
 end;
 
 --- Abre o banco do tracker da mesa e chama depois(raiz), com nil se ele não existe ou não pôde ser aberto.
@@ -105,33 +119,36 @@ function Tracker.abre(mesa, depois)
 		if raiz == nil then depois(nil); return; end;
 		local atual = abertos[chave];
 		if atual and NDB.getState(atual.no) == "open" then depois(atual.no); return; end; -- outra chamada abriu antes
-		if atual and atual.escuta then pcall(function() atual.escuta:destroy(); end); end;
-		local novo = {no = raiz};
+		if atual then paraDeOuvir(atual); end;
+		local novo = {no = raiz, escuta = {}};
 		abertos[chave] = novo;
-		novo.escuta = NDB.newBroadcastListener(raiz, PEDIDO, function(_, _, pedido)
-			local ok, erro = pcall(atende, mesa, raiz, pedido);
-			if not ok then Log.i("Ficha de Aedrim", "pedido do tracker: " .. tostring(erro)); end;
-		end);
+		for qual in pairs(ANOTACOES) do
+			novo.escuta[#novo.escuta + 1] = NDB.newBroadcastListener(raiz, qual, function(_, _, pedido)
+				local ok, erro = pcall(atende, mesa, raiz, qual, pedido);
+				if not ok then Log.i("Ficha de Aedrim", "pedido do tracker: " .. tostring(erro)); end;
+			end);
+		end;
 		depois(raiz);
 	end, {criar = false});
 end;
 
---- p = {codigo, login, nick, nome, magia, rodadas, renova}. Sem p.magia, tira a anotação.
+--- qual = "aedConcentracao" ou "aedIniciativa". p = {codigo, login, nick, nome} e mais, na concentração, {magia,
+--- rodadas, renova} (sem p.magia, tira a anotação) ou, na iniciativa, {iniciativa}.
 --- depois(resultado): "feito", "pedido" (foi para o mestre), "fora" (o personagem não está no tracker) ou "fechado".
-function Tracker.anota(mesa, p, depois)
+function Tracker.anota(mesa, qual, p, depois)
 	depois = depois or function() end;
 	Tracker.abre(mesa, function(raiz)
 		if raiz == nil then depois("fechado"); return; end;
 		local resultado;
 		local ok, erro = pcall(function()
 			local ator = achaAtor(raiz, p);
-			if ator and (souMestre(mesa) or podeEscrever(ator)) then
-				escreve(ator, p);
+			if ator and (souMestre(mesa) or ANOTACOES[qual].pode(ator)) then
+				ANOTACOES[qual].escreve(ator, p);
 				resultado = "feito";
 			elseif souMestre(mesa) then
 				resultado = "fora";
 			else -- o jogador pode nem enxergar o próprio ator, então quem confere é o mestre
-				NDB.broadcastMessage(raiz, PEDIDO, p);
+				NDB.broadcastMessage(raiz, qual, p);
 				resultado = "pedido";
 			end;
 		end);
@@ -150,7 +167,7 @@ pcall(function()
 		local chave = mesa.codigoInterno or 0;
 		local ja = abertos[chave];
 		abertos[chave] = nil;
-		if ja and ja.escuta then pcall(function() ja.escuta:destroy(); end); end;
+		if ja then paraDeOuvir(ja); end;
 	end);
 	for _, mesa in ipairs(Firecast.getMesas()) do pcall(Tracker.abre, mesa); end; -- plugin instalado com a mesa já aberta
 end);

@@ -2,6 +2,10 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.8
+- Ficha do Firecast 1.16.0: rolar a iniciativa pela ficha anota o resultado final no personagem do Tracker de Combate, que se reordena; o jogador sem permissão pede ao Firecast do mestre.
+- O download da ficha do Firecast mostra a versão do plugin: no botão da página inicial, num aviso na janela de download, no botão de baixar e na mensagem depois de baixar (window.VERSAO_FICHA em js/versao.js).
+
 ## 1.1.7
 - Ficha importada: um card no canto inferior direito avisa o que não bate com as regras (subclasse, classe, raça, antecedente, idiomas, dados de vida, bônus de proficiência). Cada aviso tem "Corrigir", que abre só aquela parte e acrescenta as características que faltavam, e "Ignorar".
 - A correção de subclasse mostra também as subclasses dos livros extras; sem livro na ficha, a escolhida define o livro extra.

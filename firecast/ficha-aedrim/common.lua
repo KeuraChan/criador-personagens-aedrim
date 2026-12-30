@@ -923,6 +923,8 @@ function common.rolaIniciativa(node, modo, args, chat)
 		if modo ~= 'normal' then
 			chat:enviarAcao(Locale.lang("Dnd5e.messages.result") .. result .. ' )');
 		end;
+		-- Ficha de Aedrim: o resultado vai para o Tracker de Combate (aedrim.lua)
+		if common.aoRolarIniciativa then common.aoRolarIniciativa(node, result); end;
 	end);
 end;
 function common.deathSave(node, modo, args, chat)
