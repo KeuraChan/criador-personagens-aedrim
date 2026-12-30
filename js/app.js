@@ -2083,6 +2083,13 @@ function recursosHTML(f) {
 const conjuraPelaClasse = f => !!(f.habConjuracao || f.listaMagias);
 /** A ficha tem magias para mostrar/exportar: conjura pela classe ou o jogador adicionou magias à mão (talento, item, mestre). */
 const temMagias = f => conjuraPelaClasse(f) || grim(f).conhecidas.length > 0 || arr(f.grimorio.extras).length > 0;
+/*
+ * Ícones das magias da ficha (pedido de Keura, 30/12): "Ver" e "Remover" ficavam espremidos ao lado de "Preparada",
+ * então viraram um olho (ver a descrição) e uma lixeira vermelha (remover). SVG em linha, na cor do texto do botão;
+ * pointer-events:none no CSS faz o clique cair no próprio botão (os tratadores leem e.target.dataset).
+ */
+const ICONE_OLHO = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M1.5 12C4.5 6.5 8 4.5 12 4.5S19.5 6.5 22.5 12C19.5 17.5 16 19.5 12 19.5S4.5 17.5 1.5 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const ICONE_LIXO = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9 1.5h6l.9 2.5H21a1.5 1.5 0 0 1 0 3H3a1.5 1.5 0 0 1 0-3h5.1Zm1 1.4-.4 1.1h4.8l-.4-1.1ZM4.3 8.5h15.4l-1.3 13a1.5 1.5 0 0 1-1.5 1.5H7.1a1.5 1.5 0 0 1-1.5-1.5ZM8.6 11a.9.9 0 0 0-.9.9v7.2a.9.9 0 0 0 1.8 0v-7.2a.9.9 0 0 0-.9-.9Zm3.4 0a.9.9 0 0 0-.9.9v7.2a.9.9 0 0 0 1.8 0v-7.2A.9.9 0 0 0 12 11Zm3.4 0a.9.9 0 0 0-.9.9v7.2a.9.9 0 0 0 1.8 0v-7.2a.9.9 0 0 0-.9-.9Z"/></svg>';
 /**
  * HTML do bloco de magias da ficha: contadores, lista por círculo com "Preparada", e seletor para adicionar.
  * Pedido de Keura (28/12): toda magia de 1º círculo ou mais tem a bolinha "Preparada", em qualquer classe e também nas de
@@ -2103,8 +2110,8 @@ function seletorMagias(f) {
     const sem = d.sempre.has(x.nome), p = sem || d.prep.has(x.nome);
     return `<div class="it mag"><span class="mn"><span class="mag-nome" data-mag-desc="${esc(x.nome)}">${esc(x.nome)}</span>${x.ritual ? ' <span class="a">(ritual)</span>' : ''}${pedeConcentracao(x) ? ' <span class="a">(concentração)</span>' : ''}${sem ? ' <span class="a">(sempre preparada)</span>' : ''}${x.extra ? ` <span class="a">(${esc(x.extra)})</span>` : ''}</span>
       ${x.nivel > 0 ? `<label class="mp" data-livre><input type="checkbox" data-mag-prep="${esc(x.nome)}" ${p ? 'checked' : ''} ${sem ? 'disabled' : ''}> Preparada</label>` : ''}
-      ${x.avulsa ? '' : `<span data-livre><button type="button" class="btn mini ver" data-mag-ver="${esc(x.nome)}" aria-label="Ver ${esc(x.nome)}">Ver</button></span>`}
-      ${x.auto ? '' : `<button type="button" class="btn mini" data-mag-rem="${esc(x.nome)}" aria-label="Remover ${esc(x.nome)}">Remover</button>`}</div>`;
+      ${x.avulsa ? '' : `<span data-livre><button type="button" class="btn mini ico ver" data-mag-ver="${esc(x.nome)}" aria-label="Ver ${esc(x.nome)}" title="Ver">${ICONE_OLHO}</button></span>`}
+      ${x.auto ? '' : `<button type="button" class="btn mini ico rem" data-mag-rem="${esc(x.nome)}" aria-label="Remover ${esc(x.nome)}" title="Remover">${ICONE_LIXO}</button>`}</div>`;
   };
   return `<div class="lista grim"><h4>Magias ${d.modo === 'grimorio' ? 'do grimório' : 'conhecidas'}</h4><p class="nota">${esc(cont)}</p>
     ${d.modo === 'todas' ? '<p class="nota">Sua classe conhece todas as magias da lista dela até o círculo que você alcança. Escolha os truques e marque as magias preparadas do dia.</p>' : ''}

@@ -376,3 +376,9 @@ body:has(.avisos-ficha){padding-bottom:50vh}
 .ficha .combo-grupo{font-size:12px;font-weight:700;opacity:.7;padding:6px 8px 2px}
 /* Aviso da versão do plugin no download da ficha do Firecast (pedido de Keura, 30/12). */
 .dl-ficha-versao{border:1px solid var(--line);border-left:4px solid var(--accent,#c9a227);border-radius:8px;padding:8px 12px}
+/* Ver e Remover das magias como ícones (pedido de Keura, 30/12): olho e lixeira vermelha, quadrados e pequenos. */
+.btn.ico{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;flex:none}
+.btn.ico svg{pointer-events:none;display:block}
+.btn.ico.rem{color:#e0485a}
+.btn.ico.rem:hover{background:#e0485a;color:#fff;border-color:#e0485a}
+.grim .mp{flex:none;white-space:nowrap}
