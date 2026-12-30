@@ -2546,7 +2546,9 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   // "Bruxo - 1 / Clerigo - 3" escrito no Firecast: as outras classes viram multiclasse (Keura, 30/12: antes só a primeira ficava).
   const outras = arr(f.outrasClasses); delete f.outrasClasses;
   if (outras.length && !arr(f.multiclasses).length) f.multiclasses = outras.map(o => { const c = classePorNome(o.classe);
-    const sc = c && o.subclasse ? c.subclasses.find(s => s.nome.toLowerCase() === o.subclasse.toLowerCase()) : null;
+    const sem = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), alvo = sem(o.subclasse);
+    // "Vida" acha "Domínio da Vida"; "Domínio da Vida" acha ele mesmo (sem ligar para acentos)
+    const sc = c && alvo ? c.subclasses.find(s => sem(s.nome) === alvo) || c.subclasses.find(s => sem(s.nome).includes(alvo)) : null;
     return { classeId: c?.id || '', nome: c?.nome || o.classe, nivel: o.nivel, subclasseId: sc?.id || '', subclasse: sc?.nome || o.subclasse || '' }; });
   if (ficha.pacto && pactoSoBruxo(f)) { // só Bruxo: os espaços do pacto voltam para o quadro comum
     const { total, nivel, gastos } = ficha.pacto;
