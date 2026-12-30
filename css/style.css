@@ -350,3 +350,11 @@ textarea.nota-grande{width:100%;height:70vh;max-height:none;box-sizing:border-bo
 .dl-ficha img{width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
 .dl-ficha ol{margin:6px 0 6px 20px}
 .dl-ficha a.btn{display:inline-block;text-decoration:none}
+
+/* Ficha com multiclasse: campo "Classes" com uma linha por classe, ocupando a largura dos campos */
+.ficha .campos .classes-ficha{grid-column:1/-1}
+.ficha .classes-ficha .cl-linha{display:grid;grid-template-columns:minmax(0,1.2fr) auto minmax(0,1.6fr);gap:10px;align-items:center;padding:3px 0;border-bottom:1px dashed var(--borda,#d8cfc0)}
+.ficha .classes-ficha .cl-linha:last-child{border-bottom:0}
+.ficha .classes-ficha .cl-nome,.ficha .classes-ficha .cl-sub{padding-left:10px}
+.ficha .classes-ficha .cl-nome input,.ficha .classes-ficha .cl-sub input{margin-left:-10px}
+.ficha .classes-ficha .cl-nv{font-size:13px;opacity:.8;white-space:nowrap}

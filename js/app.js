@@ -1824,8 +1824,7 @@ function telaFicha() {
     <article class="ficha${travada ? ' travada' : ''}" id="ficha">
       <div class="cab">
         <div class="nm">${inp('nome', 'Nome do personagem')}${inp('jogador', 'Jogador')}</div>
-        <div class="campos">${inp('classe', window.textoClasses(f) ? 'Classe principal' : 'Classe')}${inp('subclasse', 'Subclasse')}${inp('nivel', window.textoClasses(f) ? 'Nível de personagem' : 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('divindade', 'Divindade')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra')}</div>
-        ${window.textoClasses(f) ? `<p class="nota" style="grid-column:1/-1;margin:0"><b>Multiclasse:</b> ${esc(window.textoClasses(f))} · nível de personagem ${f.nivel}</p>` : ''}
+        <div class="campos">${mcs(f).length ? classesHTML(f) : inp('classe', 'Classe') + inp('subclasse', 'Subclasse')}${inp('nivel', mcs(f).length ? 'Nível de personagem' : 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('divindade', 'Divindade')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra')}</div>
       </div>
       <div class="corpo">
         <div>
@@ -2659,6 +2658,17 @@ const MULTI_PROF = { barbaro: 'Escudos, armas simples e armas marciais', bardo: 
   mago: '', monge: 'Armas simples e espadas curtas', paladino: 'Armaduras leves, armaduras médias, escudos, armas simples e armas marciais',
   artifice: 'Armaduras leves, armaduras médias, escudos, ferramentas de ladrão e ferramentas de funileiro' };
 const mcs = f => arr(f.multiclasses);
+/**
+ * Campo "Classes" da ficha com multiclasse (Keura, 30/12: listar todas as classes do personagem, não só a principal).
+ * A classe principal continua editável (nome e subclasse); as outras mostram nome, nível e subclasse, e mudam pelo LVL UP.
+ */
+function classesHTML(f) {
+  const linha = (nome, nivel, sub) => `<div class="cl-linha"><span class="cl-nome">${nome}</span><span class="cl-nv">nível ${nivel}</span><span class="cl-sub">${sub}</span></div>`;
+  return `<div class="classes-ficha"><label>Classes</label>
+    ${linha(`<input id="f-classe" data-f="classe" value="${esc(f.classe)}" aria-label="Classe principal">`, nivelPrincipal(f),
+      `<input id="f-subclasse" data-f="subclasse" value="${esc(f.subclasse)}" placeholder="—" aria-label="Subclasse da classe principal">`)}
+    ${mcs(f).map(m => linha(esc(m.nome), Number(m.nivel) || 1, esc(m.subclasse || '—'))).join('')}</div>`;
+}
 const nivelPrincipal = f => Math.max(1, (Number(f.nivel) || 1) - mcs(f).reduce((t, m) => t + (Number(m.nivel) || 0), 0));
 /** Texto do que falta para a classe cid (vazio = atende). */
 function faltaRequisito(f, cid) {
