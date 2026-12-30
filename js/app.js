@@ -1023,7 +1023,8 @@ function linhaAtaque(e, at, pb, profTexto) {
  * Para magias que estão nos dois, fica a versão traduzida do SRD, mas com as listas de subclasse do
  * compêndio (magias de domínio, juramento e patrono), que o SRD não traz.
  */
-function listaMagias(todosLivros = false) {
+function listaMagias(todosLivros = false, semDaFicha = false) {
+  // semDaFicha: sem as magias próprias da ficha aberta (a importação compara só com os livros).
   // todosLivros: só a consulta (aba "Lista de magias") usa, para ver as magias de todas as expansões.
   const aed = { Bardo: 'bard', Bruxo: 'warlock', Clérigo: 'cleric', Druida: 'druid', Feiticeiro: 'sorcerer', Guardi: 'ranger', Mago: 'wizard', Paladino: 'paladin' };
   const extras = window.AEDRIM_EXTRAIDO.magias.map(x => ({ nome: x.nome + ' (Aedrim)', livro: 'Aedrim', nivel: x.nivel || 0, escola: x.escola, classes: Object.entries(aed).filter(([k]) => x.classes.includes(k)).map(([, v]) => v), texto: x.texto }));
@@ -1041,7 +1042,7 @@ function listaMagias(todosLivros = false) {
   const doComp = comp.filter(x => !temSRD.has(x.nomeEn) && !enMonge.has(x.nomeEn) && !x.noSRD && (todosLivros || magiaPermitida(x.origem, livro))).map(x => Object.assign({}, x, { livro: livroDe(x), livros: todosLivros && x.origem === LIVRO_EE ? [LIVRO_EE, LIVRO_XGE] : undefined, classes: comLivro(x.classes, x), nome: x.origem === 'Livro do Jogador' ? x.nome : x.nome + ' (' + livroDe(x) + ')' }));
   // Magias trazidas de uma ficha do Firecast que não existem nas listas acima (texto e nome do próprio jogador).
   const nomes = new Set(srd.concat(extras, doComp, doMonge).map(x => x.nome));
-  const daFicha = (E.ficha?.magiasExtras || []).filter(x => !nomes.has(x.nome)).map(x => Object.assign({ classes: [], escola: '', livro: LIVRO_JOGADOR }, x));
+  const daFicha = (semDaFicha ? [] : E.ficha?.magiasExtras || []).filter(x => !nomes.has(x.nome)).map(x => Object.assign({ classes: [], escola: '', livro: LIVRO_JOGADOR }, x));
   return srd.concat(extras, doComp, doMonge, daFicha);
 }
 
@@ -1823,8 +1824,8 @@ function telaFicha() {
     <article class="ficha${travada ? ' travada' : ''}" id="ficha">
       <div class="cab">
         <div class="nm">${inp('nome', 'Nome do personagem')}${inp('jogador', 'Jogador')}</div>
-        ${window.textoClasses(f) ? `<p class="nota"><b>Multiclasse:</b> ${esc(window.textoClasses(f))} · nível de personagem ${f.nivel}</p>` : ''}
-        <div class="campos">${inp('classe', 'Classe')}${inp('subclasse', 'Subclasse')}${inp('nivel', 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('divindade', 'Divindade')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra')}</div>
+        <div class="campos">${inp('classe', window.textoClasses(f) ? 'Classe principal' : 'Classe')}${inp('subclasse', 'Subclasse')}${inp('nivel', window.textoClasses(f) ? 'Nível de personagem' : 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('divindade', 'Divindade')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra')}</div>
+        ${window.textoClasses(f) ? `<p class="nota" style="grid-column:1/-1;margin:0"><b>Multiclasse:</b> ${esc(window.textoClasses(f))} · nível de personagem ${f.nivel}</p>` : ''}
       </div>
       <div class="corpo">
         <div>
@@ -2537,6 +2538,7 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
     'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
+  f.classe = String(f.classe || '').replace(/\s*[-–—:,]+$/, ''); // "Bruxo -" de uma importação antiga de "Bruxo - 4 / Clérigo 4"
   if (ficha.pacto && pactoSoBruxo(f)) { // só Bruxo: os espaços do pacto voltam para o quadro comum
     const { total, nivel, gastos } = ficha.pacto;
     f.espacos = ficha.espacos ? [...ficha.espacos] : Array(9).fill(0); f.espacosGastos = { ...(ficha.espacosGastos || {}) };
@@ -2545,7 +2547,9 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   }
   if (recursos) guardaRecursos(f, recursos);
   // Magias que o criador não conhece (escritas à mão no Firecast) ficam guardadas com a descrição do arquivo.
-  const conhecidasAqui = new Set(listaMagias().map(x => x.nome));
+  // Compara só com as listas dos livros: as magias próprias da ficha que estava aberta (E.ficha.magiasExtras) não contam.
+  // Antes contavam, e reimportar a mesma ficha perdia as magias escritas à mão, que voltavam como truques (Keura, 30/12).
+  const conhecidasAqui = new Set(listaMagias(false, true).map(x => x.nome));
   const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => ({ nome: m.nome, nivel: m.nivel, texto: m.texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, conc: m.conc, ritual: m.ritual, bruta: true }));
   if (novas.length) f.magiasExtras = (f.magiasExtras || []).filter(x => !novas.some(n => n.nome === x.nome)).concat(novas);
   // Danos, ritual e concentração que o jogador mudou lá: guarda só o que difere do que o site leria na descrição.
@@ -2950,7 +2954,7 @@ function aplicarLevelUp(f) {
   if (s?.pvMetadeNivel) ganho += Math.ceil(n / 2) - Math.ceil((n - 1) / 2);
   f.pvMax = (Number(f.pvMax) || 0) + ganho; f.pvAtual = (Number(f.pvAtual) || 0) + ganho;
   f.nivel = n; if (entrada) entrada.nivel = k;
-  f.xp = Math.max(Number(f.xp) || 0, xpDoNivel(n)); // pedido de Keura: sobe com o XP mínimo do nível; o que já passa dele fica
+  f.xp = Math.max(window.FichaFirecast.util.xpNum(f.xp), xpDoNivel(n)); // pedido de Keura: sobe com o XP mínimo do nível; o que já passa dele fica
   f.dadosVida = textoDadosVida(f);
   // 4. características novas
   const ganhos = ganhosClasse(f, c, k, sc, novaSub);
