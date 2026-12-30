@@ -3,6 +3,10 @@
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
 ## 1.1.7
+- Ficha importada: um card no canto inferior direito avisa o que não bate com as regras (subclasse, classe, raça, antecedente, idiomas, dados de vida, bônus de proficiência). Cada aviso tem "Corrigir", que abre só aquela parte e acrescenta as características que faltavam, e "Ignorar".
+- A correção de subclasse mostra também as subclasses dos livros extras; sem livro na ficha, a escolhida define o livro extra.
+- Divindade e Livro extra da ficha: seta com a mesma lista do assistente, e o campo continua aceitando texto livre.
+- Importação da ficha D&D 5e: os dados de vida vêm de "DadosDeVidaTotal" (4d8), não do dado de um nível (1d8).
 - Ficha do Firecast 1.15.0.2 (1.15.0 a 1.15.0.2): a magia em que o personagem se concentra vira um efeito no Tracker de Combate, com as rodadas da duração, e sai quando a concentração acaba (botão "Anotar concentração no tracker" em Exportar/Importar); dados d4 a d100 também nas abas Personagem e Magias; nova ordem das abas (Personagem, Combate, Inventário, Magias, Traços, História, Anotações, Exportar/Importar); o scroll não muda mais a recuperação dos recursos em Combate; agradecimento no fim da última aba.
 
 ## 1.1.6
