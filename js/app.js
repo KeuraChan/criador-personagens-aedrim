@@ -2535,6 +2535,23 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
  * costumam mudar durante o jogo no Firecast (PV, XP, dinheiro, atributos...). Assim o que foi editado no
  * Firecast vale, e o que o Firecast não conhece (grimório, livro extra) não se perde.
  */
+/**
+ * Acha a magia do livro por um nome escrito à mão. Compara sem acentos, maiúsculas, pontuação e "(ritual)",
+ * e também sem um prefixo curto separado por traço ou ponto ("BRUXO - ", "D. "). Só liga quando há UMA magia com
+ * aquele nome: na dúvida, a magia fica como do jogador (melhor que ligar à errada).
+ */
+function magiaDoLivroPorNome(lista) {
+  const chave = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\((?:ritual|r|concentracao|c)\)/g, '').replace(/\([^)]*\)\s*$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const porChave = new Map();
+  lista.forEach(x => { const k = chave(x.nome); porChave.set(k, porChave.has(k) && porChave.get(k) !== x ? null : x); });
+  return nome => {
+    const k = chave(nome), semPrefixo = chave(String(nome || '').replace(/^\s*[A-Za-zÀ-ÿ]{1,10}\s*(?:[-–—:]\s*|\.\s+)/, ''));
+    return porChave.get(k) || (semPrefixo !== k && porChave.get(semPrefixo)) || null;
+  };
+}
+/** A descrição veio do jogador ou é só o que o site monta para magia sem texto ("NOME\nTruque de ")? */
+const textoProprio = (t, nome) => String(t || '').replace(String(nome || '').toUpperCase(), '').replace(/(?:Truque de|\d+º círculo de)\s*\S*\s*$/i, '').trim().length > 20;
 function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   const { ficha, magias, criador, versao } = formato.importar(doc);
   const recursos = ficha.recursos; delete ficha.recursos; // guardados abaixo, com a classe já definida
@@ -2561,7 +2578,16 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   // Compara só com as listas dos livros: as magias próprias da ficha que estava aberta (E.ficha.magiasExtras) não contam.
   // Antes contavam, e reimportar a mesma ficha perdia as magias escritas à mão, que voltavam como truques (Keura, 30/12).
   const conhecidasAqui = new Set(listaMagias(false, true).map(x => x.nome));
-  const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => ({ nome: m.nome, nivel: m.nivel, texto: m.texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, conc: m.conc, ritual: m.ritual, bruta: true }));
+  // Keura (30/12, "Reconhecer e manter meu texto"): um nome escrito de outro jeito ("D. Benção", "BRUXO - Amizade",
+  // "Detectar Magia (ritual)") é ligado à magia do livro. Fica o nome e a descrição do jogador; do livro vêm o círculo,
+  // a escola, ritual, concentração e o que faltar (tempo, alcance, componentes, duração, e a descrição se veio vazia).
+  const doLivro = magiaDoLivroPorNome(listaMagias(false, true));
+  const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => {
+    const b = doLivro(m.nome), texto = textoProprio(m.texto, m.nome) ? m.texto : (b?.texto || m.texto);
+    const nova = { nome: m.nome, nivel: m.nivel, texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, conc: m.conc, ritual: m.ritual, bruta: true };
+    return b ? Object.assign(nova, { nivel: b.nivel, escola: b.escola, ritual: !!(b.ritual || m.ritual), conc: pedeConcentracao(b), tempo: m.tempo || b.tempo,
+      alcance: m.alcance || b.alcance, comp: m.comp || b.comp, dur: m.dur || b.dur, ligada: b.nome }) : nova;
+  });
   if (novas.length) f.magiasExtras = (f.magiasExtras || []).filter(x => !novas.some(n => n.nome === x.nome)).concat(novas);
   // Danos, ritual e concentração que o jogador mudou lá: guarda só o que difere do que o site leria na descrição.
   if (magias.some(m => m.efeitos)) {
