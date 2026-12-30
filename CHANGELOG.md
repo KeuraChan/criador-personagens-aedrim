@@ -2,6 +2,13 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.6
+- Importação da ficha antiga do Firecast: XP como "5.084" vira 5084 (antes virava 5,084); o XP sai sempre inteiro nas duas exportações.
+- Classe e nível escritos de qualquer jeito ("Bruxo - 1 / Clerigo - 3", "Bruxo1 Clérigo3", "1 Bruxo, 3 Clérigo (Vida)"...) viram multiclasse, com o nível de cada classe.
+- Reimportar por cima da ficha aberta não perde mais as magias de nome próprio (voltavam como truques sem descrição).
+- Magias com nome escrito de outro jeito ("D. Benção", "BRUXO - Amizade", "Detectar Magia (ritual)") são ligadas à magia do livro: ficam o nome e a descrição do jogador; círculo, escola, ritual e concentração vêm do livro.
+- Ficha com multiclasse: campo "Classes" num texto só ("Bruxo 1 / Clérigo 3 (Domínio da Vida)"), editável, ao lado do nível de personagem.
+
 ## 1.1.5
 - Criação em nível alto: em cada nível de Aumento no Valor de Habilidade da classe, o passo Atributos pede atributos ou talento, como no LVL UP.
 - Talentos que dão +1 em um atributo somam o ponto ao serem escolhidos (na criação, no LVL UP e no talento da raça), com a escolha do atributo quando há mais de um.
