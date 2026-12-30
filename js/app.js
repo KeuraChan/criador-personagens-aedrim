@@ -2691,7 +2691,7 @@ function racaPorNome(t) {
 const antecedentePorNome = t => window.ANTECEDENTES.find(a => semAcento(a.nome) === semAcento(t));
 /** Subclasse pelo nome escrito ("Vida" acha "Domínio da Vida"). */
 const subPorNome = (c, t) => { const n = semAcento(t); if (!c || !n) return null;
-  const l = c.subclasses.concat(subsLivro(c)); return l.find(x => semAcento(x.nome) === n) || l.find(x => semAcento(x.nome).includes(n)) || null; };
+  const l = subsParaEscolha(c); return l.find(x => semAcento(x.nome) === n) || l.find(x => semAcento(x.nome).includes(n)) || null; };
 /**
  * Lista do que não bate na ficha, um objeto por problema: { id, texto, tipo, ... }. O id identifica o problema
  * para "Ignorar" (f.avisosIgnorados). Só para fichas que não nasceram no assistente (sem f.criacao.classeId).
@@ -2734,15 +2734,28 @@ function avisoProblemasHTML(f) {
     ${p.map(x => `<div class="aviso-item"><p>${esc(x.texto)}</p><div><button type="button" class="btn mini pri" data-corrigir="${esc(x.id)}">Corrigir</button>
       <button type="button" class="btn mini" data-ignorar="${esc(x.id)}">Ignorar</button></div></div>`).join('')}</aside>`;
 }
-/** Lista de subclasses de uma classe para o seletor (base, livro extra e "Outra"). */
-const subsParaEscolha = c => c.subclasses.concat(subsLivro(c)).filter(x => x.id !== 'outra');
+/**
+ * Subclasses para a correção (Keura, 30/12: com as do livro extra). Usa o livro extra da FICHA (subsLivro lê o do
+ * assistente). Sem livro extra na ficha, mostra as de todos os livros extras, com o nome do livro; escolher uma
+ * delas grava o livro na ficha.
+ */
+function subsParaEscolha(c, f = E.ficha) {
+  const antes = E.livroExtra, livro = f?.livroExtra && f.livroExtra !== 'Nenhum' ? f.livroExtra : '';
+  try {
+    if (livro) { E.livroExtra = livro; return c.subclasses.concat(subsLivro(c)).filter(x => x.id !== 'outra'); }
+    E.livroExtra = '';
+    const base = c.subclasses.concat(subsLivro(c)).filter(x => x.id !== 'outra'), ids = new Set(base.map(x => x.id));
+    const dosLivros = window.LIVROS_EXTRAS.flatMap(l => { E.livroExtra = l; return subsLivro(c).filter(x => x.livro === l && !ids.has(x.id)).map(x => (ids.add(x.id), Object.assign({}, x, { rotulo: `${x.nome} (${l})` }))); });
+    return base.concat(dosLivros);
+  } finally { E.livroExtra = antes; }
+}
 /** Abre a correção de um problema: uma janela pequena só com o que falta. */
 function abrirCorrigir(id) {
   const f = E.ficha, x = problemasFicha(f).find(y => y.id === id); if (!x) return;
   const sel = (opcs, rot) => `<label for="corr-sel">${esc(rot)}</label><select id="corr-sel"><option value="">Escolha…</option>${opcs.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
   let html = `<p>${esc(x.texto)}</p>`;
   if (x.tipo === 'sub') { const c = x.alvo < 0 ? classeDaFicha(f) : window.CLASSES.find(k => k.id === mcs(f)[x.alvo].classeId);
-    html += sel(subsParaEscolha(c).map(s => [s.id, s.nome]), c.rotuloSub || 'Subclasse') + '<p class="nota">As características da subclasse até o nível dela entram em Características de classe.</p>'; }
+    html += sel(subsParaEscolha(c).map(s => [s.id, s.rotulo || s.nome]), c.rotuloSub || 'Subclasse') + '<p class="nota">As características da subclasse até o nível dela entram em Características de classe.</p>'; }
   else if (x.tipo === 'classe') html += sel(window.CLASSES.filter(k => !k.livro || k.livro === f.livroExtra).map(k => [k.id, k.nome]), 'Classe');
   else if (x.tipo === 'raca') { html += sel(window.RACAS.flatMap(r => (r.subracas || []).length ? r.subracas.map(s => [r.id + '|' + s.id, `${r.nome} — ${s.nome}`]) : [[r.id, r.nome]]), 'Raça') + '<p class="nota">Os traços da raça entram em Características de raça.</p>'; }
   else if (x.tipo === 'antecedente') html += sel(window.ANTECEDENTES.map(a => [a.id, a.nome]), 'Antecedente') + '<p class="nota">A característica do antecedente entra em Características e traços.</p>';
@@ -2761,6 +2774,7 @@ function aplicarCorrigir(id) {
   if (['sub', 'classe', 'raca', 'antecedente'].includes(x.tipo) && !v) return aviso('Falta escolher', '<p>Escolha uma opção.</p>');
   if (x.tipo === 'sub') {
     const m = x.alvo < 0 ? null : mcs(f)[x.alvo], c = m ? window.CLASSES.find(k => k.id === m.classeId) : classeDaFicha(f), sc = subsParaEscolha(c).find(s => s.id === v), nv = m ? m.nivel : nivelPrincipal(f);
+    if (sc.livro && sc.livro !== LIVRO_PADRAO && (!f.livroExtra || f.livroExtra === 'Nenhum')) f.livroExtra = sc.livro; // subclasse de outro livro: ele vira o livro extra da ficha
     if (m) { m.subclasseId = sc.id; m.subclasse = sc.nome; } else { f.subclasse = sc.nome; f.criacao = Object.assign({}, f.criacao, { subclasseId: sc.id }); }
     const feats = comContextoDaFicha(f, () => { E.classeId = c.id; return featuresSub(sc, nv); });
     junta('caracClasse', linhas(sc.nome, feats.map(t => ({ nome: t.nome + ' [nível ' + t.nivel + ']', texto: t.texto }))));
