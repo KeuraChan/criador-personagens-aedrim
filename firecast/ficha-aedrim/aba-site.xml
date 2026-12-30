@@ -30,7 +30,7 @@
 				</flowLayout>
 				<aedBotao id="MandaBarras" text="Atualizar barras agora" height="36" hint="Manda o atual e o máximo de PV e XP para as barras" acao="Aedrim.mandaBarras(sheet);"/>
 				<aedBotao id="Tracker" text="Anotar concentração no tracker" height="36" hint="Mostra no Tracker de Combate a magia em que o personagem se concentra" acao="Aedrim.botaoTracker(sheet);"/>
-				<label name="aedAjudaBarras" align="top" height="40" margins="{top=4}" text="PV, XP e concentração vão sozinhos quando mudam." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+				<label name="aedAjudaBarras" align="top" height="40" margins="{top=4}" text="PV, XP e Concentração são atualizados de forma automática quando mudam." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
 			</rectangle>
 		</flowPart>
 

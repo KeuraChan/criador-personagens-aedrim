@@ -854,7 +854,7 @@ function Aedrim.resumo(sheet)
 end;
 
 -- ---------------------------------------------------------------- navegação e cabeçalho
-local ABAS = {"Personagem", "Combate", "Magias", "Tracos", "Inventario", "Historia", "Anotacoes", "Site"};
+local ABAS = {"Personagem", "Combate", "Inventario", "Magias", "Tracos", "Historia", "Anotacoes", "Site"};
 --- Mostra a página de uma aba e destaca o nome dela no cabeçalho.
 function Aedrim.abre(form, aba)
 	for _, id in ipairs(ABAS) do

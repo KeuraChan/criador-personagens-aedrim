@@ -22,6 +22,7 @@
 								<aedCaixa id="PopAtqQt" align="right" width="60" field="qtMunicao" exemplo="1" hint="Quantos usos gasta. Vazio: 1" margins="{left=6, bottom=4}"/>
 								<rectangle name="aedCxPopAtqMun" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6" margins="{bottom=4}">
 									<comboBox name="aedCmbPopAtqMun" align="client" field="municao" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" margins="{left=4, right=4}"/>
+									<aedTampa lista="aedCmbPopAtqMun"/>
 								</rectangle>
 							</layout>
 							<label name="aedPopAtqAjuda" align="client" text="Clique na moldura para trocar a imagem." fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" vertTextAlign="center" wordWrap="true" textTrimming="none"/>
@@ -48,7 +49,10 @@
 					<layout name="aedPopRecTopo" align="top" height="52">
 						<layout name="aedPopRecCor" align="right" width="96" margins="{left=8}">
 							<aedRotulo id="PopRecCor" text="Cor da barra"/>
-							<colorComboBox name="aedPopRecCorCmb" align="client" field="barColor" useAlpha="false" margins="{bottom=6}"/>
+							<layout name="aedCxPopRecCor" align="client" margins="{bottom=6}">
+								<colorComboBox name="aedPopRecCorCmb" align="client" field="barColor" useAlpha="false"/>
+								<aedTampa lista="aedPopRecCorCmb"/>
+							</layout>
 						</layout>
 						<aedRotulo id="PopRecRol" text="Rolar ao gastar um uso" horz="leading"/>
 						<aedCaixa id="PopRecRol" field="rolagem" horz="leading" exemplo="1d10 + 5" margins="{bottom=6}"/>
@@ -67,27 +71,7 @@
 			</scrollBox>
 		</rectangle>
 	</popup>
-	<template name="aedDado">
-		<flowPart name="aedParteDado$(id)" minWidth="42" maxWidth="64" height="46">
-			<rectangle name="aedDado$(id)" align="client" color="#17121B" hitTest="true" cursor="handPoint" hint="Clique rola 1d$(id). Botão direito pergunta quantos dados e o bônus.">
-				<image name="aedImgDado$(id)" align="client" src="imagens/d$(id).png" style="proportional" hitTest="false"/>
-				<event name="onClick">Aedrim.rolaDado(sheet, $(id), true);</event>
-				<event name="onMenu">Aedrim.rolaDado(sheet, $(id), false);</event>
-			</rectangle>
-		</flowPart>
-	</template>
-	<!-- Dados soltos: ficam presos embaixo, sem rolar com a aba -->
-	<rectangle name="aedBarraDados" align="bottom" height="54" color="#17121B" padding="{top=4, bottom=4}">
-		<flowLayout name="aedLinDados" align="client" horzAlign="center" vertAlign="leading" lineSpacing="0">
-			<aedDado id="4"/>
-			<aedDado id="6"/>
-			<aedDado id="8"/>
-			<aedDado id="10"/>
-			<aedDado id="12"/>
-			<aedDado id="20"/>
-			<aedDado id="100"/>
-		</flowLayout>
-	</rectangle>
+	<aedDados aba=""/>
 	<scrollBox name="aedRolCombate" align="client">
 		<flowLayout name="aedFluCombate" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
 			<flowLayout name="aedFaixaCombate" minWidth="300" maxWidth="1290" height="52" margins="{left=6, right=6}" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">

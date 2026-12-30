@@ -278,9 +278,9 @@ L.execute('NA=#AVISOS'); confere('sem uso, a opção fica fora e o resto gasta',
 L.execute('O2.municao="Apagado"; R1.valCur=5; NA=#AVISOS; atira()'); confere('recurso apagado avisa', (ev('#AVISOS - NA'), 'não tem o recurso "Apagado"' in aviso()), (1, True))
 L.execute('fo2=item("frmAedOpcao",O2); IT=fo2.aedCmbOpRecurso:getItems()'); confere('caixa com os recursos e o que sumiu', (ev('table.concat(IT,"|")'), ev('O2.municao')), ('|Flechas|Superioridade|Apagado', 'Apagado'))
 L.execute('fo1=item("frmAedOpcaoRapida",O1)'); confere('card mostra o gasto', ev('fo1.aedOpNome:getText()'), 'Flecha dupla · gasta 2 Flechas'); L.execute('DADOS={}')
-# dados soltos
-for d in (4, 6, 8, 10, 12, 20, 100):
-    L.execute('local es,i=rrpgObjs.events.eventsOfObjects[form.aedDado%d],nil; for k in pairs(es) do i=math.min(i or k,k) end; DADOS={5}; es[i].funcCallback()' % d); confere(f'd{d}', ev('ROLAGENS[#ROLAGENS]').startswith(f'1d{d} | '), True)
+# dados soltos, nas três abas
+for aba, d in [(a, d) for a in ('', 'Per', 'Mag') for d in (4, 6, 8, 10, 12, 20, 100)]:
+    L.execute('local es,i=rrpgObjs.events.eventsOfObjects[form.aedDado%s],nil; for k in pairs(es) do i=math.min(i or k,k) end; DADOS={5}; es[i].funcCallback()' % f'{aba}{d}'); confere(f'd{aba}{d}', ev('ROLAGENS[#ROLAGENS]').startswith(f'1d{d} | '), True)
 faz('Aedrim.rolaDado(sheet, 6, false)', resp=['3 + 2'], dados=[12]); confere('3d6+2', ev('ROLAGENS[#ROLAGENS]').startswith('3d6+2 | '), True)
 faz('Aedrim.rolaDado(sheet, 6, false)', resp=['muitos']); confere('rolagem inválida avisa', 'Escreva algo como' in aviso(), True)
 # "Pontos / Ki" da aba Magias (até a 1.10.7) vira recurso, sem perder nem repetir
@@ -549,6 +549,14 @@ faz('BANCO.atores={}', 'clica("Tracker")'); confere('fora do tracker', 'não est
 faz('MESA.codigoInterno=6; MESA.abrirNDBDeMesa=function(_,n,cb) cb(nil) end', 'clica("Tracker")'); confere('tracker fechado', 'Não foi possível abrir' in aviso(), True)
 faz('MESA.abrirNDBDeMesa=function() error("x") end', 'Aedrim.conjura(BE,true)', resp=[1]); confere('erro não atrapalha', ev('CZ.concentracao'), 'Bênção')
 L.execute('common.onClick=ROT; MESA.meuJogador=EU; form:setNodeObject(sheet)')
+# listas de escolha: o clique na tampa abre a lista que está embaixo dela
+LISTAS = 0
+for lua in sorted(__import__('pathlib').Path(pasta).glob('*.lfm.lua')):
+    t = lua.read_text('utf-8-sig'); listas = re.findall(r'(?i)newObject\("(?:color)?comboBox"\)[\s\S]{0,200}?setName\("(\w+)"\)', t); LISTAS += len(listas)
+    confere('toda lista tem tampa: ' + lua.name, sorted(x for x in listas if 'aedTampa' + x not in t), [])
+confere('listas achadas', LISTAS, 17)
+L.execute('ABERTAS={}; for _,c in ipairs({form.aedCmbHabConj, form.aedPopRecCorCmb, fr.aedCmbCurto, fr.aedCmbLongo}) do rawset(c,"dropDown",function(o) ABERTAS[#ABERTAS+1]=o:getName() end) end')
+faz('dispara(form.aedTampaaedCmbHabConj)', 'dispara(form.aedTampaaedPopRecCorCmb)', 'dispara(fr.aedTampaaedCmbCurto)', 'dispara(fr.aedTampaaedCmbLongo)'); confere('abrem', ev('table.concat(ABERTAS,",")'), 'aedCmbHabConj,aedPopRecCorCmb,aedCmbCurto,aedCmbLongo')
 # ida para o site
 faz('Aedrim.aplicaDano(sheet, 6)', 'clica("Copiar")')
 open(saida, 'w', encoding='utf-8').write(G.CLIP)
