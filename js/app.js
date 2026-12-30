@@ -2561,11 +2561,7 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   f.classe = String(f.classe || '').replace(/\s*[-–—:,]+$/, ''); // "Bruxo -" de uma importação antiga de "Bruxo - 4 / Clérigo 4"
   // "Bruxo - 1 / Clerigo - 3" escrito no Firecast: as outras classes viram multiclasse (Keura, 30/12: antes só a primeira ficava).
   const outras = arr(f.outrasClasses); delete f.outrasClasses;
-  if (outras.length && !arr(f.multiclasses).length) f.multiclasses = outras.map(o => { const c = classePorNome(o.classe);
-    const sem = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), alvo = sem(o.subclasse);
-    // "Vida" acha "Domínio da Vida"; "Domínio da Vida" acha ele mesmo (sem ligar para acentos)
-    const sc = c && alvo ? c.subclasses.find(s => sem(s.nome) === alvo) || c.subclasses.find(s => sem(s.nome).includes(alvo)) : null;
-    return { classeId: c?.id || '', nome: c?.nome || o.classe, nivel: o.nivel, subclasseId: sc?.id || '', subclasse: sc?.nome || o.subclasse || '' }; });
+  if (outras.length && !arr(f.multiclasses).length) f.multiclasses = multiDeOutras(outras);
   if (ficha.pacto && pactoSoBruxo(f)) { // só Bruxo: os espaços do pacto voltam para o quadro comum
     const { total, nivel, gastos } = ficha.pacto;
     f.espacos = ficha.espacos ? [...ficha.espacos] : Array(9).fill(0); f.espacosGastos = { ...(ficha.espacosGastos || {}) };
@@ -2662,12 +2658,24 @@ const mcs = f => arr(f.multiclasses);
  * Campo "Classes" da ficha com multiclasse (Keura, 30/12: listar todas as classes do personagem, não só a principal).
  * A classe principal continua editável (nome e subclasse); as outras mostram nome, nível e subclasse, e mudam pelo LVL UP.
  */
+/**
+ * Transforma as classes lidas de um texto ("Clérigo 3 (Vida)") nas entradas de multiclasse da ficha.
+ * antigas: as entradas que a ficha já tinha; a de mesma classe é mantida (guarda escolhas feitas no LVL UP).
+ */
+function multiDeOutras(outras, antigas = []) {
+  const sem = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return outras.map(o => {
+    const c = classePorNome(o.classe), alvo = sem(o.subclasse);
+    // "Vida" acha "Domínio da Vida"; "Domínio da Vida" acha ele mesmo (sem ligar para acentos)
+    const sc = c && alvo ? c.subclasses.find(x => sem(x.nome) === alvo) || c.subclasses.find(x => sem(x.nome).includes(alvo)) : null;
+    const velha = antigas.find(m => c && m.classeId === c.id) || {};
+    return Object.assign({}, velha, { classeId: c?.id || '', nome: c?.nome || o.classe, nivel: o.nivel, subclasseId: sc?.id || (alvo ? '' : velha.subclasseId || ''), subclasse: sc?.nome || o.subclasse || (alvo ? '' : velha.subclasse || '') });
+  });
+}
 function classesHTML(f) {
-  const linha = (nome, nivel, sub) => `<div class="cl-linha"><span class="cl-nome">${nome}</span><span class="cl-nv">nível ${nivel}</span><span class="cl-sub">${sub}</span></div>`;
-  return `<div class="classes-ficha"><label>Classes</label>
-    ${linha(`<input id="f-classe" data-f="classe" value="${esc(f.classe)}" aria-label="Classe principal">`, nivelPrincipal(f),
-      `<input id="f-subclasse" data-f="subclasse" value="${esc(f.subclasse)}" placeholder="—" aria-label="Subclasse da classe principal">`)}
-    ${mcs(f).map(m => linha(esc(m.nome), Number(m.nivel) || 1, esc(m.subclasse || '—'))).join('')}</div>`;
+  // Keura (30/12): um campo só, com o nível de cada classe na frente do nome ("Bruxo 1 / Clérigo 3 (Domínio da Vida)").
+  // Ao editar, o texto é lido do mesmo jeito que na importação (lerClasse) e refaz classe principal e multiclasse.
+  return `<div class="classes-ficha"><label for="f-classes">Classes</label><input id="f-classes" data-classes value="${esc(window.textoClasses(f))}"></div>`;
 }
 const nivelPrincipal = f => Math.max(1, (Number(f.nivel) || 1) - mcs(f).reduce((t, m) => t + (Number(m.nivel) || 0), 0));
 /** Texto do que falta para a classe cid (vazio = atende). */
@@ -2677,7 +2685,7 @@ function faltaRequisito(f, cid) {
 }
 /** "Guerreiro 3 / Mago 2" (ou só o nome da classe principal, sem multiclasse). Usado na ficha, PDF e Firecast. */
 window.pvMaximo = pvMaximo; // usado no PDF
-window.textoClasses = f => mcs(f).length ? [`${f.classe} ${nivelPrincipal(f)}`, ...mcs(f).map(m => `${m.nome} ${m.nivel}${m.subclasse ? ' (' + m.subclasse + ')' : ''}`)].join(' / ') : '';
+window.textoClasses = f => mcs(f).length ? [`${f.classe} ${nivelPrincipal(f)}${f.subclasse ? ' (' + f.subclasse + ')' : ''}`, ...mcs(f).map(m => `${m.nome} ${m.nivel}${m.subclasse ? ' (' + m.subclasse + ')' : ''}`)].join(' / ') : '';
 /** Dados de vida somados por tipo: "5d10 + 2d6". */
 function textoDadosVida(f) {
   const c = classeDaFicha(f), t = {};
@@ -3310,13 +3318,18 @@ document.addEventListener('input', ev => {
   if (t.id === 'sub-outra') { E.subclasseOutra = t.value; salvar(); renderPassos(); const b = app.querySelector('.navegar .pri'); if (b) b.disabled = !!pendencias(E.passo).length; return; }
   if (d.re !== undefined && t.tagName === 'INPUT') { const v = arr(E.racaEscolhas[d.re]).slice(); v[Number(d.j)] = t.value; E.racaEscolhas[d.re] = v; salvar(); }
   else if (d.det !== undefined) { E.detalhes[d.det] = t.value; salvar(); }
-  else if (E.passo === 'ficha') { fichaInput(t); return; }
+  else if (E.passo === 'ficha') { if (t.dataset.classes === undefined) fichaInput(t); return; } // "Classes" só ao sair do campo (change)
   else return;
   renderPassos(); const b = app.querySelector('.navegar .pri'); if (b) { const p = pendencias(E.passo); b.disabled = !!p.length; const n = b.previousElementSibling; if (n) n.textContent = p[0] || ''; }
 });
 /** Grava em E.ficha o campo editado na ficha, conforme o atributo data-* do elemento, e atualiza os números. */
 function fichaInput(t) {
   const d = t.dataset, f = E.ficha;
+  if (d.classes !== undefined) { // campo "Classes" da ficha com multiclasse
+    const L = window.FichaFirecast.util.lerClasse(t.value, '');
+    f.classe = L.classe; f.subclasse = L.subclasse; f.nivel = L.nivel; f.multiclasses = multiDeOutras(arr(L.outrasClasses), mcs(f));
+    salvar(); return render();
+  }
   if (d.f) f[d.f] = (t.type === 'number') ? Number(t.value) : t.value;
   else if (d.fb) f[d.fb] = t.checked;
   else if (d.atr) f.atributos[d.atr] = Number(t.value);
