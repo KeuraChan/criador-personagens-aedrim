@@ -2,6 +2,9 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.11
+- Magias da ficha: "Ver" e "Remover" viraram ícones (olho e lixeira vermelha); "Preparada" virou só a bolinha, à esquerda do nome, com "Preparada"/"Não preparada" ao passar o mouse; olho e lixeira alinhados em todas as magias, e o nome quebra a linha.
+
 ## 1.1.10
 - Ficha do Firecast 1.16.1: a iniciativa rolada pela ficha vai para o Tracker de Combate; corrigido o erro "attempt to index nil" que a 1.16.0 dava ao iniciar o Firecast.
 

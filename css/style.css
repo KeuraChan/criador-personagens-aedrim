@@ -376,3 +376,18 @@ body:has(.avisos-ficha){padding-bottom:50vh}
 .ficha .combo-grupo{font-size:12px;font-weight:700;opacity:.7;padding:6px 8px 2px}
 /* Aviso da versão do plugin no download da ficha do Firecast (pedido de Keura, 30/12). */
 .dl-ficha-versao{border:1px solid var(--line);border-left:4px solid var(--accent,#c9a227);border-radius:8px;padding:8px 12px}
+/* Ver e Remover das magias como ícones (pedido de Keura, 30/12): olho e lixeira vermelha, quadrados e pequenos. */
+.btn.ico{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;flex:none}
+.btn.ico svg{pointer-events:none;display:block}
+.btn.ico.rem{color:#e0485a}
+.btn.ico.rem:hover{background:#e0485a;color:#fff;border-color:#e0485a}
+.grim .mp{flex:none;white-space:nowrap}
+/* Linha da magia (Keura, 30/12): bolinha "Preparada" à esquerda do nome; nome quebra a linha; olho e lixeira em colunas fixas à direita,
+   alinhadas em todas as magias. Com a ficha travada, a coluna da lixeira some em todas as linhas. */
+.grim .it.mag{flex-wrap:nowrap;gap:6px;align-items:center}
+.grim .it.mag .mn{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.mag-acoes{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+.mag-acoes .slot{display:flex;align-items:center;justify-content:center;width:30px;min-height:30px}
+.grim .slot-prep{display:flex;align-items:center;justify-content:center;flex:none;width:24px;min-height:30px}
+.grim .slot-prep .mp{cursor:pointer}
+.ficha.travada .mag-acoes .slot-rem{display:none}
