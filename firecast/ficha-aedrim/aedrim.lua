@@ -16,6 +16,7 @@ require("system.lua");
 local XMLAedrim = require("xml-aedrim.lua");
 local PEDEM_CONCENTRACAO = require("concentracao.lua");
 local RITUAIS = require("rituais.lua");
+local Tracker = require("tracker.lua");
 
 Aedrim = {};
 
@@ -452,6 +453,53 @@ local function mandaXP(sheet)
 		end;
 	end, 2000);
 end;
+--- Quantas rodadas a magia dura, para o tracker contar: "até 1 minuto" são 10. De 1 hora em diante fica sem número.
+function Aedrim.rodadasDaMagia(magia)
+	local t = tostring(magia and magia.duracao or ""):lower();
+	local n = tonumber(t:match("(%d+)%s*rodada"));
+	if not n then n = tonumber(t:match("(%d+)%s*minuto")); n = n and n * 10; end;
+	return n and n > 0 and n <= 100 and math.floor(n) or nil;
+end;
+--- Põe no Tracker de Combate a magia em que o personagem se concentra, ou tira se ele parou. "renova" recomeça a
+--- contagem de rodadas. depois(resultado) recebe o que Tracker.anota devolve, ou "sem" se não dá para mexer.
+function Aedrim.anotaNoTracker(sheet, renova, depois)
+	depois = depois or function() end;
+	local mesa, personagem, dono = podeNasBarras(sheet);
+	if not mesa then depois("sem"); return; end;
+	local item, magia = Firecast.getBibliotecaItemDe(personagem), nil;
+	local usa = emUso(sheet, dono); -- a segunda ficha de um jogador não vale pelo ator que só tem o nome dele
+	for n = 0, 9 do
+		local lista = sheet.magias and sheet.magias.magias and sheet.magias.magias["nivel" .. n];
+		for _, m in ipairs(NDB.getChildNodes(lista)) do
+			if not vazio(m.nome) and m.nome == sheet.concentracao then magia = magia or m; end;
+		end;
+	end;
+	local p = {codigo = item and item.codigoInterno, nome = personagem.nome or sheet.nome, login = usa and dono.login or nil, nick = usa and dono.nick or nil,
+		magia = not vazio(sheet.concentracao) and sheet.concentracao or nil, rodadas = Aedrim.rodadasDaMagia(magia), renova = renova == true};
+	local ok, erro = pcall(Tracker.anota, mesa, p, depois); -- um problema no tracker nunca atrapalha a conjuração
+	if not ok then Log.i("Ficha de Aedrim", "tracker: " .. tostring(erro)); depois("fechado"); end;
+end;
+function Aedrim.concentracaoMudou(sheet, form)
+	quandoParar(form, "_aedVezConc", function() Aedrim.anotaNoTracker(sheet, true); end);
+end;
+--- Botão "Anotar concentração no tracker": o mesmo que acontece sozinho, mas diz o que houve. Serve para quem já estava
+--- concentrado quando entrou no tracker.
+local RESPOSTAS = {
+	sem = "Abra o personagem dentro de uma mesa. Só o dono dele ou o mestre muda o tracker.",
+	fora = "O personagem não está no Tracker de Combate. Arraste-o da biblioteca para o tracker e tente de novo.",
+	fechado = "Não foi possível abrir o Tracker de Combate desta mesa. O mestre precisa ativá-lo nas janelas acopláveis.",
+	pedido = "Pedido enviado ao mestre. A anotação aparece se o personagem estiver no tracker e o mestre, na mesa, tiver esta ficha instalada."};
+function Aedrim.botaoTracker(sheet)
+	if sheet == nil then return; end;
+	Aedrim.anotaNoTracker(sheet, false, function(r)
+		showMessage(RESPOSTAS[r] or vazio(sheet.concentracao) and "O personagem não está concentrado em nenhuma magia, e o tracker ficou sem a anotação." or "O tracker mostra a concentração em " .. sheet.concentracao .. ".");
+	end);
+end;
+--- Ao abrir uma ficha, o Firecast do mestre passa a atender os pedidos dos jogadores desta mesa.
+function Aedrim.escutaTracker(sheet)
+	pcall(function() Tracker.abre(common.getMesa(sheet)); end);
+end;
+
 --- Escolhas de uma ficha nova: PV na 1ª barra e XP descoberta sozinha.
 function Aedrim.escolheBarras(sheet)
 	if vazio(sheet.barraPV) then sheet.barraPV = "1"; end;
@@ -1749,6 +1797,7 @@ function Aedrim.conjura(magia, direto)
 				local nome, antiga = vazio(magia.nome) and "Magia" or magia.nome, ficha.concentracao;
 				ficha.concentracao = nome;
 				Aedrim.marcaConcentracao(ficha);
+				if antiga == nome then Aedrim.anotaNoTracker(ficha, true); end; -- o campo não mudou, mas as rodadas recomeçam
 				if not vazio(antiga) and antiga ~= nome then texto = texto .. " e parou de se concentrar em " .. antiga; end;
 			end;
 			return texto;
