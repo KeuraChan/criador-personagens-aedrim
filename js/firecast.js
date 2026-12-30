@@ -238,7 +238,7 @@ window.FichaFirecast = (function () {
       no('equipamento', { outros: S(f.equipamento) }, [no('dinheiro', { pc: S(m.pc), pp: S(m.pp), pe: S(m.pe), po: S(m.po), pl: S(m.pl) })]),
       no('equipamentos', {}, [defesas, ataques]),
       magias,
-      no('experiencia', { valor: S(`${Number(f.xp) || 0}/${XP[Math.min(19, nivel)] ?? ''}`) }),
+      no('experiencia', { valor: S(`${xpNum(f.xp)}/${XP[Math.min(19, nivel)] ?? ''}`) }),
       // Recursos da classe ficam fora da lista de magias: vão para as anotações, antes das notas do jogador.
       // Com marcadores °...° (o mesmo estilo das fichas da mesa) para a importação separar os dois campos de novo.
       no('outros', { anotacoes: S(juntaAnotacoes(f)) }),
@@ -391,13 +391,44 @@ window.FichaFirecast = (function () {
    * "Guerreiro 3 (Mestre de Batalha)" → classe, nível, subclasse.
    * Sem número (ex.: só "Guerreiro"), o nível vem da quantidade de dados de vida ("3d10" → 3).
    */
+  /**
+   * XP sempre como número inteiro. Aceita o que se escreve à mão: "34000", "34.000", "34,000", "34000,0" ou "34000/48000".
+   * (Keura, 30/12: um XP com vírgula atrapalhou a volta para o Firecast.)
+   */
+  function xpNum(v) {
+    const t = String(v ?? '').split('/')[0].trim().replace(/\s/g, '');
+    if (/^\d{1,3}([.,]\d{3})+$/.test(t)) return Number(t.replace(/[.,]/g, ''));
+    return Math.max(0, Math.floor(Number(t.replace(',', '.')) || 0));
+  }
+  /**
+   * Lê o texto de classe e nível escrito à mão no Firecast. Keura (30/12): tem de entender qualquer jeito de escrever,
+   * com espaço, vírgula, traço, barra ou sem nada entre o nome e o número. Exemplos que dão o mesmo resultado:
+   *   "Bruxo 1 / Clérigo 3", "Bruxo - 1, Clerigo - 3", "Bruxo1 Clérigo3", "Bruxo lvl 1 e Clérigo nv 3", "1 Bruxo / 3 Clérigo"
+   * A subclasse pode vir entre parênteses antes ou depois do número: "Clérigo 3 (Vida)" ou "Clérigo (Vida) 3".
+   * Sem número nenhum, o nível sai dos dados de vida ("4d8" = 4). Devolve a 1ª classe com o nível total do personagem
+   * e as demais em outrasClasses (o site transforma em multiclasse).
+   */
   function lerClasse(texto, dadosVida) {
-    if (texto.includes('/')) { // multiclasse "Guerreiro 3 / Mago 2 (Evocação)": o nível do personagem é a soma
-      const partes = texto.split('/').map(p => lerClasse(p.trim(), ''));
-      return { ...partes[0], nivel: partes.reduce((t, p) => t + p.nivel, 0) };
+    const t = String(texto || '').trim();
+    const NOME = "[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’ .]*?", PREF = '(?:n[ií]vel|nv|lvl|lv|n[º°])?\\.?\\s*', SUB = '(?:\\(([^)]*)\\))?';
+    const limpa = n => String(n || '').replace(/^(?:e|and|&)\s+/i, '').replace(/\s*(?:n[ií]vel|nv|lvl|lv)\.?$/i, '').replace(/[\s\-–—:,.#]+$/, '').trim();
+    let partes = [];
+    // nome e depois número: "Bruxo - 1", "Clérigo3 (Vida)", "Clérigo (Vida) lvl 3"
+    const re = new RegExp(`(${NOME})\\s*${SUB}\\s*[-–—:#=]*\\s*${PREF}(\\d{1,2})(?!\\d)\\s*${SUB}`, 'gi');
+    for (const m of t.matchAll(re)) partes.push({ classe: limpa(m[1]), nivel: Number(m[3]), subclasse: (m[2] || m[4] || '').trim() });
+    // número e depois nome: "1 Bruxo / 3 Clérigo (Vida)"
+    if (!partes.length || /^\s*\d/.test(t)) {
+      const re2 = new RegExp(`(\\d{1,2})\\s*[ºª°]?\\s*[-–—:#]*\\s*(${NOME.replace('*?', '*')})\\s*${SUB}`, 'gi'), p2 = [];
+      for (const m of t.matchAll(re2)) { const nome = limpa(m[2].split(/\s*[\/,;]\s*|\s+e\s+/)[0]); if (nome) p2.push({ classe: nome, nivel: Number(m[1]), subclasse: (m[3] || '').trim() }); }
+      if (p2.length && /^\s*\d/.test(t)) partes = p2;
     }
-    const m = texto.match(/^(.*?)\s*(\d+)?\s*(?:\((.*)\))?\s*$/) || [];
-    return { classe: (m[1] || texto).trim(), nivel: Number(m[2]) || Number(String(dadosVida).split('d')[0]) || 1, subclasse: m[3] || '' };
+    partes = partes.filter(p => p.classe && p.nivel > 0);
+    if (!partes.length) { // sem número: só o nome (e a subclasse entre parênteses)
+      const m = t.match(/^(.*?)\s*(?:\((.*)\))?\s*$/) || [];
+      return { classe: limpa(m[1] || t), nivel: Number(String(dadosVida).split('d')[0]) || 1, subclasse: m[2] || '' };
+    }
+    const total = partes.reduce((s, p) => s + p.nivel, 0);
+    return partes.length > 1 ? { ...partes[0], nivel: total, outrasClasses: partes.slice(1) } : partes[0];
   }
   /** Inverso de lerAtaque: monta a linha de ataque da ficha a partir dos campos separados. */
   function textoAtaque(nome, ataque, dano, tipo, propriedades) {
@@ -463,7 +494,7 @@ window.FichaFirecast = (function () {
     const cl = separaClasse(a(car, 'caracteristicasClasse'));
     const ficha = {
       nome: a(r, 'nome'), jogador: a(r, 'nomeDoJogador'), raca: a(r, 'raca'), antecedente: a(r, 'antecedentes'), alinhamento: a(r, 'tendencia'),
-      ...lerClasse(cn, a(r, 'DadosDeVida')), xp: num(xp),
+      ...lerClasse(cn, a(r, 'DadosDeVida')), xp: xpNum(xp),
       atributos, salvaguardas, pericias,
       ca: num(a(r, 'CA')) || 10, deslocamento: a(r, 'deslocamento') ? a(r, 'deslocamento').replace('.', ',') + ' m' : '',
       pvMax: num(a(r, 'PVMax')), pvMaxAjuste: a(r, 'PVMaxAjuste') || null, pvAtual: num(a(r, 'PV')), pvTemp: num(a(r, 'PVTemporario')), dadosVida: a(r, 'DadosDeVida'),
@@ -483,5 +514,5 @@ window.FichaFirecast = (function () {
   }
 
   return { exportar, importar, ehFirecast,
-    util: { PER_FC, XP, esc, mod, sinal, br, fmtComp, lerAtaque, textoAtaque, lerClasse, juntaClasse, separaClasse, separaAnotacoes, juntaAnotacoes, juntaHistoria, descricaoMagia, detalhesMagia, efeitosMagia, efeitosDaMagia, linhaDados, textoComDados, semLinhaDados, lerDados, textoDados, reparteGastos } };
+    util: { PER_FC, XP, xpNum, esc, mod, sinal, br, fmtComp, lerAtaque, textoAtaque, lerClasse, juntaClasse, separaClasse, separaAnotacoes, juntaAnotacoes, juntaHistoria, descricaoMagia, detalhesMagia, efeitosMagia, efeitosDaMagia, linhaDados, textoComDados, semLinhaDados, lerDados, textoDados, reparteGastos } };
 })();

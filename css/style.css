@@ -350,3 +350,6 @@ textarea.nota-grande{width:100%;height:70vh;max-height:none;box-sizing:border-bo
 .dl-ficha img{width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
 .dl-ficha ol{margin:6px 0 6px 20px}
 .dl-ficha a.btn{display:inline-block;text-decoration:none}
+
+/* Ficha com multiclasse: campo "Classes" (um texto só) mais largo que os outros */
+.ficha .campos .classes-ficha{grid-column:span 2}

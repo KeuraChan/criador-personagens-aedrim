@@ -1023,7 +1023,8 @@ function linhaAtaque(e, at, pb, profTexto) {
  * Para magias que estão nos dois, fica a versão traduzida do SRD, mas com as listas de subclasse do
  * compêndio (magias de domínio, juramento e patrono), que o SRD não traz.
  */
-function listaMagias(todosLivros = false) {
+function listaMagias(todosLivros = false, semDaFicha = false) {
+  // semDaFicha: sem as magias próprias da ficha aberta (a importação compara só com os livros).
   // todosLivros: só a consulta (aba "Lista de magias") usa, para ver as magias de todas as expansões.
   const aed = { Bardo: 'bard', Bruxo: 'warlock', Clérigo: 'cleric', Druida: 'druid', Feiticeiro: 'sorcerer', Guardi: 'ranger', Mago: 'wizard', Paladino: 'paladin' };
   const extras = window.AEDRIM_EXTRAIDO.magias.map(x => ({ nome: x.nome + ' (Aedrim)', livro: 'Aedrim', nivel: x.nivel || 0, escola: x.escola, classes: Object.entries(aed).filter(([k]) => x.classes.includes(k)).map(([, v]) => v), texto: x.texto }));
@@ -1041,7 +1042,7 @@ function listaMagias(todosLivros = false) {
   const doComp = comp.filter(x => !temSRD.has(x.nomeEn) && !enMonge.has(x.nomeEn) && !x.noSRD && (todosLivros || magiaPermitida(x.origem, livro))).map(x => Object.assign({}, x, { livro: livroDe(x), livros: todosLivros && x.origem === LIVRO_EE ? [LIVRO_EE, LIVRO_XGE] : undefined, classes: comLivro(x.classes, x), nome: x.origem === 'Livro do Jogador' ? x.nome : x.nome + ' (' + livroDe(x) + ')' }));
   // Magias trazidas de uma ficha do Firecast que não existem nas listas acima (texto e nome do próprio jogador).
   const nomes = new Set(srd.concat(extras, doComp, doMonge).map(x => x.nome));
-  const daFicha = (E.ficha?.magiasExtras || []).filter(x => !nomes.has(x.nome)).map(x => Object.assign({ classes: [], escola: '', livro: LIVRO_JOGADOR }, x));
+  const daFicha = (semDaFicha ? [] : E.ficha?.magiasExtras || []).filter(x => !nomes.has(x.nome)).map(x => Object.assign({ classes: [], escola: '', livro: LIVRO_JOGADOR }, x));
   return srd.concat(extras, doComp, doMonge, daFicha);
 }
 
@@ -1823,8 +1824,7 @@ function telaFicha() {
     <article class="ficha${travada ? ' travada' : ''}" id="ficha">
       <div class="cab">
         <div class="nm">${inp('nome', 'Nome do personagem')}${inp('jogador', 'Jogador')}</div>
-        ${window.textoClasses(f) ? `<p class="nota"><b>Multiclasse:</b> ${esc(window.textoClasses(f))} · nível de personagem ${f.nivel}</p>` : ''}
-        <div class="campos">${inp('classe', 'Classe')}${inp('subclasse', 'Subclasse')}${inp('nivel', 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('divindade', 'Divindade')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra')}</div>
+        <div class="campos">${mcs(f).length ? classesHTML(f) : inp('classe', 'Classe') + inp('subclasse', 'Subclasse')}${inp('nivel', mcs(f).length ? 'Nível de personagem' : 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('divindade', 'Divindade')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra')}</div>
       </div>
       <div class="corpo">
         <div>
@@ -1904,8 +1904,12 @@ function telaFicha() {
 function classeDaFicha(f) {
   const id = f.criacao?.classeId;
   // Pelo nome aceita também "Druida dos esporos" (classe seguida da subclasse, como muitos escrevem no Firecast).
-  const nome = String(f.classe || '').toLowerCase().trim();
-  return window.CLASSES.find(c => c.id === id) || window.CLASSES.find(c => nome && (nome === c.nome.toLowerCase() || nome.startsWith(c.nome.toLowerCase() + ' ')));
+  return window.CLASSES.find(c => c.id === id) || classePorNome(f.classe);
+}
+/** Classe pelo nome escrito na ficha, sem ligar para acentos ("Clerigo" = Clérigo) nem para a subclasse depois do nome. */
+function classePorNome(t) {
+  const sem = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), nome = sem(t);
+  return window.CLASSES.find(c => nome && (nome === sem(c.nome) || nome.startsWith(sem(c.nome) + ' ')));
 }
 /** Subclasse da ficha. Troca E.livroExtra temporariamente porque subsLivro() lê o livro do estado. */
 function subDaFicha(f, c) {
@@ -2530,6 +2534,23 @@ function xmlFirecast(f, formato = window.FichaFirecast) {
  * costumam mudar durante o jogo no Firecast (PV, XP, dinheiro, atributos...). Assim o que foi editado no
  * Firecast vale, e o que o Firecast não conhece (grimório, livro extra) não se perde.
  */
+/**
+ * Acha a magia do livro por um nome escrito à mão. Compara sem acentos, maiúsculas, pontuação e "(ritual)",
+ * e também sem um prefixo curto separado por traço ou ponto ("BRUXO - ", "D. "). Só liga quando há UMA magia com
+ * aquele nome: na dúvida, a magia fica como do jogador (melhor que ligar à errada).
+ */
+function magiaDoLivroPorNome(lista) {
+  const chave = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\((?:ritual|r|concentracao|c)\)/g, '').replace(/\([^)]*\)\s*$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const porChave = new Map();
+  lista.forEach(x => { const k = chave(x.nome); porChave.set(k, porChave.has(k) && porChave.get(k) !== x ? null : x); });
+  return nome => {
+    const k = chave(nome), semPrefixo = chave(String(nome || '').replace(/^\s*[A-Za-zÀ-ÿ]{1,10}\s*(?:[-–—:]\s*|\.\s+)/, ''));
+    return porChave.get(k) || (semPrefixo !== k && porChave.get(semPrefixo)) || null;
+  };
+}
+/** A descrição veio do jogador ou é só o que o site monta para magia sem texto ("NOME\nTruque de ")? */
+const textoProprio = (t, nome) => String(t || '').replace(String(nome || '').toUpperCase(), '').replace(/(?:Truque de|\d+º círculo de)\s*\S*\s*$/i, '').trim().length > 20;
 function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   const { ficha, magias, criador, versao } = formato.importar(doc);
   const recursos = ficha.recursos; delete ficha.recursos; // guardados abaixo, com a classe já definida
@@ -2537,6 +2558,10 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
     'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
+  f.classe = String(f.classe || '').replace(/\s*[-–—:,]+$/, ''); // "Bruxo -" de uma importação antiga de "Bruxo - 4 / Clérigo 4"
+  // "Bruxo - 1 / Clerigo - 3" escrito no Firecast: as outras classes viram multiclasse (Keura, 30/12: antes só a primeira ficava).
+  const outras = arr(f.outrasClasses); delete f.outrasClasses;
+  if (outras.length && !arr(f.multiclasses).length) f.multiclasses = multiDeOutras(outras);
   if (ficha.pacto && pactoSoBruxo(f)) { // só Bruxo: os espaços do pacto voltam para o quadro comum
     const { total, nivel, gastos } = ficha.pacto;
     f.espacos = ficha.espacos ? [...ficha.espacos] : Array(9).fill(0); f.espacosGastos = { ...(ficha.espacosGastos || {}) };
@@ -2545,8 +2570,19 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   }
   if (recursos) guardaRecursos(f, recursos);
   // Magias que o criador não conhece (escritas à mão no Firecast) ficam guardadas com a descrição do arquivo.
-  const conhecidasAqui = new Set(listaMagias().map(x => x.nome));
-  const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => ({ nome: m.nome, nivel: m.nivel, texto: m.texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, conc: m.conc, ritual: m.ritual, bruta: true }));
+  // Compara só com as listas dos livros: as magias próprias da ficha que estava aberta (E.ficha.magiasExtras) não contam.
+  // Antes contavam, e reimportar a mesma ficha perdia as magias escritas à mão, que voltavam como truques (Keura, 30/12).
+  const conhecidasAqui = new Set(listaMagias(false, true).map(x => x.nome));
+  // Keura (30/12, "Reconhecer e manter meu texto"): um nome escrito de outro jeito ("D. Benção", "BRUXO - Amizade",
+  // "Detectar Magia (ritual)") é ligado à magia do livro. Fica o nome e a descrição do jogador; do livro vêm o círculo,
+  // a escola, ritual, concentração e o que faltar (tempo, alcance, componentes, duração, e a descrição se veio vazia).
+  const doLivro = magiaDoLivroPorNome(listaMagias(false, true));
+  const novas = magias.filter(m => !conhecidasAqui.has(m.nome)).map(m => {
+    const b = doLivro(m.nome), texto = textoProprio(m.texto, m.nome) ? m.texto : (b?.texto || m.texto);
+    const nova = { nome: m.nome, nivel: m.nivel, texto, tempo: m.tempo, alcance: m.alcance, comp: m.comp, dur: m.dur, conc: m.conc, ritual: m.ritual, bruta: true };
+    return b ? Object.assign(nova, { nivel: b.nivel, escola: b.escola, ritual: !!(b.ritual || m.ritual), conc: pedeConcentracao(b), tempo: m.tempo || b.tempo,
+      alcance: m.alcance || b.alcance, comp: m.comp || b.comp, dur: m.dur || b.dur, ligada: b.nome }) : nova;
+  });
   if (novas.length) f.magiasExtras = (f.magiasExtras || []).filter(x => !novas.some(n => n.nome === x.nome)).concat(novas);
   // Danos, ritual e concentração que o jogador mudou lá: guarda só o que difere do que o site leria na descrição.
   if (magias.some(m => m.efeitos)) {
@@ -2618,6 +2654,29 @@ const MULTI_PROF = { barbaro: 'Escudos, armas simples e armas marciais', bardo: 
   mago: '', monge: 'Armas simples e espadas curtas', paladino: 'Armaduras leves, armaduras médias, escudos, armas simples e armas marciais',
   artifice: 'Armaduras leves, armaduras médias, escudos, ferramentas de ladrão e ferramentas de funileiro' };
 const mcs = f => arr(f.multiclasses);
+/**
+ * Campo "Classes" da ficha com multiclasse (Keura, 30/12: listar todas as classes do personagem, não só a principal).
+ * A classe principal continua editável (nome e subclasse); as outras mostram nome, nível e subclasse, e mudam pelo LVL UP.
+ */
+/**
+ * Transforma as classes lidas de um texto ("Clérigo 3 (Vida)") nas entradas de multiclasse da ficha.
+ * antigas: as entradas que a ficha já tinha; a de mesma classe é mantida (guarda escolhas feitas no LVL UP).
+ */
+function multiDeOutras(outras, antigas = []) {
+  const sem = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return outras.map(o => {
+    const c = classePorNome(o.classe), alvo = sem(o.subclasse);
+    // "Vida" acha "Domínio da Vida"; "Domínio da Vida" acha ele mesmo (sem ligar para acentos)
+    const sc = c && alvo ? c.subclasses.find(x => sem(x.nome) === alvo) || c.subclasses.find(x => sem(x.nome).includes(alvo)) : null;
+    const velha = antigas.find(m => c && m.classeId === c.id) || {};
+    return Object.assign({}, velha, { classeId: c?.id || '', nome: c?.nome || o.classe, nivel: o.nivel, subclasseId: sc?.id || (alvo ? '' : velha.subclasseId || ''), subclasse: sc?.nome || o.subclasse || (alvo ? '' : velha.subclasse || '') });
+  });
+}
+function classesHTML(f) {
+  // Keura (30/12): um campo só, com o nível de cada classe na frente do nome ("Bruxo 1 / Clérigo 3 (Domínio da Vida)").
+  // Ao editar, o texto é lido do mesmo jeito que na importação (lerClasse) e refaz classe principal e multiclasse.
+  return `<div class="classes-ficha"><label for="f-classes">Classes</label><input id="f-classes" data-classes value="${esc(window.textoClasses(f))}"></div>`;
+}
 const nivelPrincipal = f => Math.max(1, (Number(f.nivel) || 1) - mcs(f).reduce((t, m) => t + (Number(m.nivel) || 0), 0));
 /** Texto do que falta para a classe cid (vazio = atende). */
 function faltaRequisito(f, cid) {
@@ -2626,7 +2685,7 @@ function faltaRequisito(f, cid) {
 }
 /** "Guerreiro 3 / Mago 2" (ou só o nome da classe principal, sem multiclasse). Usado na ficha, PDF e Firecast. */
 window.pvMaximo = pvMaximo; // usado no PDF
-window.textoClasses = f => mcs(f).length ? [`${f.classe} ${nivelPrincipal(f)}`, ...mcs(f).map(m => `${m.nome} ${m.nivel}${m.subclasse ? ' (' + m.subclasse + ')' : ''}`)].join(' / ') : '';
+window.textoClasses = f => mcs(f).length ? [`${f.classe} ${nivelPrincipal(f)}${f.subclasse ? ' (' + f.subclasse + ')' : ''}`, ...mcs(f).map(m => `${m.nome} ${m.nivel}${m.subclasse ? ' (' + m.subclasse + ')' : ''}`)].join(' / ') : '';
 /** Dados de vida somados por tipo: "5d10 + 2d6". */
 function textoDadosVida(f) {
   const c = classeDaFicha(f), t = {};
@@ -2950,7 +3009,7 @@ function aplicarLevelUp(f) {
   if (s?.pvMetadeNivel) ganho += Math.ceil(n / 2) - Math.ceil((n - 1) / 2);
   f.pvMax = (Number(f.pvMax) || 0) + ganho; f.pvAtual = (Number(f.pvAtual) || 0) + ganho;
   f.nivel = n; if (entrada) entrada.nivel = k;
-  f.xp = Math.max(Number(f.xp) || 0, xpDoNivel(n)); // pedido de Keura: sobe com o XP mínimo do nível; o que já passa dele fica
+  f.xp = Math.max(window.FichaFirecast.util.xpNum(f.xp), xpDoNivel(n)); // pedido de Keura: sobe com o XP mínimo do nível; o que já passa dele fica
   f.dadosVida = textoDadosVida(f);
   // 4. características novas
   const ganhos = ganhosClasse(f, c, k, sc, novaSub);
@@ -3259,13 +3318,18 @@ document.addEventListener('input', ev => {
   if (t.id === 'sub-outra') { E.subclasseOutra = t.value; salvar(); renderPassos(); const b = app.querySelector('.navegar .pri'); if (b) b.disabled = !!pendencias(E.passo).length; return; }
   if (d.re !== undefined && t.tagName === 'INPUT') { const v = arr(E.racaEscolhas[d.re]).slice(); v[Number(d.j)] = t.value; E.racaEscolhas[d.re] = v; salvar(); }
   else if (d.det !== undefined) { E.detalhes[d.det] = t.value; salvar(); }
-  else if (E.passo === 'ficha') { fichaInput(t); return; }
+  else if (E.passo === 'ficha') { if (t.dataset.classes === undefined) fichaInput(t); return; } // "Classes" só ao sair do campo (change)
   else return;
   renderPassos(); const b = app.querySelector('.navegar .pri'); if (b) { const p = pendencias(E.passo); b.disabled = !!p.length; const n = b.previousElementSibling; if (n) n.textContent = p[0] || ''; }
 });
 /** Grava em E.ficha o campo editado na ficha, conforme o atributo data-* do elemento, e atualiza os números. */
 function fichaInput(t) {
   const d = t.dataset, f = E.ficha;
+  if (d.classes !== undefined) { // campo "Classes" da ficha com multiclasse
+    const L = window.FichaFirecast.util.lerClasse(t.value, '');
+    f.classe = L.classe; f.subclasse = L.subclasse; f.nivel = L.nivel; f.multiclasses = multiDeOutras(arr(L.outrasClasses), mcs(f));
+    salvar(); return render();
+  }
   if (d.f) f[d.f] = (t.type === 'number') ? Number(t.value) : t.value;
   else if (d.fb) f[d.fb] = t.checked;
   else if (d.atr) f.atributos[d.atr] = Number(t.value);

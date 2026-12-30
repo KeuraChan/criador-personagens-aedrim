@@ -73,7 +73,7 @@ window.FichaAedrim = (function () {
     const partes = [
       el('personagem', { nome: f.nome, jogador: f.jogador, raca: f.raca,
         classes: (window.textoClasses && window.textoClasses(f)) || `${f.classe} ${nivel}${f.subclasse ? ' (' + f.subclasse + ')' : ''}`,
-        antecedente: f.antecedente, alinhamento: f.alinhamento, xp: Number(f.xp) || 0, idade: f.idade, altura: f.altura, peso: f.peso }),
+        antecedente: f.antecedente, alinhamento: f.alinhamento, xp: U.xpNum(f.xp), idade: f.idade, altura: f.altura, peso: f.peso }),
       el('combate', { ca: Number(f.ca) || 10, pv: f.pvAtual, pvMax: f.pvMax, pvMaxAjuste: f.pvMaxAjuste || '', pvTemp: f.pvTemp, dadosVida: f.dadosVida, dadosVidaGastos: U.textoDados(extra.dadosVidaGastos) || '0',
         deslocamento: U.br(String(f.deslocamento || '').replace(/\s*m$/, '')), iniciativa: calc.iniciativa, proficiencia: calc.profTxt,
         percepcaoPassiva: calc.percepcaoPassiva, inspiracao: f.inspiracao ? 1 : '' }),
@@ -137,7 +137,7 @@ window.FichaAedrim = (function () {
     const cl = U.separaClasse(t.classe);
     const ficha = {
       nome: a(p, 'nome'), jogador: a(p, 'jogador'), raca: a(p, 'raca'), antecedente: a(p, 'antecedente'), alinhamento: a(p, 'alinhamento'),
-      ...U.lerClasse(a(p, 'classes'), a(c, 'dadosVida')), xp: num(a(p, 'xp')),
+      ...U.lerClasse(a(p, 'classes'), a(c, 'dadosVida')), xp: U.xpNum(a(p, 'xp')),
       idade: a(p, 'idade'), altura: a(p, 'altura'), peso: a(p, 'peso'),
       atributos: Object.fromEntries(ATRIBUTOS.map(k => [k, num(a(um(r, 'atributos'), k)) || 10])),
       salvaguardas: Object.fromEntries(ATRIBUTOS.map(k => [k, profs.includes(k)])),
