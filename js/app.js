@@ -1825,8 +1825,7 @@ function telaFicha() {
     <article class="ficha${travada ? ' travada' : ''}" id="ficha">
       <div class="cab">
         <div class="nm">${inp('nome', 'Nome do personagem')}${inp('jogador', 'Jogador')}</div>
-        <div class="campos">${mcs(f).length ? classesHTML(f) : inp('classe', 'Classe') + inp('subclasse', 'Subclasse')}${inp('nivel', mcs(f).length ? 'Nível de personagem' : 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('divindade', 'Divindade', 'list="dl-deuses"')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra', 'list="dl-livros"')}</div>
-        ${listasFichaHTML()}
+        <div class="campos">${mcs(f).length ? classesHTML(f) : inp('classe', 'Classe') + inp('subclasse', 'Subclasse')}${inp('nivel', mcs(f).length ? 'Nível de personagem' : 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${comboHTML(f, 'divindade', 'Divindade', opcoesDeuses())}${inp('xp', 'XP', 'type="number" min="0"')}${comboHTML(f, 'livroExtra', 'Livro extra', ['Nenhum', ...window.LIVROS_EXTRAS].map(l => ({ v: l, t: l })))}</div>
       </div>
       <div class="corpo">
         <div>
@@ -2780,11 +2779,22 @@ function aplicarCorrigir(id) {
 }
 
 /**
- * Listas de sugestões dos campos Divindade e Livro extra (Keura, 30/12): a seta mostra as opções,
- * mas o campo continua aceitando qualquer texto (datalist do HTML).
+ * Campo de texto com seta que abre a lista (Keura, 30/12): Divindade e Livro extra usam as mesmas listas do
+ * assistente, mas o campo continua aceitando qualquer texto. A lista é própria (não datalist), porque o datalist
+ * do navegador só mostrava as opções parecidas com o que já estava escrito.
  */
-const listasFichaHTML = () => `<datalist id="dl-deuses">${window.DEUSES.maiores.concat(window.DEUSES.menores).map(d => `<option value="${esc(d.nome)}">`).join('')}</datalist>
-  <datalist id="dl-livros">${['Nenhum', ...window.LIVROS_EXTRAS].map(l => `<option value="${esc(l)}">`).join('')}</datalist>`;
+let comboAberto = '';
+const opcoesDeuses = () => [{ v: '', t: 'Não segue nenhum deus' },
+  ...window.DEUSES.maiores.map(d => ({ v: d.nome, t: `${d.nome} — ${d.dominios} (${d.tendencia})`, grupo: 'Deuses Maiores' })),
+  ...window.DEUSES.menores.map(d => ({ v: d.nome, t: `${d.nome} — ${d.resumo.replace(/\.$/, '')}`, grupo: 'Deuses Menores' }))];
+function comboHTML(f, campo, rot, opcoes) {
+  let grupo = '';
+  const lista = comboAberto === campo ? `<div class="combo-lista" role="listbox">${opcoes.map(o => {
+    const cab = o.grupo && o.grupo !== grupo ? `<div class="combo-grupo">${esc(grupo = o.grupo)}</div>` : '';
+    return cab + `<button type="button" role="option" data-combo-op="${esc(campo)}" data-valor="${esc(o.v)}" ${o.v === f[campo] ? 'aria-selected="true"' : ''}>${esc(o.t)}</button>`; }).join('')}</div>` : '';
+  return `<div class="combo"><label for="f-${campo}">${rot}</label><div class="combo-campo"><input id="f-${campo}" data-f="${campo}" value="${esc(f[campo])}">
+    <button type="button" class="combo-seta" data-combo="${esc(campo)}" aria-label="Abrir lista de ${esc(rot)}" aria-expanded="${comboAberto === campo}">▾</button></div>${lista}</div>`;
+}
 function classesHTML(f) {
   // Keura (30/12): um campo só, com o nível de cada classe na frente do nome ("Bruxo 1 / Clérigo 3 (Domínio da Vida)").
   // Ao editar, o texto é lido do mesmo jeito que na importação (lerClasse) e refaz classe principal e multiclasse.
@@ -3295,6 +3305,8 @@ document.addEventListener('click', ev => {
     window.FichaPDF.gerar(E.ficha, calcFicha(E.ficha)).then(buf => baixar(nomeArquivo('pdf'), new Uint8Array(buf), 'application/pdf')).catch(e => status(e.message));
     return;
   }
+  else if (t.dataset.combo !== undefined) { comboAberto = comboAberto === t.dataset.combo ? '' : t.dataset.combo; return render(); }
+  else if (t.dataset.comboOp !== undefined) { E.ficha[t.dataset.comboOp] = t.dataset.valor; comboAberto = ''; salvar(); return render(); }
   else if (t.dataset.corrigir !== undefined) return abrirCorrigir(t.dataset.corrigir);
   else if (t.id === 'corr-ok') return aplicarCorrigir(t.dataset.prob);
   else if (t.dataset.ignorar !== undefined) { E.ficha.avisosIgnorados = arr(E.ficha.avisosIgnorados).concat([t.dataset.ignorar]); salvar(); return render(); }

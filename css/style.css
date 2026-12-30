@@ -362,3 +362,15 @@ textarea.nota-grande{width:100%;height:70vh;max-height:none;box-sizing:border-bo
 .avisos-ficha .aviso-item div{display:flex;gap:6px}
 /* espaço no fim da página para o fim da ficha não ficar atrás do card */
 body:has(.avisos-ficha){padding-bottom:50vh}
+
+/* Campo com seta e lista (Divindade e Livro extra da ficha) */
+.ficha .combo{position:relative}
+.ficha .combo-campo{display:flex;align-items:center;gap:2px}
+.ficha .combo-campo input{flex:1;min-width:0}
+.ficha .combo-seta{background:none;border:1px solid var(--line);border-radius:6px;cursor:pointer;padding:2px 7px;color:var(--ink);line-height:1.2}
+.ficha .combo-seta:disabled{opacity:.35;cursor:default}
+.ficha .combo-lista{position:absolute;left:0;top:100%;z-index:8;min-width:100%;width:max-content;max-width:min(460px,90vw);max-height:300px;overflow:auto;
+  background:var(--bg2);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.25);padding:4px}
+.ficha .combo-lista button{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 8px;border-radius:5px;cursor:pointer;color:var(--ink);font:inherit;font-size:14px}
+.ficha .combo-lista button:hover,.ficha .combo-lista button[aria-selected=true]{background:var(--bg3)}
+.ficha .combo-grupo{font-size:12px;font-weight:700;opacity:.7;padding:6px 8px 2px}
