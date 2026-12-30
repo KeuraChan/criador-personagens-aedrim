@@ -355,8 +355,10 @@ textarea.nota-grande{width:100%;height:70vh;max-height:none;box-sizing:border-bo
 .ficha .campos .classes-ficha{grid-column:span 2}
 
 /* Avisos da ficha importada: card preso no canto inferior direito (Keura, 30/12: no alto cobria o cadeado da ficha), com Corrigir e Ignorar em cada item */
-.avisos-ficha{position:fixed;bottom:16px;right:16px;width:min(340px,calc(100vw - 32px));max-height:50vh;overflow:auto;z-index:9;background:var(--bg2);color:var(--ink);
+.avisos-ficha{position:fixed;bottom:16px;right:16px;width:min(340px,calc(100vw - 32px));max-height:min(50vh,calc(100vh - 240px));overflow:auto;z-index:9;background:var(--bg2);color:var(--ink);
   border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:12px 14px}
 .avisos-ficha .aviso-item{border-top:1px dashed var(--line);padding:8px 0 4px}
 .avisos-ficha .aviso-item p{margin:0 0 6px;font-size:14px}
 .avisos-ficha .aviso-item div{display:flex;gap:6px}
+/* espaço no fim da página para o fim da ficha não ficar atrás do card */
+body:has(.avisos-ficha){padding-bottom:50vh}
