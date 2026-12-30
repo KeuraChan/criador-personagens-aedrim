@@ -137,7 +137,7 @@ window.FichaAedrim = (function () {
     const cl = U.separaClasse(t.classe);
     const ficha = {
       nome: a(p, 'nome'), jogador: a(p, 'jogador'), raca: a(p, 'raca'), antecedente: a(p, 'antecedente'), alinhamento: a(p, 'alinhamento'),
-      ...U.lerClasse(a(p, 'classes'), a(c, 'dadosVida')), xp: U.xpNum(a(p, 'xp')),
+      ...U.lerClasse(a(p, 'classes'), a(c, 'dadosVida')), xp: U.xpNum(a(p, 'xp')), profArquivo: a(c, 'proficiencia'),
       idade: a(p, 'idade'), altura: a(p, 'altura'), peso: a(p, 'peso'),
       atributos: Object.fromEntries(ATRIBUTOS.map(k => [k, num(a(um(r, 'atributos'), k)) || 10])),
       salvaguardas: Object.fromEntries(ATRIBUTOS.map(k => [k, profs.includes(k)])),
