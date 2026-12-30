@@ -1821,10 +1821,12 @@ function telaFicha() {
         <button type="button" class="btn lvlup" id="lvlup" ${(Number(f.nivel) || 1) >= 20 ? 'disabled' : ''} title="Subir de nível"><span aria-hidden="true">⬆</span> LVL UP!</button>
       </div>
     </div>
+    ${avisoProblemasHTML(f)}
     <article class="ficha${travada ? ' travada' : ''}" id="ficha">
       <div class="cab">
         <div class="nm">${inp('nome', 'Nome do personagem')}${inp('jogador', 'Jogador')}</div>
-        <div class="campos">${mcs(f).length ? classesHTML(f) : inp('classe', 'Classe') + inp('subclasse', 'Subclasse')}${inp('nivel', mcs(f).length ? 'Nível de personagem' : 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('divindade', 'Divindade')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra')}</div>
+        <div class="campos">${mcs(f).length ? classesHTML(f) : inp('classe', 'Classe') + inp('subclasse', 'Subclasse')}${inp('nivel', mcs(f).length ? 'Nível de personagem' : 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('divindade', 'Divindade', 'list="dl-deuses"')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra', 'list="dl-livros"')}</div>
+        ${listasFichaHTML()}
       </div>
       <div class="corpo">
         <div>
@@ -2554,10 +2556,11 @@ const textoProprio = (t, nome) => String(t || '').replace(String(nome || '').toU
 function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   const { ficha, magias, criador, versao } = formato.importar(doc);
   const recursos = ficha.recursos; delete ficha.recursos; // guardados abaixo, com a classe já definida
-  const JOGO = ['tesouros', 'carga', 'pacto', 'periciasBonus', 'salvaguardasBonus', 'dadosVidaGastos', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvMaxAjuste', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
+  const JOGO = ['profArquivo', 'tesouros', 'carga', 'pacto', 'periciasBonus', 'salvaguardasBonus', 'dadosVidaGastos', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvMaxAjuste', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
     'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
+  if (f.profArquivo !== undefined) f.nivelArquivo = Number(f.nivel) || 1; // o bônus do arquivo vale para este nível
   f.classe = String(f.classe || '').replace(/\s*[-–—:,]+$/, ''); // "Bruxo -" de uma importação antiga de "Bruxo - 4 / Clérigo 4"
   // "Bruxo - 1 / Clerigo - 3" escrito no Firecast: as outras classes viram multiclasse (Keura, 30/12: antes só a primeira ficava).
   const outras = arr(f.outrasClasses); delete f.outrasClasses;
@@ -2672,6 +2675,96 @@ function multiDeOutras(outras, antigas = []) {
     return Object.assign({}, velha, { classeId: c?.id || '', nome: c?.nome || o.classe, nivel: o.nivel, subclasseId: sc?.id || (alvo ? '' : velha.subclasseId || ''), subclasse: sc?.nome || o.subclasse || (alvo ? '' : velha.subclasse || '') });
   });
 }
+// ===================== conferência da ficha importada e correção pelo assistente =====================
+// Pedido de Keura (30/12): se a classe foi reconhecida mas algo não bate (subclasse, antecedente, raça, idiomas,
+// dados de vida, bônus de proficiência), a ficha mostra um aviso e deixa corrigir pelo assistente, mantendo
+// PV, anotações, inventário, magias e o resto do que o jogador já tem.
+const semAcento = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** Raça e sub-raça pelo nome escrito ("Elfo das Profundezas" pode ser o nome da sub-raça). */
+function racaPorNome(t) {
+  const n = semAcento(t); if (!n) return {};
+  for (const r of window.RACAS) {
+    const s = (r.subracas || []).find(x => semAcento(x.nome) === n); if (s) return { r, s };
+    if (semAcento(r.nome) === n) return { r };
+  }
+  return {};
+}
+const antecedentePorNome = t => window.ANTECEDENTES.find(a => semAcento(a.nome) === semAcento(t));
+/** Subclasse pelo nome escrito ("Vida" acha "Domínio da Vida"). */
+const subPorNome = (c, t) => { const n = semAcento(t); if (!c || !n) return null;
+  const l = c.subclasses.concat(subsLivro(c)); return l.find(x => semAcento(x.nome) === n) || l.find(x => semAcento(x.nome).includes(n)) || null; };
+/** Lista do que não bate na ficha. Só para fichas que não nasceram no assistente (sem f.criacao.classeId). */
+function problemasFicha(f) {
+  if (!f || f.criacao?.classeId) return [];
+  const c = classeDaFicha(f); if (!c) return f.classe ? [`A classe "${f.classe}" não foi reconhecida.`] : [];
+  const p = [], nivel = Number(f.nivel) || 1, np = nivelPrincipal(f);
+  if (np >= c.nivelSub && !(f.criacao?.subclasseId || subPorNome(c, f.subclasse))) p.push(f.subclasse ? `A subclasse "${f.subclasse}" não foi reconhecida.` : `Falta a subclasse de ${c.nome} (vem no ${c.nivelSub}º nível).`);
+  mcs(f).forEach(m => { const x = window.CLASSES.find(k => k.id === m.classeId);
+    if (!x) p.push(`A classe "${m.nome}" da multiclasse não foi reconhecida.`);
+    else if (m.nivel >= x.nivelSub && !m.subclasseId) p.push(m.subclasse ? `A subclasse "${m.subclasse}" de ${x.nome} não foi reconhecida.` : `Falta a subclasse de ${x.nome} (vem no ${x.nivelSub}º nível).`); });
+  const { r, s } = racaPorNome(f.raca);
+  if (!r) p.push(f.raca ? `A raça "${f.raca}" não foi reconhecida.` : 'Falta a raça.');
+  const a = antecedentePorNome(f.antecedente);
+  if (!a) p.push(f.antecedente ? `O antecedente "${f.antecedente}" não foi reconhecido.` : 'Falta o antecedente.');
+  if (r && a) {
+    const esperado = (r.idiomasFixos || []).length + (r.idiomas || 0) + (s?.idiomasExtra || 0) + (a.idiomas || 0);
+    // Conta os idiomas de Aedrim que aparecem no texto ("Élfico (Arhönimön)" acha "Élfico"); o XML pode juntar as linhas.
+    const txt = semAcento(f.idiomas), tem = window.IDIOMAS.filter(x => { const n = semAcento(x).replace(/\s*\(.*\)\s*/, ''), alt = (semAcento(x).match(/\(([^)]*)\)/) || [])[1];
+      return (n && txt.includes(n)) || (alt && txt.includes(alt)); }).length;
+    if (esperado && tem < esperado) p.push(`A ficha tem ${tem} idioma(s) de Aedrim reconhecido(s); pela raça e pelo antecedente seriam ${esperado}.`);
+  }
+  const U = window.FichaFirecast.util, tem = U.lerDados(f.dadosVida || ''), deve = U.lerDados(textoDadosVida(f));
+  const txt = o => Object.keys(o).sort((x, y) => y - x).map(d => `${o[d]}d${d}`).join(' + ') || '—';
+  if (f.dadosVida && txt(tem) !== txt(deve)) p.push(`Dados de vida: a ficha tem ${txt(tem)}; pelas classes e níveis seriam ${txt(deve)}.`);
+  const pa = parseInt(String(f.profArquivo || '').replace('+', ''), 10);
+  if (!isNaN(pa) && Number(f.nivelArquivo) === nivel && pa !== prof(nivel)) p.push(`Bônus de proficiência: a ficha tinha +${pa}; no nível ${nivel} é +${prof(nivel)}.`);
+  return p;
+}
+/** Aviso no topo da ficha, com o botão que abre o assistente já preenchido. */
+function avisoProblemasHTML(f) {
+  const p = problemasFicha(f); if (!p.length) return '';
+  return `<div class="painel aviso-ficha" role="alert"><b>Alguns dados da ficha não batem com as regras do site:</b>
+    <ul>${p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <p class="nota">O assistente abre preenchido com o que foi reconhecido. Ao terminar, a ficha volta com as correções e mantém PV, XP, atributos, anotações, inventário, dinheiro, ataques e magias.</p>
+    <button type="button" class="btn pri" id="corrigir-assist" data-livre>Corrigir pelo assistente</button></div>`;
+}
+/** Preenche o assistente a partir da ficha e guarda a ficha atual para a mescla no fim (E.corrigindo). */
+function abrirCorrecao() {
+  const f = E.ficha, c = classeDaFicha(f), { r, s } = racaPorNome(f.raca), a = antecedentePorNome(f.antecedente), sc = subPorNome(c, f.subclasse);
+  const velha = JSON.parse(JSON.stringify(f));
+  Object.assign(E, novoEstado(), { livroExtra: f.livroExtra && f.livroExtra !== 'Nenhum' ? f.livroExtra : 'Nenhum', racaId: r?.id || null, subracaId: s?.id || null,
+    classeId: c?.id || null, subclasseId: f.criacao?.subclasseId || sc?.id || null, nivel: nivelPrincipal(f), antecedenteId: a?.id || null,
+    detalhes: { nome: f.nome || '', jogador: f.jogador || '', alinhamento: f.alinhamento || '', divindade: f.divindade || '', idade: f.idade || '', altura: f.altura || '', peso: f.peso || '',
+      aparencia: f.aparencia || '', historia: f.historia || '', tracos: f.tracosPersonalidade || '', ideais: f.ideais || '', vinculos: f.vinculos || '', defeitos: f.defeitos || '' },
+    corrigindo: velha, ficha: null, passo: 'raca' });
+  salvar(); render();
+}
+/** Campos que a correção mantém da ficha antiga (o que muda durante o jogo e o que o jogador escreveu). */
+const MANTER_CORRECAO = ['nome', 'jogador', 'xp', 'pvAtual', 'pvMax', 'pvMaxAjuste', 'pvTemp', 'atributos', 'moedas', 'equipamento', 'ataques', 'notas', 'magias', 'magiasExtras', 'magiasAjustes',
+  'recursosGastos', 'recursosProprios', 'recursosExtra', 'espacos', 'espacosGastos', 'dadosVidaGastos', 'tesouros', 'carga', 'pacto', 'multiclasses', 'inspiracao', 'defesas', 'secundarias',
+  'periciasBonus', 'salvaguardasBonus', 'ca', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'aparencia', 'historia', 'deslocamentoBonus'];
+/** Junta a ficha nova do assistente com a antiga: regras do assistente, dados de jogo da antiga. */
+function mesclarCorrecao(nova, velha) {
+  const f = Object.assign({}, nova);
+  MANTER_CORRECAO.forEach(k => { if (velha[k] !== undefined && velha[k] !== '' && velha[k] !== null) f[k] = JSON.parse(JSON.stringify(velha[k])); });
+  f.nivel = Number(velha.nivel) || nova.nivel;
+  // perícias: fica a maior das duas (proficiências da multiclasse ou anotadas à mão não se perdem)
+  f.pericias = Object.assign({}, nova.pericias); Object.entries(velha.pericias || {}).forEach(([k, v]) => { if ((Number(v) || 0) > (Number(f.pericias[k]) || 0)) f.pericias[k] = v; });
+  // grimório: as magias que a ficha já tinha continuam, junto com as do assistente
+  const gv = velha.grimorio || {}, gn = nova.grimorio || {};
+  f.grimorio = Object.assign({}, gn, { conhecidas: [...new Set(arr(gn.conhecidas).concat(arr(gv.conhecidas)))], preparadas: [...new Set(arr(gn.preparadas).concat(arr(gv.preparadas)))],
+    extras: arr(gn.extras).concat(arr(gv.extras).filter(x => !arr(gn.extras).some(y => y.nome === x.nome))) });
+  if (mcs(f).length) f.dadosVida = textoDadosVida(f);
+  delete f.profArquivo; delete f.nivelArquivo;
+  return f;
+}
+
+/**
+ * Listas de sugestões dos campos Divindade e Livro extra (Keura, 30/12): a seta mostra as opções,
+ * mas o campo continua aceitando qualquer texto (datalist do HTML).
+ */
+const listasFichaHTML = () => `<datalist id="dl-deuses">${window.DEUSES.maiores.concat(window.DEUSES.menores).map(d => `<option value="${esc(d.nome)}">`).join('')}</datalist>
+  <datalist id="dl-livros">${['Nenhum', ...window.LIVROS_EXTRAS].map(l => `<option value="${esc(l)}">`).join('')}</datalist>`;
 function classesHTML(f) {
   // Keura (30/12): um campo só, com o nível de cada classe na frente do nome ("Bruxo 1 / Clérigo 3 (Domínio da Vida)").
   // Ao editar, o texto é lido do mesmo jeito que na importação (lerClasse) e refaz classe principal e multiclasse.
@@ -3061,6 +3154,10 @@ let passoAnterior = null;
 function render(manterFoco) {
   const foco = manterFoco && document.activeElement && document.activeElement.id;
   app.innerHTML = TELAS[E.passo]();
+  // Correção de ficha importada: lembra o que será mantido e deixa desistir (volta à ficha como estava).
+  if (E.corrigindo && E.passo !== 'ficha' && E.passo !== 'inicio') app.insertAdjacentHTML('afterbegin', `<div class="painel aviso-ficha"><b>Corrigindo a ficha de ${esc(E.corrigindo.nome || 'personagem')}.</b>
+    Ao terminar, ficam da ficha atual: PV, XP, atributos, anotações, inventário, dinheiro, ataques, magias e multiclasse; o resto vem das escolhas do assistente.
+    <button type="button" class="btn mini" id="corrigir-cancelar">Desistir e voltar à ficha</button></div>`);
   // Animação só quando a etapa muda (ou ao abrir o site): a tela entra deslizando e a página rola até ela.
   // Re-desenhos da mesma etapa (a cada escolha) não animam, para não "piscar".
   if (passoAnterior !== E.passo) {
@@ -3078,7 +3175,7 @@ function render(manterFoco) {
 /** Vai para um passo. Ao entrar na ficha vindo de Detalhes, a ficha é (re)construída a partir das escolhas. */
 function ir(p) {
   if (!passoLiberado(p) && p !== 'inicio') return;
-  if (p === 'ficha' && E.passo === 'detalhes') { E.ficha = construirFicha(); E.travada = true; }
+  if (p === 'ficha' && E.passo === 'detalhes') { E.ficha = E.corrigindo ? mesclarCorrecao(construirFicha(), E.corrigindo) : construirFicha(); delete E.corrigindo; E.travada = true; }
   if (p === 'ficha' && !E.ficha) E.ficha = construirFicha();
   E.passo = p; salvar(); render();
 }
@@ -3182,6 +3279,8 @@ document.addEventListener('click', ev => {
     window.FichaPDF.gerar(E.ficha, calcFicha(E.ficha)).then(buf => baixar(nomeArquivo('pdf'), new Uint8Array(buf), 'application/pdf')).catch(e => status(e.message));
     return;
   }
+  else if (t.id === 'corrigir-assist') return abrirCorrecao();
+  else if (t.id === 'corrigir-cancelar') { E.ficha = E.corrigindo; delete E.corrigindo; E.travada = true; E.passo = 'ficha'; salvar(); return render(); }
   else if (t.id === 'nova') { modal('Começar uma nova ficha?', '<p>A ficha atual fica guardada só se você exportá-la antes (XML ou PDF).</p><button type="button" class="btn pri" id="confirma-nova">Começar do zero</button>'); return; }
   else if (t.id === 'descanso' || t.id === 'descanso-curto') {
     const longo = t.id === 'descanso'; descansar(E.ficha, longo ? 'longo' : 'curto'); salvar(); render(true);

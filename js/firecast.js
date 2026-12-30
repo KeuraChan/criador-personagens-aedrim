@@ -477,7 +477,9 @@ window.FichaFirecast = (function () {
     for (let n = 1; n <= 9; n++) { espacos.push(num(a(mag, 'espacosTotais' + n))); const g = num(a(mag, 'espacosGastos' + n)); if (g) gastos[n] = g; }
 
     // Contadores: os de dados de vida viram gastos por tipo; os outros são os recursos da aba Contadores.
-    const dadosVida = lerDados(a(r, 'DadosDeVida')), dadosVidaGastos = {}, recursos = [];
+    // Na ficha D&D 5e, "DadosDeVida" é o dado de um nível ("1d8") e "DadosDeVidaTotal" é o total ("4d8"): vale o total.
+    const dvTotal = a(r, 'DadosDeVidaTotal') || a(r, 'DadosDeVida');
+    const dadosVida = lerDados(dvTotal), dadosVidaGastos = {}, recursos = [];
     let semTipo = 0;
     [...(filho(r, 'contadores')?.children || [])].filter(i => i.tagName === 'item' && a(i, 'name')).forEach(i => {
       const nome = a(i, 'name').trim(), max = num(a(i, 'valMax')), gastos = Math.max(0, max - num(a(i, 'valCur')));
@@ -494,10 +496,10 @@ window.FichaFirecast = (function () {
     const cl = separaClasse(a(car, 'caracteristicasClasse'));
     const ficha = {
       nome: a(r, 'nome'), jogador: a(r, 'nomeDoJogador'), raca: a(r, 'raca'), antecedente: a(r, 'antecedentes'), alinhamento: a(r, 'tendencia'),
-      ...lerClasse(cn, a(r, 'DadosDeVida')), xp: xpNum(xp),
+      ...lerClasse(cn, dvTotal), xp: xpNum(xp), profArquivo: a(r, 'bonusProficiencia'), // conferido na ficha importada (aviso de dados que não batem)
       atributos, salvaguardas, pericias,
       ca: num(a(r, 'CA')) || 10, deslocamento: a(r, 'deslocamento') ? a(r, 'deslocamento').replace('.', ',') + ' m' : '',
-      pvMax: num(a(r, 'PVMax')), pvMaxAjuste: a(r, 'PVMaxAjuste') || null, pvAtual: num(a(r, 'PV')), pvTemp: num(a(r, 'PVTemporario')), dadosVida: a(r, 'DadosDeVida'),
+      pvMax: num(a(r, 'PVMax')), pvMaxAjuste: a(r, 'PVMaxAjuste') || null, pvAtual: num(a(r, 'PV')), pvTemp: num(a(r, 'PVTemporario')), dadosVida: dvTotal,
       inspiracao: a(r, 'inspiracao') === 'True', habConjuracao: a(mag, 'habilidadeDeConjuracao'),
       idiomas: a(r, 'idiomas'), ataques,
       caracRaca: a(car, 'caracteristicasRaca'), caracClasse: cl.caracClasse, caracTalentos: a(car, 'caracteristicasTalentos'),
