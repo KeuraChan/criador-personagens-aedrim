@@ -403,7 +403,7 @@ window.FichaFirecast = (function () {
   function lerClasse(texto, dadosVida) {
     if (texto.includes('/')) { // multiclasse "Guerreiro 3 / Mago 2 (Evocação)": o nível do personagem é a soma
       const partes = texto.split('/').map(p => lerClasse(p.trim(), ''));
-      return { ...partes[0], nivel: partes.reduce((t, p) => t + p.nivel, 0) };
+      return { ...partes[0], nivel: partes.reduce((t, p) => t + p.nivel, 0), outrasClasses: partes.slice(1) };
     }
     const m = texto.match(/^(.*?)\s*(\d+)?\s*(?:\((.*)\))?\s*$/) || [];
     return { classe: (m[1] || texto).trim().replace(/\s*[-–—:,]+$/, ''), // "Bruxo - 4" (escrito à mão no Firecast) vira Bruxo

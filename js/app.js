@@ -1905,8 +1905,12 @@ function telaFicha() {
 function classeDaFicha(f) {
   const id = f.criacao?.classeId;
   // Pelo nome aceita também "Druida dos esporos" (classe seguida da subclasse, como muitos escrevem no Firecast).
-  const nome = String(f.classe || '').toLowerCase().trim();
-  return window.CLASSES.find(c => c.id === id) || window.CLASSES.find(c => nome && (nome === c.nome.toLowerCase() || nome.startsWith(c.nome.toLowerCase() + ' ')));
+  return window.CLASSES.find(c => c.id === id) || classePorNome(f.classe);
+}
+/** Classe pelo nome escrito na ficha, sem ligar para acentos ("Clerigo" = Clérigo) nem para a subclasse depois do nome. */
+function classePorNome(t) {
+  const sem = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), nome = sem(t);
+  return window.CLASSES.find(c => nome && (nome === sem(c.nome) || nome.startsWith(sem(c.nome) + ' ')));
 }
 /** Subclasse da ficha. Troca E.livroExtra temporariamente porque subsLivro() lê o livro do estado. */
 function subDaFicha(f, c) {
@@ -2539,6 +2543,11 @@ function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
   f.classe = String(f.classe || '').replace(/\s*[-–—:,]+$/, ''); // "Bruxo -" de uma importação antiga de "Bruxo - 4 / Clérigo 4"
+  // "Bruxo - 1 / Clerigo - 3" escrito no Firecast: as outras classes viram multiclasse (Keura, 30/12: antes só a primeira ficava).
+  const outras = arr(f.outrasClasses); delete f.outrasClasses;
+  if (outras.length && !arr(f.multiclasses).length) f.multiclasses = outras.map(o => { const c = classePorNome(o.classe);
+    const sc = c && o.subclasse ? c.subclasses.find(s => s.nome.toLowerCase() === o.subclasse.toLowerCase()) : null;
+    return { classeId: c?.id || '', nome: c?.nome || o.classe, nivel: o.nivel, subclasseId: sc?.id || '', subclasse: sc?.nome || o.subclasse || '' }; });
   if (ficha.pacto && pactoSoBruxo(f)) { // só Bruxo: os espaços do pacto voltam para o quadro comum
     const { total, nivel, gastos } = ficha.pacto;
     f.espacos = ficha.espacos ? [...ficha.espacos] : Array(9).fill(0); f.espacosGastos = { ...(ficha.espacosGastos || {}) };
