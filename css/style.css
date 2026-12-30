@@ -354,6 +354,9 @@ textarea.nota-grande{width:100%;height:70vh;max-height:none;box-sizing:border-bo
 /* Ficha com multiclasse: campo "Classes" (um texto só) mais largo que os outros */
 .ficha .campos .classes-ficha{grid-column:span 2}
 
-/* Aviso de ficha importada com dados que não batem, e faixa da correção pelo assistente */
-.aviso-ficha{border-left:4px solid var(--acc);margin-bottom:12px}
-.aviso-ficha ul{margin:6px 0 6px 18px;padding:0}
+/* Avisos da ficha importada: card preso no canto superior direito, com Corrigir e Ignorar em cada item */
+.avisos-ficha{position:fixed;top:84px;right:16px;width:min(340px,calc(100vw - 32px));max-height:70vh;overflow:auto;z-index:9;background:var(--bg2);color:var(--ink);
+  border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:12px 14px}
+.avisos-ficha .aviso-item{border-top:1px dashed var(--line);padding:8px 0 4px}
+.avisos-ficha .aviso-item p{margin:0 0 6px;font-size:14px}
+.avisos-ficha .aviso-item div{display:flex;gap:6px}

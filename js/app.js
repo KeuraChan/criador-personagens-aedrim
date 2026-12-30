@@ -2693,70 +2693,90 @@ const antecedentePorNome = t => window.ANTECEDENTES.find(a => semAcento(a.nome) 
 /** Subclasse pelo nome escrito ("Vida" acha "Domínio da Vida"). */
 const subPorNome = (c, t) => { const n = semAcento(t); if (!c || !n) return null;
   const l = c.subclasses.concat(subsLivro(c)); return l.find(x => semAcento(x.nome) === n) || l.find(x => semAcento(x.nome).includes(n)) || null; };
-/** Lista do que não bate na ficha. Só para fichas que não nasceram no assistente (sem f.criacao.classeId). */
+/**
+ * Lista do que não bate na ficha, um objeto por problema: { id, texto, tipo, ... }. O id identifica o problema
+ * para "Ignorar" (f.avisosIgnorados). Só para fichas que não nasceram no assistente (sem f.criacao.classeId).
+ */
 function problemasFicha(f) {
   if (!f || f.criacao?.classeId) return [];
-  const c = classeDaFicha(f); if (!c) return f.classe ? [`A classe "${f.classe}" não foi reconhecida.`] : [];
-  const p = [], nivel = Number(f.nivel) || 1, np = nivelPrincipal(f);
-  if (np >= c.nivelSub && !(f.criacao?.subclasseId || subPorNome(c, f.subclasse))) p.push(f.subclasse ? `A subclasse "${f.subclasse}" não foi reconhecida.` : `Falta a subclasse de ${c.nome} (vem no ${c.nivelSub}º nível).`);
-  mcs(f).forEach(m => { const x = window.CLASSES.find(k => k.id === m.classeId);
-    if (!x) p.push(`A classe "${m.nome}" da multiclasse não foi reconhecida.`);
-    else if (m.nivel >= x.nivelSub && !m.subclasseId) p.push(m.subclasse ? `A subclasse "${m.subclasse}" de ${x.nome} não foi reconhecida.` : `Falta a subclasse de ${x.nome} (vem no ${x.nivelSub}º nível).`); });
+  const p = [], ign = arr(f.avisosIgnorados), nivel = Number(f.nivel) || 1, add = o => { if (!ign.includes(o.id)) p.push(o); };
+  const c = classeDaFicha(f);
+  if (!c) add({ id: 'classe', tipo: 'classe', texto: f.classe ? `A classe "${f.classe}" não foi reconhecida.` : 'Falta a classe.' });
+  if (c && nivelPrincipal(f) >= c.nivelSub && !(f.criacao?.subclasseId || subPorNome(c, f.subclasse)))
+    add({ id: 'sub', tipo: 'sub', alvo: -1, texto: f.subclasse ? `A subclasse "${f.subclasse}" não foi reconhecida.` : `Falta a subclasse de ${c.nome} (vem no ${c.nivelSub}º nível).` });
+  mcs(f).forEach((m, i) => { const x = window.CLASSES.find(k => k.id === m.classeId);
+    if (!x) add({ id: 'mclasse:' + i, tipo: 'classe', alvo: i, texto: `A classe "${m.nome}" da multiclasse não foi reconhecida.` });
+    else if (m.nivel >= x.nivelSub && !m.subclasseId) add({ id: 'sub:' + i, tipo: 'sub', alvo: i, texto: m.subclasse ? `A subclasse "${m.subclasse}" de ${x.nome} não foi reconhecida.` : `Falta a subclasse de ${x.nome} (vem no ${x.nivelSub}º nível).` }); });
   const { r, s } = racaPorNome(f.raca);
-  if (!r) p.push(f.raca ? `A raça "${f.raca}" não foi reconhecida.` : 'Falta a raça.');
+  if (!r) add({ id: 'raca', tipo: 'raca', texto: f.raca ? `A raça "${f.raca}" não foi reconhecida.` : 'Falta a raça.' });
   const a = antecedentePorNome(f.antecedente);
-  if (!a) p.push(f.antecedente ? `O antecedente "${f.antecedente}" não foi reconhecido.` : 'Falta o antecedente.');
+  if (!a) add({ id: 'antecedente', tipo: 'antecedente', texto: f.antecedente ? `O antecedente "${f.antecedente}" não foi reconhecido.` : 'Falta o antecedente.' });
   if (r && a) {
-    const esperado = (r.idiomasFixos || []).length + (r.idiomas || 0) + (s?.idiomasExtra || 0) + (a.idiomas || 0);
-    // Conta os idiomas de Aedrim que aparecem no texto ("Élfico (Arhönimön)" acha "Élfico"); o XML pode juntar as linhas.
-    const txt = semAcento(f.idiomas), tem = window.IDIOMAS.filter(x => { const n = semAcento(x).replace(/\s*\(.*\)\s*/, ''), alt = (semAcento(x).match(/\(([^)]*)\)/) || [])[1];
-      return (n && txt.includes(n)) || (alt && txt.includes(alt)); }).length;
-    if (esperado && tem < esperado) p.push(`A ficha tem ${tem} idioma(s) de Aedrim reconhecido(s); pela raça e pelo antecedente seriam ${esperado}.`);
+    const esperado = (r.idiomasFixos || []).length + (r.idiomas || 0) + (s?.idiomasExtra || 0) + (a.idiomas || 0), tem = idiomasNaFicha(f).length;
+    if (esperado && tem < esperado) add({ id: 'idiomas', tipo: 'idiomas', falta: esperado - tem, texto: `A ficha tem ${tem} idioma(s) de Aedrim reconhecido(s); pela raça e pelo antecedente seriam ${esperado}.` });
   }
   const U = window.FichaFirecast.util, tem = U.lerDados(f.dadosVida || ''), deve = U.lerDados(textoDadosVida(f));
   const txt = o => Object.keys(o).sort((x, y) => y - x).map(d => `${o[d]}d${d}`).join(' + ') || '—';
-  if (f.dadosVida && txt(tem) !== txt(deve)) p.push(`Dados de vida: a ficha tem ${txt(tem)}; pelas classes e níveis seriam ${txt(deve)}.`);
+  if (f.dadosVida && txt(tem) !== txt(deve)) add({ id: 'dv', tipo: 'dv', valor: txt(deve), texto: `Dados de vida: a ficha tem ${txt(tem)}; pelas classes e níveis seriam ${txt(deve)}.` });
   const pa = parseInt(String(f.profArquivo || '').replace('+', ''), 10);
-  if (!isNaN(pa) && Number(f.nivelArquivo) === nivel && pa !== prof(nivel)) p.push(`Bônus de proficiência: a ficha tinha +${pa}; no nível ${nivel} é +${prof(nivel)}.`);
+  if (!isNaN(pa) && Number(f.nivelArquivo) === nivel && pa !== prof(nivel)) add({ id: 'prof', tipo: 'prof', texto: `Bônus de proficiência: a ficha tinha +${pa}; no nível ${nivel} é +${prof(nivel)}.` });
   return p;
 }
-/** Aviso no topo da ficha, com o botão que abre o assistente já preenchido. */
+/** Idiomas de Aedrim que aparecem no texto da ficha ("Élfico (Arhönimön)" acha "Élfico"; o XML pode juntar as linhas). */
+const idiomasNaFicha = f => { const t = semAcento(f.idiomas);
+  return window.IDIOMAS.filter(x => { const n = semAcento(x).replace(/\s*\(.*\)\s*/, ''), alt = (semAcento(x).match(/\(([^)]*)\)/) || [])[1]; return (n && t.includes(n)) || (alt && t.includes(alt)); }); };
+/**
+ * Card de avisos, preso no canto superior direito (Keura, 30/12): cada problema tem "Corrigir", que abre só a
+ * correção daquela parte, e "Ignorar", que esconde o aviso nesta ficha.
+ */
 function avisoProblemasHTML(f) {
   const p = problemasFicha(f); if (!p.length) return '';
-  return `<div class="painel aviso-ficha" role="alert"><b>Alguns dados da ficha não batem com as regras do site:</b>
-    <ul>${p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-    <p class="nota">O assistente abre preenchido com o que foi reconhecido. Ao terminar, a ficha volta com as correções e mantém PV, XP, atributos, anotações, inventário, dinheiro, ataques e magias.</p>
-    <button type="button" class="btn pri" id="corrigir-assist" data-livre>Corrigir pelo assistente</button></div>`;
+  return `<aside class="avisos-ficha" role="alert" aria-label="Avisos da ficha"><b>⚠ Dados que não batem</b>
+    ${p.map(x => `<div class="aviso-item"><p>${esc(x.texto)}</p><div><button type="button" class="btn mini pri" data-corrigir="${esc(x.id)}">Corrigir</button>
+      <button type="button" class="btn mini" data-ignorar="${esc(x.id)}">Ignorar</button></div></div>`).join('')}</aside>`;
 }
-/** Preenche o assistente a partir da ficha e guarda a ficha atual para a mescla no fim (E.corrigindo). */
-function abrirCorrecao() {
-  const f = E.ficha, c = classeDaFicha(f), { r, s } = racaPorNome(f.raca), a = antecedentePorNome(f.antecedente), sc = subPorNome(c, f.subclasse);
-  const velha = JSON.parse(JSON.stringify(f));
-  Object.assign(E, novoEstado(), { livroExtra: f.livroExtra && f.livroExtra !== 'Nenhum' ? f.livroExtra : 'Nenhum', racaId: r?.id || null, subracaId: s?.id || null,
-    classeId: c?.id || null, subclasseId: f.criacao?.subclasseId || sc?.id || null, nivel: nivelPrincipal(f), antecedenteId: a?.id || null,
-    detalhes: { nome: f.nome || '', jogador: f.jogador || '', alinhamento: f.alinhamento || '', divindade: f.divindade || '', idade: f.idade || '', altura: f.altura || '', peso: f.peso || '',
-      aparencia: f.aparencia || '', historia: f.historia || '', tracos: f.tracosPersonalidade || '', ideais: f.ideais || '', vinculos: f.vinculos || '', defeitos: f.defeitos || '' },
-    corrigindo: velha, ficha: null, passo: 'raca' });
-  salvar(); render();
+/** Lista de subclasses de uma classe para o seletor (base, livro extra e "Outra"). */
+const subsParaEscolha = c => c.subclasses.concat(subsLivro(c)).filter(x => x.id !== 'outra');
+/** Abre a correção de um problema: uma janela pequena só com o que falta. */
+function abrirCorrigir(id) {
+  const f = E.ficha, x = problemasFicha(f).find(y => y.id === id); if (!x) return;
+  const sel = (opcs, rot) => `<label for="corr-sel">${esc(rot)}</label><select id="corr-sel"><option value="">Escolha…</option>${opcs.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
+  let html = `<p>${esc(x.texto)}</p>`;
+  if (x.tipo === 'sub') { const c = x.alvo < 0 ? classeDaFicha(f) : window.CLASSES.find(k => k.id === mcs(f)[x.alvo].classeId);
+    html += sel(subsParaEscolha(c).map(s => [s.id, s.nome]), c.rotuloSub || 'Subclasse') + '<p class="nota">As características da subclasse até o nível dela entram em Características de classe.</p>'; }
+  else if (x.tipo === 'classe') html += sel(window.CLASSES.filter(k => !k.livro || k.livro === f.livroExtra).map(k => [k.id, k.nome]), 'Classe');
+  else if (x.tipo === 'raca') { html += sel(window.RACAS.flatMap(r => (r.subracas || []).length ? r.subracas.map(s => [r.id + '|' + s.id, `${r.nome} — ${s.nome}`]) : [[r.id, r.nome]]), 'Raça') + '<p class="nota">Os traços da raça entram em Características de raça.</p>'; }
+  else if (x.tipo === 'antecedente') html += sel(window.ANTECEDENTES.map(a => [a.id, a.nome]), 'Antecedente') + '<p class="nota">A característica do antecedente entra em Características e traços.</p>';
+  else if (x.tipo === 'idiomas') { const tem = idiomasNaFicha(f);
+    html += Array.from({ length: x.falta }, (_, j) => `<label>Idioma ${j + 1}</label><select data-corr-idioma><option value="">Escolha…</option>${window.IDIOMAS.filter(i => !tem.includes(i)).map(i => `<option>${esc(i)}</option>`).join('')}</select>`).join(''); }
+  else if (x.tipo === 'dv') html += `<p>A ficha passa a ter <b>${esc(x.valor)}</b>.</p>`;
+  else if (x.tipo === 'prof') html += '<p>O site já usa o bônus certo do nível. Confirmar só tira este aviso.</p>';
+  modal('Corrigir', html + `<p style="margin-top:12px"><button type="button" class="btn pri" id="corr-ok" data-prob="${esc(id)}">Aplicar</button></p>`);
 }
-/** Campos que a correção mantém da ficha antiga (o que muda durante o jogo e o que o jogador escreveu). */
-const MANTER_CORRECAO = ['nome', 'jogador', 'xp', 'pvAtual', 'pvMax', 'pvMaxAjuste', 'pvTemp', 'atributos', 'moedas', 'equipamento', 'ataques', 'notas', 'magias', 'magiasExtras', 'magiasAjustes',
-  'recursosGastos', 'recursosProprios', 'recursosExtra', 'espacos', 'espacosGastos', 'dadosVidaGastos', 'tesouros', 'carga', 'pacto', 'multiclasses', 'inspiracao', 'defesas', 'secundarias',
-  'periciasBonus', 'salvaguardasBonus', 'ca', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'aparencia', 'historia', 'deslocamentoBonus'];
-/** Junta a ficha nova do assistente com a antiga: regras do assistente, dados de jogo da antiga. */
-function mesclarCorrecao(nova, velha) {
-  const f = Object.assign({}, nova);
-  MANTER_CORRECAO.forEach(k => { if (velha[k] !== undefined && velha[k] !== '' && velha[k] !== null) f[k] = JSON.parse(JSON.stringify(velha[k])); });
-  f.nivel = Number(velha.nivel) || nova.nivel;
-  // perícias: fica a maior das duas (proficiências da multiclasse ou anotadas à mão não se perdem)
-  f.pericias = Object.assign({}, nova.pericias); Object.entries(velha.pericias || {}).forEach(([k, v]) => { if ((Number(v) || 0) > (Number(f.pericias[k]) || 0)) f.pericias[k] = v; });
-  // grimório: as magias que a ficha já tinha continuam, junto com as do assistente
-  const gv = velha.grimorio || {}, gn = nova.grimorio || {};
-  f.grimorio = Object.assign({}, gn, { conhecidas: [...new Set(arr(gn.conhecidas).concat(arr(gv.conhecidas)))], preparadas: [...new Set(arr(gn.preparadas).concat(arr(gv.preparadas)))],
-    extras: arr(gn.extras).concat(arr(gv.extras).filter(x => !arr(gn.extras).some(y => y.nome === x.nome))) });
-  if (mcs(f).length) f.dadosVida = textoDadosVida(f);
-  delete f.profArquivo; delete f.nivelArquivo;
-  return f;
+/** Aplica a correção escolhida na janela. */
+function aplicarCorrigir(id) {
+  const f = E.ficha, x = problemasFicha(f).find(y => y.id === id); if (!x) return;
+  const v = $('#corr-sel')?.value || '';
+  const linhas = (fonte, l) => l.map(t => `${t.nome} (${fonte}): ${t.texto}`).join('\n\n');
+  const junta = (campo, txt) => { if (txt) f[campo] = (String(f[campo] || '').replace(/\s+$/, '') + (f[campo] ? '\n\n' : '') + txt); };
+  if (['sub', 'classe', 'raca', 'antecedente'].includes(x.tipo) && !v) return aviso('Falta escolher', '<p>Escolha uma opção.</p>');
+  if (x.tipo === 'sub') {
+    const m = x.alvo < 0 ? null : mcs(f)[x.alvo], c = m ? window.CLASSES.find(k => k.id === m.classeId) : classeDaFicha(f), sc = subsParaEscolha(c).find(s => s.id === v), nv = m ? m.nivel : nivelPrincipal(f);
+    if (m) { m.subclasseId = sc.id; m.subclasse = sc.nome; } else { f.subclasse = sc.nome; f.criacao = Object.assign({}, f.criacao, { subclasseId: sc.id }); }
+    const feats = comContextoDaFicha(f, () => { E.classeId = c.id; return featuresSub(sc, nv); });
+    junta('caracClasse', linhas(sc.nome, feats.map(t => ({ nome: t.nome + ' [nível ' + t.nivel + ']', texto: t.texto }))));
+  } else if (x.tipo === 'classe') { const c = window.CLASSES.find(k => k.id === v);
+    if (x.alvo >= 0) Object.assign(mcs(f)[x.alvo], { classeId: c.id, nome: c.nome }); else f.classe = c.nome;
+  } else if (x.tipo === 'raca') { const [ri, si] = v.split('|'), r = window.RACAS.find(k => k.id === ri), s = r.subracas?.find(k => k.id === si);
+    f.raca = s ? s.nome : r.nome; junta('caracRaca', [linhas(r.nome, r.tracos || []), s ? linhas(s.nome, s.tracos || []) : ''].filter(Boolean).join('\n\n'));
+  } else if (x.tipo === 'antecedente') { const a = window.ANTECEDENTES.find(k => k.id === v);
+    f.antecedente = a.nome; if (a.recurso) junta('caracteristicas', linhas('Antecedente', [a.recurso]));
+  } else if (x.tipo === 'idiomas') { const novos = [...document.querySelectorAll('#modal [data-corr-idioma]')].map(s => s.value).filter(Boolean);
+    if (!novos.length) return aviso('Falta escolher', '<p>Escolha pelo menos um idioma.</p>');
+    f.idiomas = [String(f.idiomas || '').trim(), ...novos].filter(Boolean).join('\n');
+  } else if (x.tipo === 'dv') f.dadosVida = x.valor;
+  else if (x.tipo === 'prof') { delete f.profArquivo; delete f.nivelArquivo; }
+  $('#modal').hidden = true; salvar(); render(); status('Ficha corrigida.');
 }
 
 /**
@@ -3154,10 +3174,6 @@ let passoAnterior = null;
 function render(manterFoco) {
   const foco = manterFoco && document.activeElement && document.activeElement.id;
   app.innerHTML = TELAS[E.passo]();
-  // Correção de ficha importada: lembra o que será mantido e deixa desistir (volta à ficha como estava).
-  if (E.corrigindo && E.passo !== 'ficha' && E.passo !== 'inicio') app.insertAdjacentHTML('afterbegin', `<div class="painel aviso-ficha"><b>Corrigindo a ficha de ${esc(E.corrigindo.nome || 'personagem')}.</b>
-    Ao terminar, ficam da ficha atual: PV, XP, atributos, anotações, inventário, dinheiro, ataques, magias e multiclasse; o resto vem das escolhas do assistente.
-    <button type="button" class="btn mini" id="corrigir-cancelar">Desistir e voltar à ficha</button></div>`);
   // Animação só quando a etapa muda (ou ao abrir o site): a tela entra deslizando e a página rola até ela.
   // Re-desenhos da mesma etapa (a cada escolha) não animam, para não "piscar".
   if (passoAnterior !== E.passo) {
@@ -3175,7 +3191,7 @@ function render(manterFoco) {
 /** Vai para um passo. Ao entrar na ficha vindo de Detalhes, a ficha é (re)construída a partir das escolhas. */
 function ir(p) {
   if (!passoLiberado(p) && p !== 'inicio') return;
-  if (p === 'ficha' && E.passo === 'detalhes') { E.ficha = E.corrigindo ? mesclarCorrecao(construirFicha(), E.corrigindo) : construirFicha(); delete E.corrigindo; E.travada = true; }
+  if (p === 'ficha' && E.passo === 'detalhes') { E.ficha = construirFicha(); E.travada = true; }
   if (p === 'ficha' && !E.ficha) E.ficha = construirFicha();
   E.passo = p; salvar(); render();
 }
@@ -3279,8 +3295,9 @@ document.addEventListener('click', ev => {
     window.FichaPDF.gerar(E.ficha, calcFicha(E.ficha)).then(buf => baixar(nomeArquivo('pdf'), new Uint8Array(buf), 'application/pdf')).catch(e => status(e.message));
     return;
   }
-  else if (t.id === 'corrigir-assist') return abrirCorrecao();
-  else if (t.id === 'corrigir-cancelar') { E.ficha = E.corrigindo; delete E.corrigindo; E.travada = true; E.passo = 'ficha'; salvar(); return render(); }
+  else if (t.dataset.corrigir !== undefined) return abrirCorrigir(t.dataset.corrigir);
+  else if (t.id === 'corr-ok') return aplicarCorrigir(t.dataset.prob);
+  else if (t.dataset.ignorar !== undefined) { E.ficha.avisosIgnorados = arr(E.ficha.avisosIgnorados).concat([t.dataset.ignorar]); salvar(); return render(); }
   else if (t.id === 'nova') { modal('Começar uma nova ficha?', '<p>A ficha atual fica guardada só se você exportá-la antes (XML ou PDF).</p><button type="button" class="btn pri" id="confirma-nova">Começar do zero</button>'); return; }
   else if (t.id === 'descanso' || t.id === 'descanso-curto') {
     const longo = t.id === 'descanso'; descansar(E.ficha, longo ? 'longo' : 'curto'); salvar(); render(true);
