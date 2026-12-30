@@ -106,6 +106,15 @@
 			<aedRotulo id="$(id)" text="$(text)"/>
 			<rectangle name="aedCx$(id)" align="client" color="$(fundo or '#141017')" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
 				<comboBox name="aedCmb$(id)" align="client" field="$(field)" items="$(items or '{}')" values="$(values or '{}')" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" margins="{left=4, right=4}"/>
+			</rectangle>
+		</flowPart>
+	</template>
+	<!-- A mesma lista, sem a roda do mouse: para os recursos, em Combate -->
+	<template name="aedOpcoesFixas">
+		<flowPart name="aedParte$(id)" minWidth="$(min or 110)" maxWidth="$(max or 600)" height="48" margins="{left=3, right=3, bottom=4}">
+			<aedRotulo id="$(id)" text="$(text)"/>
+			<rectangle name="aedCx$(id)" align="client" color="$(fundo or '#141017')" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
+				<comboBox name="aedCmb$(id)" align="client" field="$(field)" items="$(items or '{}')" values="$(values or '{}')" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" margins="{left=4, right=4}"/>
 				<aedTampa lista="aedCmb$(id)"/>
 			</rectangle>
 		</flowPart>

@@ -549,14 +549,11 @@ faz('BANCO.atores={}', 'clica("Tracker")'); confere('fora do tracker', 'não est
 faz('MESA.codigoInterno=6; MESA.abrirNDBDeMesa=function(_,n,cb) cb(nil) end', 'clica("Tracker")'); confere('tracker fechado', 'Não foi possível abrir' in aviso(), True)
 faz('MESA.abrirNDBDeMesa=function() error("x") end', 'Aedrim.conjura(BE,true)', resp=[1]); confere('erro não atrapalha', ev('CZ.concentracao'), 'Bênção')
 L.execute('common.onClick=ROT; MESA.meuJogador=EU; form:setNodeObject(sheet)')
-# listas de escolha: o clique na tampa abre a lista que está embaixo dela
-LISTAS = 0
-for lua in sorted(__import__('pathlib').Path(pasta).glob('*.lfm.lua')):
-    t = lua.read_text('utf-8-sig'); listas = re.findall(r'(?i)newObject\("(?:color)?comboBox"\)[\s\S]{0,200}?setName\("(\w+)"\)', t); LISTAS += len(listas)
-    confere('toda lista tem tampa: ' + lua.name, sorted(x for x in listas if 'aedTampa' + x not in t), [])
-confere('listas achadas', LISTAS, 17)
-L.execute('ABERTAS={}; for _,c in ipairs({form.aedCmbHabConj, form.aedPopRecCorCmb, fr.aedCmbCurto, fr.aedCmbLongo}) do rawset(c,"dropDown",function(o) ABERTAS[#ABERTAS+1]=o:getName() end) end')
-faz('dispara(form.aedTampaaedCmbHabConj)', 'dispara(form.aedTampaaedPopRecCorCmb)', 'dispara(fr.aedTampaaedCmbCurto)', 'dispara(fr.aedTampaaedCmbLongo)'); confere('abrem', ev('table.concat(ABERTAS,",")'), 'aedCmbHabConj,aedPopRecCorCmb,aedCmbCurto,aedCmbLongo')
+# listas dos recursos: o clique na tampa abre a lista que está embaixo dela; as outras são as normais
+tampas = [t for lua in sorted(__import__('pathlib').Path(pasta).glob('*.lfm.lua')) for t in re.findall(r'setName\("aedTampa(\w+)"\)', lua.read_text('utf-8-sig'))]
+confere('tampas só nos recursos', tampas, ['aedCmbCurto', 'aedCmbLongo'])
+L.execute('ABERTAS={}; for _,c in ipairs({fr.aedCmbCurto, fr.aedCmbLongo}) do rawset(c,"dropDown",function(o) ABERTAS[#ABERTAS+1]=o:getName() end) end')
+faz('dispara(fr.aedTampaaedCmbCurto)', 'dispara(fr.aedTampaaedCmbLongo)'); confere('abrem', ev('table.concat(ABERTAS,",")'), 'aedCmbCurto,aedCmbLongo')
 # ida para o site
 faz('Aedrim.aplicaDano(sheet, 6)', 'clica("Copiar")')
 open(saida, 'w', encoding='utf-8').write(G.CLIP)

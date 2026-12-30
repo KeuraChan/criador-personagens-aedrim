@@ -15,7 +15,6 @@
 				<aedRotulo id="OpRecurso" text="Recurso gasto ao atacar com ela"/>
 				<rectangle name="aedCxOpRecurso" align="client" color="#141017" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
 					<comboBox name="aedCmbOpRecurso" align="client" field="municao" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" margins="{left=4, right=4}"/>
-					<aedTampa lista="aedCmbOpRecurso"/>
 				</rectangle>
 			</flowPart>
 			<aedCampo id="OpQt" text="Quantos" field="qtMunicao" min="58" max="80" exemplo="1" hint="Quantos usos gasta. Vazio: 1"/>

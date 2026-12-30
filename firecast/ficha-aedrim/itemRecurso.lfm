@@ -17,8 +17,8 @@
 		</layout>
 		<progressBar name="aedBarra" align="top" height="8" color="red" min="0" field="valCur" fieldMax="valMax" margins="{top=6}"/>
 		<flowLayout name="aedLinCampos" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{top=4}">
-			<aedOpcoes id="Curto" text="Descanso curto" field="resetsDescanso Curto" min="110" items="{'Não muda', 'Recupera tudo', 'Metade (para cima)', 'Metade (para baixo)', 'Muda em', 'Muda para'}" values="{'Não Muda', 'Completa', 'Recupera Metade (⌃)', 'Recupera Metade (⌄)', 'Muda em', 'Muda para'}"/>
-			<aedOpcoes id="Longo" text="Descanso longo" field="resetsDescanso Longo" min="110" items="{'Não muda', 'Recupera tudo', 'Metade (para cima)', 'Metade (para baixo)', 'Muda em', 'Muda para'}" values="{'Não Muda', 'Completa', 'Recupera Metade (⌃)', 'Recupera Metade (⌄)', 'Muda em', 'Muda para'}"/>
+			<aedOpcoesFixas id="Curto" text="Descanso curto" field="resetsDescanso Curto" min="110" items="{'Não muda', 'Recupera tudo', 'Metade (para cima)', 'Metade (para baixo)', 'Muda em', 'Muda para'}" values="{'Não Muda', 'Completa', 'Recupera Metade (⌃)', 'Recupera Metade (⌄)', 'Muda em', 'Muda para'}"/>
+			<aedOpcoesFixas id="Longo" text="Descanso longo" field="resetsDescanso Longo" min="110" items="{'Não muda', 'Recupera tudo', 'Metade (para cima)', 'Metade (para baixo)', 'Muda em', 'Muda para'}" values="{'Não Muda', 'Completa', 'Recupera Metade (⌃)', 'Recupera Metade (⌄)', 'Muda em', 'Muda para'}"/>
 		</flowLayout>
 	</rectangle>
 	<dataLink name="aedLinkCor" field="barColor">

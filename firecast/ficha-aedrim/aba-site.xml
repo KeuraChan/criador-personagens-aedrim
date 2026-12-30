@@ -45,5 +45,9 @@
 				<label name="aedAjuda3" align="top" height="44" margins="{bottom=8}" text="Retrato, aliados e os textos do Editor Avançado, que só existem no Firecast." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
 			</rectangle>
 		</flowPart>
+
+		<flowPart name="aedParteCredito" minWidth="300" maxWidth="1290" height="52" margins="{left=6, right=6, top=2, bottom=6}">
+			<label name="aedCredito" align="client" text="Criada por Keura, originalmente para o RPG de Aedrim, mas agora disponível para todos" wordWrap="true" textTrimming="none" horzTextAlign="center" vertTextAlign="center" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+		</flowPart>
 	</flowLayout>
 </scrollBox>
