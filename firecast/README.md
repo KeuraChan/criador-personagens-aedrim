@@ -1,6 +1,6 @@
 # Ficha de Aedrim para o Firecast
 
-Plugin com o nosso modelo de ficha. O visual é o do site, com oito abas próprias: Personagem, Combate, Magias, Traços, Inventário, História, Anotações e Exportar/Importar. Os campos têm os mesmos nomes da ficha D&D 5e oficial do Firecast, então os personagens dela podem ser importados aqui.
+Plugin com o nosso modelo de ficha. O visual é o do site, com oito abas próprias: Personagem, Combate, Inventário, Magias, Traços, História, Anotações e Exportar/Importar. Os campos têm os mesmos nomes da ficha D&D 5e oficial do Firecast, então os personagens dela podem ser importados aqui.
 
 ## Instalar
 Abra o `Ficha-de-Aedrim.rpk` com o Firecast. Ao criar um personagem, escolha o modelo **Ficha D&D 5e (Custom) -Keura** (na lista de plugins, ele se chama Ficha de Aedrim). Os personagens que já usam a ficha D&D 5e não mudam; para trazer um deles, exporte o XML de lá e importe na aba Exportar/Importar.
@@ -27,6 +27,8 @@ O formato (`<fichaAedrim>`, versão 4 desde a ficha 1.8.0) está descrito em `js
 - Resistências: `resistencias.extraforca`, `extradestreza`... somam só naquele teste; o antigo bônus único (`bonusResistencias`) é repartido entre eles.
 - Ritual: `ritual` ("sim"/"nao"); sem marca, vale o nome (`rituais.lua`) ou "(ritual)" na descrição.
 - Concentração: `concentra` ("sim"/"nao") diz se a magia pede concentração; sem marca, vale a duração ou o nome (`concentracao.lua`). `sheet.concentracao` guarda o nome da magia mantida. Conjurar uma magia de concentração já a põe lá, com aviso se for trocar. Dano por botão ou digitado no PV pede o teste.
+- Listas de escolha dos recursos, em Combate (`aedOpcoesFixas`): levam a peça `aedTampa` por cima, que abre a lista no clique e deixa a roda do mouse para a página. As outras (`aedOpcoes`) são as normais do Firecast.
+- Tracker de Combate (`tracker.lua`): quem muda a concentração grava, no ator do personagem, o efeito "Concentração: magia" com as rodadas da duração (até 100). O banco do tracker é o da mesa com o nome `RRPG.TB.COMBAT.TRACKER.v1`. Quem não pode escrever ali manda um pedido (`NDB.broadcastMessage`), atendido pelo Firecast do mestre que tiver este plugin. O caminho inverso não existe: apagar o efeito no tracker não muda a ficha.
 - Barras do jogador: ao mudar PV ou XP, quem mudou manda `/hp =N` ou `/xp =N` no chat da mesa (o mestre inclui o login do dono). Só vale para a ficha principal do jogador ou para quem não tem uma definida. O máximo vai por `personagem:asyncUpdate` e `jogador:requestSetBarValue`; a barra do XP é descoberta pelo efeito do `/xp` ou escolhida na aba Exportar/Importar.
 - `ficha-aedrim/xml-aedrim.lua` — leitura e gravação do XML simples.
 - `common.lua` (rolagens), `lang`, `translations` e `sdk` vêm da ficha oficial (licença Apache 2.0, ver `ficha-aedrim/NOTICE`).

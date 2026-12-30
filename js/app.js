@@ -1821,10 +1821,11 @@ function telaFicha() {
         <button type="button" class="btn lvlup" id="lvlup" ${(Number(f.nivel) || 1) >= 20 ? 'disabled' : ''} title="Subir de nível"><span aria-hidden="true">⬆</span> LVL UP!</button>
       </div>
     </div>
+    ${avisoProblemasHTML(f)}
     <article class="ficha${travada ? ' travada' : ''}" id="ficha">
       <div class="cab">
         <div class="nm">${inp('nome', 'Nome do personagem')}${inp('jogador', 'Jogador')}</div>
-        <div class="campos">${mcs(f).length ? classesHTML(f) : inp('classe', 'Classe') + inp('subclasse', 'Subclasse')}${inp('nivel', mcs(f).length ? 'Nível de personagem' : 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${inp('divindade', 'Divindade')}${inp('xp', 'XP', 'type="number" min="0"')}${inp('livroExtra', 'Livro extra')}</div>
+        <div class="campos">${mcs(f).length ? classesHTML(f) : inp('classe', 'Classe') + inp('subclasse', 'Subclasse')}${inp('nivel', mcs(f).length ? 'Nível de personagem' : 'Nível', 'type="number" min="1" max="20"')}${inp('raca', 'Raça')}${inp('antecedente', 'Antecedente')}${inp('alinhamento', 'Alinhamento')}${comboHTML(f, 'divindade', 'Divindade', opcoesDeuses())}${inp('xp', 'XP', 'type="number" min="0"')}${comboHTML(f, 'livroExtra', 'Livro extra', ['Nenhum', ...window.LIVROS_EXTRAS].map(l => ({ v: l, t: l })))}</div>
       </div>
       <div class="corpo">
         <div>
@@ -2554,10 +2555,11 @@ const textoProprio = (t, nome) => String(t || '').replace(String(nome || '').toU
 function fichaDeFirecast(doc, formato = window.FichaFirecast) {
   const { ficha, magias, criador, versao } = formato.importar(doc);
   const recursos = ficha.recursos; delete ficha.recursos; // guardados abaixo, com a classe já definida
-  const JOGO = ['tesouros', 'carga', 'pacto', 'periciasBonus', 'salvaguardasBonus', 'dadosVidaGastos', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvMaxAjuste', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
+  const JOGO = ['profArquivo', 'tesouros', 'carga', 'pacto', 'periciasBonus', 'salvaguardasBonus', 'dadosVidaGastos', 'defesas', 'secundarias', 'espacos', 'espacosGastos', 'nome', 'jogador', 'alinhamento', 'nivel', 'xp', 'pvAtual', 'pvMax', 'pvMaxAjuste', 'pvTemp', 'dadosVida', 'ca', 'inspiracao', 'atributos', 'salvaguardas', 'pericias',
     'moedas', 'equipamento', 'idiomas', 'ataques', 'magias', 'caracRaca', 'caracClasse', 'caracTalentos', 'caracteristicas', 'proficiencias', 'tracosPersonalidade', 'ideais', 'vinculos', 'defeitos', 'idade', 'altura', 'peso', 'notas'];
   const f = criador && typeof criador === 'object' ? Object.assign({}, criador) : Object.assign({}, ficha);
   if (criador) JOGO.forEach(k => { if (ficha[k] !== undefined && ficha[k] !== '') f[k] = ficha[k]; });
+  if (f.profArquivo !== undefined) f.nivelArquivo = Number(f.nivel) || 1; // o bônus do arquivo vale para este nível
   f.classe = String(f.classe || '').replace(/\s*[-–—:,]+$/, ''); // "Bruxo -" de uma importação antiga de "Bruxo - 4 / Clérigo 4"
   // "Bruxo - 1 / Clerigo - 3" escrito no Firecast: as outras classes viram multiclasse (Keura, 30/12: antes só a primeira ficava).
   const outras = arr(f.outrasClasses); delete f.outrasClasses;
@@ -2671,6 +2673,141 @@ function multiDeOutras(outras, antigas = []) {
     const velha = antigas.find(m => c && m.classeId === c.id) || {};
     return Object.assign({}, velha, { classeId: c?.id || '', nome: c?.nome || o.classe, nivel: o.nivel, subclasseId: sc?.id || (alvo ? '' : velha.subclasseId || ''), subclasse: sc?.nome || o.subclasse || (alvo ? '' : velha.subclasse || '') });
   });
+}
+// ===================== conferência da ficha importada e correção pelo assistente =====================
+// Pedido de Keura (30/12): se a classe foi reconhecida mas algo não bate (subclasse, antecedente, raça, idiomas,
+// dados de vida, bônus de proficiência), a ficha mostra um aviso e deixa corrigir pelo assistente, mantendo
+// PV, anotações, inventário, magias e o resto do que o jogador já tem.
+const semAcento = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** Raça e sub-raça pelo nome escrito ("Elfo das Profundezas" pode ser o nome da sub-raça). */
+function racaPorNome(t) {
+  const n = semAcento(t); if (!n) return {};
+  for (const r of window.RACAS) {
+    const s = (r.subracas || []).find(x => semAcento(x.nome) === n); if (s) return { r, s };
+    if (semAcento(r.nome) === n) return { r };
+  }
+  return {};
+}
+const antecedentePorNome = t => window.ANTECEDENTES.find(a => semAcento(a.nome) === semAcento(t));
+/** Subclasse pelo nome escrito ("Vida" acha "Domínio da Vida"). */
+const subPorNome = (c, t) => { const n = semAcento(t); if (!c || !n) return null;
+  const l = subsParaEscolha(c); return l.find(x => semAcento(x.nome) === n) || l.find(x => semAcento(x.nome).includes(n)) || null; };
+/**
+ * Lista do que não bate na ficha, um objeto por problema: { id, texto, tipo, ... }. O id identifica o problema
+ * para "Ignorar" (f.avisosIgnorados). Só para fichas que não nasceram no assistente (sem f.criacao.classeId).
+ */
+function problemasFicha(f) {
+  if (!f || f.criacao?.classeId) return [];
+  const p = [], ign = arr(f.avisosIgnorados), nivel = Number(f.nivel) || 1, add = o => { if (!ign.includes(o.id)) p.push(o); };
+  const c = classeDaFicha(f);
+  if (!c) add({ id: 'classe', tipo: 'classe', texto: f.classe ? `A classe "${f.classe}" não foi reconhecida.` : 'Falta a classe.' });
+  if (c && nivelPrincipal(f) >= c.nivelSub && !(f.criacao?.subclasseId || subPorNome(c, f.subclasse)))
+    add({ id: 'sub', tipo: 'sub', alvo: -1, texto: f.subclasse ? `A subclasse "${f.subclasse}" não foi reconhecida.` : `Falta a subclasse de ${c.nome} (vem no ${c.nivelSub}º nível).` });
+  mcs(f).forEach((m, i) => { const x = window.CLASSES.find(k => k.id === m.classeId);
+    if (!x) add({ id: 'mclasse:' + i, tipo: 'classe', alvo: i, texto: `A classe "${m.nome}" da multiclasse não foi reconhecida.` });
+    else if (m.nivel >= x.nivelSub && !m.subclasseId) add({ id: 'sub:' + i, tipo: 'sub', alvo: i, texto: m.subclasse ? `A subclasse "${m.subclasse}" de ${x.nome} não foi reconhecida.` : `Falta a subclasse de ${x.nome} (vem no ${x.nivelSub}º nível).` }); });
+  const { r, s } = racaPorNome(f.raca);
+  if (!r) add({ id: 'raca', tipo: 'raca', texto: f.raca ? `A raça "${f.raca}" não foi reconhecida.` : 'Falta a raça.' });
+  const a = antecedentePorNome(f.antecedente);
+  if (!a) add({ id: 'antecedente', tipo: 'antecedente', texto: f.antecedente ? `O antecedente "${f.antecedente}" não foi reconhecido.` : 'Falta o antecedente.' });
+  if (r && a) {
+    const esperado = (r.idiomasFixos || []).length + (r.idiomas || 0) + (s?.idiomasExtra || 0) + (a.idiomas || 0), tem = idiomasNaFicha(f).length;
+    if (esperado && tem < esperado) add({ id: 'idiomas', tipo: 'idiomas', falta: esperado - tem, texto: `A ficha tem ${tem} idioma(s) de Aedrim reconhecido(s); pela raça e pelo antecedente seriam ${esperado}.` });
+  }
+  const U = window.FichaFirecast.util, tem = U.lerDados(f.dadosVida || ''), deve = U.lerDados(textoDadosVida(f));
+  const txt = o => Object.keys(o).sort((x, y) => y - x).map(d => `${o[d]}d${d}`).join(' + ') || '—';
+  if (f.dadosVida && txt(tem) !== txt(deve)) add({ id: 'dv', tipo: 'dv', valor: txt(deve), texto: `Dados de vida: a ficha tem ${txt(tem)}; pelas classes e níveis seriam ${txt(deve)}.` });
+  const pa = parseInt(String(f.profArquivo || '').replace('+', ''), 10);
+  if (!isNaN(pa) && Number(f.nivelArquivo) === nivel && pa !== prof(nivel)) add({ id: 'prof', tipo: 'prof', texto: `Bônus de proficiência: a ficha tinha +${pa}; no nível ${nivel} é +${prof(nivel)}.` });
+  return p;
+}
+/** Idiomas de Aedrim que aparecem no texto da ficha ("Élfico (Arhönimön)" acha "Élfico"; o XML pode juntar as linhas). */
+const idiomasNaFicha = f => { const t = semAcento(f.idiomas);
+  return window.IDIOMAS.filter(x => { const n = semAcento(x).replace(/\s*\(.*\)\s*/, ''), alt = (semAcento(x).match(/\(([^)]*)\)/) || [])[1]; return (n && t.includes(n)) || (alt && t.includes(alt)); }); };
+/**
+ * Card de avisos, preso no canto inferior direito (Keura, 30/12): cada problema tem "Corrigir", que abre só a
+ * correção daquela parte, e "Ignorar", que esconde o aviso nesta ficha.
+ */
+function avisoProblemasHTML(f) {
+  const p = problemasFicha(f); if (!p.length) return '';
+  return `<aside class="avisos-ficha" role="alert" aria-label="Avisos da ficha"><b>⚠ Dados que não batem</b>
+    ${p.map(x => `<div class="aviso-item"><p>${esc(x.texto)}</p><div><button type="button" class="btn mini pri" data-corrigir="${esc(x.id)}">Corrigir</button>
+      <button type="button" class="btn mini" data-ignorar="${esc(x.id)}">Ignorar</button></div></div>`).join('')}</aside>`;
+}
+/**
+ * Subclasses para a correção (Keura, 30/12: com as do livro extra). Usa o livro extra da FICHA (subsLivro lê o do
+ * assistente). Sem livro extra na ficha, mostra as de todos os livros extras, com o nome do livro; escolher uma
+ * delas grava o livro na ficha.
+ */
+function subsParaEscolha(c, f = E.ficha) {
+  const antes = E.livroExtra, livro = f?.livroExtra && f.livroExtra !== 'Nenhum' ? f.livroExtra : '';
+  try {
+    if (livro) { E.livroExtra = livro; return c.subclasses.concat(subsLivro(c)).filter(x => x.id !== 'outra'); }
+    E.livroExtra = '';
+    const base = c.subclasses.concat(subsLivro(c)).filter(x => x.id !== 'outra'), ids = new Set(base.map(x => x.id));
+    const dosLivros = window.LIVROS_EXTRAS.flatMap(l => { E.livroExtra = l; return subsLivro(c).filter(x => x.livro === l && !ids.has(x.id)).map(x => (ids.add(x.id), Object.assign({}, x, { rotulo: `${x.nome} (${l})` }))); });
+    return base.concat(dosLivros);
+  } finally { E.livroExtra = antes; }
+}
+/** Abre a correção de um problema: uma janela pequena só com o que falta. */
+function abrirCorrigir(id) {
+  const f = E.ficha, x = problemasFicha(f).find(y => y.id === id); if (!x) return;
+  const sel = (opcs, rot) => `<label for="corr-sel">${esc(rot)}</label><select id="corr-sel"><option value="">Escolha…</option>${opcs.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
+  let html = `<p>${esc(x.texto)}</p>`;
+  if (x.tipo === 'sub') { const c = x.alvo < 0 ? classeDaFicha(f) : window.CLASSES.find(k => k.id === mcs(f)[x.alvo].classeId);
+    html += sel(subsParaEscolha(c).map(s => [s.id, s.rotulo || s.nome]), c.rotuloSub || 'Subclasse') + '<p class="nota">As características da subclasse até o nível dela entram em Características de classe.</p>'; }
+  else if (x.tipo === 'classe') html += sel(window.CLASSES.filter(k => !k.livro || k.livro === f.livroExtra).map(k => [k.id, k.nome]), 'Classe');
+  else if (x.tipo === 'raca') { html += sel(window.RACAS.flatMap(r => (r.subracas || []).length ? r.subracas.map(s => [r.id + '|' + s.id, `${r.nome} — ${s.nome}`]) : [[r.id, r.nome]]), 'Raça') + '<p class="nota">Os traços da raça entram em Características de raça.</p>'; }
+  else if (x.tipo === 'antecedente') html += sel(window.ANTECEDENTES.map(a => [a.id, a.nome]), 'Antecedente') + '<p class="nota">A característica do antecedente entra em Características e traços.</p>';
+  else if (x.tipo === 'idiomas') { const tem = idiomasNaFicha(f);
+    html += Array.from({ length: x.falta }, (_, j) => `<label>Idioma ${j + 1}</label><select data-corr-idioma><option value="">Escolha…</option>${window.IDIOMAS.filter(i => !tem.includes(i)).map(i => `<option>${esc(i)}</option>`).join('')}</select>`).join(''); }
+  else if (x.tipo === 'dv') html += `<p>A ficha passa a ter <b>${esc(x.valor)}</b>.</p>`;
+  else if (x.tipo === 'prof') html += '<p>O site já usa o bônus certo do nível. Confirmar só tira este aviso.</p>';
+  modal('Corrigir', html + `<p style="margin-top:12px"><button type="button" class="btn pri" id="corr-ok" data-prob="${esc(id)}">Aplicar</button></p>`);
+}
+/** Aplica a correção escolhida na janela. */
+function aplicarCorrigir(id) {
+  const f = E.ficha, x = problemasFicha(f).find(y => y.id === id); if (!x) return;
+  const v = $('#corr-sel')?.value || '';
+  const linhas = (fonte, l) => l.map(t => `${t.nome} (${fonte}): ${t.texto}`).join('\n\n');
+  const junta = (campo, txt) => { if (txt) f[campo] = (String(f[campo] || '').replace(/\s+$/, '') + (f[campo] ? '\n\n' : '') + txt); };
+  if (['sub', 'classe', 'raca', 'antecedente'].includes(x.tipo) && !v) return aviso('Falta escolher', '<p>Escolha uma opção.</p>');
+  if (x.tipo === 'sub') {
+    const m = x.alvo < 0 ? null : mcs(f)[x.alvo], c = m ? window.CLASSES.find(k => k.id === m.classeId) : classeDaFicha(f), sc = subsParaEscolha(c).find(s => s.id === v), nv = m ? m.nivel : nivelPrincipal(f);
+    if (sc.livro && sc.livro !== LIVRO_PADRAO && (!f.livroExtra || f.livroExtra === 'Nenhum')) f.livroExtra = sc.livro; // subclasse de outro livro: ele vira o livro extra da ficha
+    if (m) { m.subclasseId = sc.id; m.subclasse = sc.nome; } else { f.subclasse = sc.nome; f.criacao = Object.assign({}, f.criacao, { subclasseId: sc.id }); }
+    const feats = comContextoDaFicha(f, () => { E.classeId = c.id; return featuresSub(sc, nv); });
+    junta('caracClasse', linhas(sc.nome, feats.map(t => ({ nome: t.nome + ' [nível ' + t.nivel + ']', texto: t.texto }))));
+  } else if (x.tipo === 'classe') { const c = window.CLASSES.find(k => k.id === v);
+    if (x.alvo >= 0) Object.assign(mcs(f)[x.alvo], { classeId: c.id, nome: c.nome }); else f.classe = c.nome;
+  } else if (x.tipo === 'raca') { const [ri, si] = v.split('|'), r = window.RACAS.find(k => k.id === ri), s = r.subracas?.find(k => k.id === si);
+    f.raca = s ? s.nome : r.nome; junta('caracRaca', [linhas(r.nome, r.tracos || []), s ? linhas(s.nome, s.tracos || []) : ''].filter(Boolean).join('\n\n'));
+  } else if (x.tipo === 'antecedente') { const a = window.ANTECEDENTES.find(k => k.id === v);
+    f.antecedente = a.nome; if (a.recurso) junta('caracteristicas', linhas('Antecedente', [a.recurso]));
+  } else if (x.tipo === 'idiomas') { const novos = [...document.querySelectorAll('#modal [data-corr-idioma]')].map(s => s.value).filter(Boolean);
+    if (!novos.length) return aviso('Falta escolher', '<p>Escolha pelo menos um idioma.</p>');
+    f.idiomas = [String(f.idiomas || '').trim(), ...novos].filter(Boolean).join('\n');
+  } else if (x.tipo === 'dv') f.dadosVida = x.valor;
+  else if (x.tipo === 'prof') { delete f.profArquivo; delete f.nivelArquivo; }
+  $('#modal').hidden = true; salvar(); render(); status('Ficha corrigida.');
+}
+
+/**
+ * Campo de texto com seta que abre a lista (Keura, 30/12): Divindade e Livro extra usam as mesmas listas do
+ * assistente, mas o campo continua aceitando qualquer texto. A lista é própria (não datalist), porque o datalist
+ * do navegador só mostrava as opções parecidas com o que já estava escrito.
+ */
+let comboAberto = '';
+const opcoesDeuses = () => [{ v: '', t: 'Não segue nenhum deus' },
+  ...window.DEUSES.maiores.map(d => ({ v: d.nome, t: `${d.nome} — ${d.dominios} (${d.tendencia})`, grupo: 'Deuses Maiores' })),
+  ...window.DEUSES.menores.map(d => ({ v: d.nome, t: `${d.nome} — ${d.resumo.replace(/\.$/, '')}`, grupo: 'Deuses Menores' }))];
+function comboHTML(f, campo, rot, opcoes) {
+  let grupo = '';
+  const lista = comboAberto === campo ? `<div class="combo-lista" role="listbox">${opcoes.map(o => {
+    const cab = o.grupo && o.grupo !== grupo ? `<div class="combo-grupo">${esc(grupo = o.grupo)}</div>` : '';
+    return cab + `<button type="button" role="option" data-combo-op="${esc(campo)}" data-valor="${esc(o.v)}" ${o.v === f[campo] ? 'aria-selected="true"' : ''}>${esc(o.t)}</button>`; }).join('')}</div>` : '';
+  return `<div class="combo"><label for="f-${campo}">${rot}</label><div class="combo-campo"><input id="f-${campo}" data-f="${campo}" value="${esc(f[campo])}">
+    <button type="button" class="combo-seta" data-combo="${esc(campo)}" aria-label="Abrir lista de ${esc(rot)}" aria-expanded="${comboAberto === campo}">▾</button></div>${lista}</div>`;
 }
 function classesHTML(f) {
   // Keura (30/12): um campo só, com o nível de cada classe na frente do nome ("Bruxo 1 / Clérigo 3 (Domínio da Vida)").
@@ -3182,6 +3319,11 @@ document.addEventListener('click', ev => {
     window.FichaPDF.gerar(E.ficha, calcFicha(E.ficha)).then(buf => baixar(nomeArquivo('pdf'), new Uint8Array(buf), 'application/pdf')).catch(e => status(e.message));
     return;
   }
+  else if (t.dataset.combo !== undefined) { comboAberto = comboAberto === t.dataset.combo ? '' : t.dataset.combo; return render(); }
+  else if (t.dataset.comboOp !== undefined) { E.ficha[t.dataset.comboOp] = t.dataset.valor; comboAberto = ''; salvar(); return render(); }
+  else if (t.dataset.corrigir !== undefined) return abrirCorrigir(t.dataset.corrigir);
+  else if (t.id === 'corr-ok') return aplicarCorrigir(t.dataset.prob);
+  else if (t.dataset.ignorar !== undefined) { E.ficha.avisosIgnorados = arr(E.ficha.avisosIgnorados).concat([t.dataset.ignorar]); salvar(); return render(); }
   else if (t.id === 'nova') { modal('Começar uma nova ficha?', '<p>A ficha atual fica guardada só se você exportá-la antes (XML ou PDF).</p><button type="button" class="btn pri" id="confirma-nova">Começar do zero</button>'); return; }
   else if (t.id === 'descanso' || t.id === 'descanso-curto') {
     const longo = t.id === 'descanso'; descansar(E.ficha, longo ? 'longo' : 'curto'); salvar(); render(true);

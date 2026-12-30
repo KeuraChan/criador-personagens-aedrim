@@ -92,12 +92,30 @@
 		</flowPart>
 	</template>
 
+	<!-- Cobre uma lista de escolha. Sem ela, rolar a página com o cursor em cima da lista trocava a opção. O clique abre a
+	     lista; a roda do mouse passa para a página. Vem sempre depois da lista, para ficar por cima. -->
+	<template name="aedTampa">
+		<rectangle name="aedTampa$(lista)" align="client" color="#00000000" hitTest="true" cursor="handPoint">
+			<event name="onClick">self.$(lista):dropDown();</event>
+		</rectangle>
+	</template>
+
 	<!-- Lista de opções com rótulo -->
 	<template name="aedOpcoes">
 		<flowPart name="aedParte$(id)" minWidth="$(min or 110)" maxWidth="$(max or 600)" height="48" margins="{left=3, right=3, bottom=4}">
 			<aedRotulo id="$(id)" text="$(text)"/>
 			<rectangle name="aedCx$(id)" align="client" color="$(fundo or '#141017')" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
 				<comboBox name="aedCmb$(id)" align="client" field="$(field)" items="$(items or '{}')" values="$(values or '{}')" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" margins="{left=4, right=4}"/>
+			</rectangle>
+		</flowPart>
+	</template>
+	<!-- A mesma lista, sem a roda do mouse: para os recursos, em Combate -->
+	<template name="aedOpcoesFixas">
+		<flowPart name="aedParte$(id)" minWidth="$(min or 110)" maxWidth="$(max or 600)" height="48" margins="{left=3, right=3, bottom=4}">
+			<aedRotulo id="$(id)" text="$(text)"/>
+			<rectangle name="aedCx$(id)" align="client" color="$(fundo or '#141017')" strokeColor="#3A3040" strokeSize="1" xradius="6" yradius="6">
+				<comboBox name="aedCmb$(id)" align="client" field="$(field)" items="$(items or '{}')" values="$(values or '{}')" transparent="true" fontFamily="Source Sans 3" fontSize="14" fontColor="#EFE6D8" margins="{left=4, right=4}"/>
+				<aedTampa lista="aedCmb$(id)"/>
 			</rectangle>
 		</flowPart>
 	</template>
@@ -155,5 +173,29 @@
 				</dataLink>
 			</rectangle>
 		</flowPart>
+	</template>
+
+	<!-- Dados soltos, iguais em Personagem, Combate e Magias: ficam presos embaixo, sem rolar com a aba. "aba" diferencia os nomes -->
+	<template name="aedDado">
+		<flowPart name="aedParteDado$(id)" minWidth="42" maxWidth="64" height="46">
+			<rectangle name="aedDado$(id)" align="client" color="#17121B" hitTest="true" cursor="handPoint" hint="Clique rola 1d$(lados). Botão direito pergunta quantos dados e o bônus.">
+				<image name="aedImgDado$(id)" align="client" src="imagens/d$(lados).png" style="proportional" hitTest="false"/>
+				<event name="onClick">Aedrim.rolaDado(sheet, $(lados), true);</event>
+				<event name="onMenu">Aedrim.rolaDado(sheet, $(lados), false);</event>
+			</rectangle>
+		</flowPart>
+	</template>
+	<template name="aedDados">
+		<rectangle name="aedBarraDados$(aba)" align="bottom" height="54" color="#17121B" padding="{top=4, bottom=4}">
+			<flowLayout name="aedLinDados$(aba)" align="client" horzAlign="center" vertAlign="leading" lineSpacing="0">
+				<aedDado id="$(aba)4" lados="4"/>
+				<aedDado id="$(aba)6" lados="6"/>
+				<aedDado id="$(aba)8" lados="8"/>
+				<aedDado id="$(aba)10" lados="10"/>
+				<aedDado id="$(aba)12" lados="12"/>
+				<aedDado id="$(aba)20" lados="20"/>
+				<aedDado id="$(aba)100" lados="100"/>
+			</flowLayout>
+		</rectangle>
 	</template>
 </group>

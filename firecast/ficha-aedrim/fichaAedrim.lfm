@@ -45,9 +45,9 @@
 		<flowLayout name="aedNav" align="top" height="42" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">
 			<aedAba id="Personagem" text="Personagem" width="100"/>
 			<aedAba id="Combate" text="Combate" width="78"/>
+			<aedAba id="Inventario" text="Inventário" width="90"/>
 			<aedAba id="Magias" text="Magias" width="70"/>
 			<aedAba id="Tracos" text="Traços" width="68"/>
-			<aedAba id="Inventario" text="Inventário" width="90"/>
 			<aedAba id="Historia" text="História" width="76"/>
 			<aedAba id="Anotacoes" text="Anotações" width="92"/>
 			<aedAba id="Site" text="Exportar/Importar" width="138"/>
@@ -123,7 +123,12 @@
 	<dataLink name="aedLinkConcentracao" field="concentracao">
 		<event name="onChange">if sheet then Aedrim.marcaConcentracao(sheet); end;</event>
 	</dataLink>
+	<!-- Só quem fez a mudança mexe no Tracker de Combate -->
+	<dataLink name="aedAvisaConc" field="concentracao">
+		<event name="onUserChange">if sheet then Aedrim.concentracaoMudou(sheet, self); end;</event>
+	</dataLink>
 	<event name="onNodeReady">
+		Aedrim.escutaTracker(sheet);
 		Aedrim.marcaConcentracao(sheet);
 		Aedrim.escolheBarras(sheet);
 		Aedrim.preparaPacto(sheet);

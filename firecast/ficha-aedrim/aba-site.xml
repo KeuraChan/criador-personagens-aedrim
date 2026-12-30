@@ -23,13 +23,14 @@
 
 		<flowPart name="aedParteBarras" minWidth="300" maxWidth="640" height="258" margins="{left=6, right=6, top=6, bottom=6}">
 			<rectangle name="aedCartaoBarras" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
-				<aedTitulo id="Barras" text="Barras do jogador na mesa"/>
+				<aedTitulo id="Barras" text="Barras e tracker da mesa"/>
 				<flowLayout name="aedLinBarras" align="top" height="52" horzAlign="center" vertAlign="leading">
 					<aedOpcoes id="BarraPV" text="PV" field="barraPV" min="130" max="600" items="{'1ª barra', '2ª barra', '3ª barra', '4ª barra', 'Não enviar'}" values="{'1', '2', '3', '4', 'nao'}"/>
 					<aedOpcoes id="BarraXP" text="XP" field="barraXP" min="130" max="600" items="{'Automática', '1ª barra', '2ª barra', '3ª barra', '4ª barra', 'Não enviar'}" values="{'auto', '1', '2', '3', '4', 'nao'}"/>
 				</flowLayout>
-				<aedBotao id="MandaBarras" text="Atualizar barras agora" height="42" hint="Manda o atual e o máximo de PV e XP para as barras" acao="Aedrim.mandaBarras(sheet);"/>
-				<label name="aedAjudaBarras" align="top" height="44" margins="{top=8}" text="O atual e o máximo vão sozinhos quando você muda PV ou XP." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
+				<aedBotao id="MandaBarras" text="Atualizar barras agora" height="36" hint="Manda o atual e o máximo de PV e XP para as barras" acao="Aedrim.mandaBarras(sheet);"/>
+				<aedBotao id="Tracker" text="Anotar concentração no tracker" height="36" hint="Mostra no Tracker de Combate a magia em que o personagem se concentra" acao="Aedrim.botaoTracker(sheet);"/>
+				<label name="aedAjudaBarras" align="top" height="40" margins="{top=4}" text="PV, XP e Concentração são atualizados de forma automática quando mudam." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
 			</rectangle>
 		</flowPart>
 
@@ -43,6 +44,11 @@
 				<label name="aedSub3" align="top" height="22" text="O que nunca se perde" fontFamily="Source Sans 3" fontStyle="bold" fontSize="15" fontColor="#EFE6D8" vertTextAlign="center" textTrimming="none"/>
 				<label name="aedAjuda3" align="top" height="44" margins="{bottom=8}" text="Retrato, aliados e os textos do Editor Avançado, que só existem no Firecast." wordWrap="true" textTrimming="none" vertTextAlign="leading" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
 			</rectangle>
+		</flowPart>
+
+		<flowLineBreak name="aedQuebraCredito"/>
+		<flowPart name="aedParteCredito" minWidth="300" maxWidth="1290" height="52" margins="{left=6, right=6, top=2, bottom=6}">
+			<label name="aedCredito" align="client" text="Criada por Keura, originalmente para o RPG de Aedrim, mas agora disponível para todos" wordWrap="true" textTrimming="none" horzTextAlign="center" vertTextAlign="center" fontFamily="Source Sans 3" fontSize="14" fontColor="#B3A8A6"/>
 		</flowPart>
 	</flowLayout>
 </scrollBox>

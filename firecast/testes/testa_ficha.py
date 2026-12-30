@@ -278,9 +278,9 @@ L.execute('NA=#AVISOS'); confere('sem uso, a opção fica fora e o resto gasta',
 L.execute('O2.municao="Apagado"; R1.valCur=5; NA=#AVISOS; atira()'); confere('recurso apagado avisa', (ev('#AVISOS - NA'), 'não tem o recurso "Apagado"' in aviso()), (1, True))
 L.execute('fo2=item("frmAedOpcao",O2); IT=fo2.aedCmbOpRecurso:getItems()'); confere('caixa com os recursos e o que sumiu', (ev('table.concat(IT,"|")'), ev('O2.municao')), ('|Flechas|Superioridade|Apagado', 'Apagado'))
 L.execute('fo1=item("frmAedOpcaoRapida",O1)'); confere('card mostra o gasto', ev('fo1.aedOpNome:getText()'), 'Flecha dupla · gasta 2 Flechas'); L.execute('DADOS={}')
-# dados soltos
-for d in (4, 6, 8, 10, 12, 20, 100):
-    L.execute('local es,i=rrpgObjs.events.eventsOfObjects[form.aedDado%d],nil; for k in pairs(es) do i=math.min(i or k,k) end; DADOS={5}; es[i].funcCallback()' % d); confere(f'd{d}', ev('ROLAGENS[#ROLAGENS]').startswith(f'1d{d} | '), True)
+# dados soltos, nas três abas
+for aba, d in [(a, d) for a in ('', 'Per', 'Mag') for d in (4, 6, 8, 10, 12, 20, 100)]:
+    L.execute('local es,i=rrpgObjs.events.eventsOfObjects[form.aedDado%s],nil; for k in pairs(es) do i=math.min(i or k,k) end; DADOS={5}; es[i].funcCallback()' % f'{aba}{d}'); confere(f'd{aba}{d}', ev('ROLAGENS[#ROLAGENS]').startswith(f'1d{d} | '), True)
 faz('Aedrim.rolaDado(sheet, 6, false)', resp=['3 + 2'], dados=[12]); confere('3d6+2', ev('ROLAGENS[#ROLAGENS]').startswith('3d6+2 | '), True)
 faz('Aedrim.rolaDado(sheet, 6, false)', resp=['muitos']); confere('rolagem inválida avisa', 'Escreva algo como' in aviso(), True)
 # "Pontos / Ki" da aba Magias (até a 1.10.7) vira recurso, sem perder nem repetir
@@ -512,6 +512,48 @@ L.execute('form:setNodeObject(sheet)')
 # PV no Combate
 faz('sheet.PV=20', 'clica("Dano2")', resp=['3']); confere('dano pelo Combate', ev('sheet.PV'), 17); confere('campo do Combate', ev('form.aedEdtPV2:getField()') in ('PV', None), True)
 faz('clica("RicoNotas")', 'dispara(form.aedLinkRicoNotas)'); confere('editor rico', ev('form.aedRicoNotas:getVisible()'), True); confere('texto simples some', ev('form.aedTxtNotas:getVisible()'), False)
+# Tracker de Combate: a concentração vira um efeito do ator, com as rodadas da magia
+L.execute("""
+  form:setNodeObject(CZ); ROT=common.onClick; common.onClick=function(n,f,a) f(CZ,"normal",a,MESA.chat) end; BANCO=NDB.newMemNodeDatabase(); PODE=true; PEDIDOS={}; OUVE=nil; ABRIU={}
+  NDB.getState=function() return "open" end; NDB.testPermission=function() return PODE end
+  NDB.newBroadcastListener=function(_,id,cb) OUVE=cb; return {destroy=function() end} end
+  NDB.broadcastMessage=function(_,id,p) PEDIDOS[#PEDIDOS+1]=id; PEDIDO=p end
+  Utils.removerFmtChat=function(t) return (t:gsub("%[§.-%]","")) end
+  Firecast.getBibliotecaItemDe=function() return {codigoInterno=77} end
+  MESA.codigoInterno=5; MESA.jogadores={EU}; MESA.abrirNDBDeMesa=function(_,nome,cb,op) ABRIU[#ABRIU+1]=nome..tostring(op.criar); cb(BANCO) end
+  EU.nick="[§K3]Ana"; PERSONAGEM.nome="Czar"
+  function ator(t) if BANCO.atores==nil then BANCO.atores={} end; local a=NDB.createChildNode(BANCO.atores,"item"); for k,v in pairs(t) do a[k]=v end; return a end
+  function efs(a) local r={}; for _,e in ipairs(NDB.getChildNodes(a.dadosSensiveis and a.dadosSensiveis.efeitos)) do r[#r+1]=tostring(e.descricao).."/"..tostring(e.duracao) end; return table.concat(r,"|") end
+  function muda(v) CZ.concentracao=v; dispara(form.aedAvisaConc); passaTempo() end
+  OUTRO=ator{nome="Czar",chavePer=12}; AT=ator{nome="Outro nome",chavePer=77}; BE.duracao="Concentração, até 1 minuto"; NE.duracao="Concentração, até 1 hora"
+""")
+confere('rodadas', [ev(f'Aedrim.rodadasDaMagia({{duracao="{d}"}})') for d in ('Concentração, até 1 minuto', 'Concentração, até 10 minutos', '1 rodada', 'Até 1 hora', 'Instantânea')], [10, 100, 1, None, None])
+faz('muda("Bênção")'); confere('anota', (ev('efs(AT)'), ev('efs(OUTRO)'), ev('ABRIU[1]'), ev('#ABRIU')), ('Concentração: Bênção/10', '', 'RRPG.TB.COMBAT.TRACKER.v1false', 1))
+L.execute('local e=NDB.createChildNode(AT.dadosSensiveis.efeitos,"item"); e.descricao="Caído"')
+faz('muda("Névoa Obscurecente")'); confere('troca só a dela', ev('efs(AT)'), 'Concentração: Névoa Obscurecente/nil|Caído/nil')
+faz('muda("Bênção")', 'NDB.getChildNodes(AT.dadosSensiveis.efeitos)[1].duracao=4; NDB.getChildNodes(AT.dadosSensiveis.efeitos)[1].duracaoReal=3.5')
+faz('clica("Tracker")'); confere('o botão não mexe nas rodadas que restam', (ev('efs(AT)'), 'mostra a concentração em Bênção' in aviso()), ('Concentração: Bênção/4|Caído/nil', True))
+faz('Aedrim.conjura(BE,true)', resp=[1]); confere('conjurar de novo recomeça', (ev('efs(AT)'), ev('NDB.getChildNodes(AT.dadosSensiveis.efeitos)[1].duracaoReal')), ('Concentração: Bênção/10|Caído/nil', None))
+faz('muda(nil)'); confere('parar tira', ev('efs(AT)'), 'Caído/nil'); faz('clica("Tracker")'); confere('sem concentração', 'ficou sem a anotação' in aviso(), True)
+# o jogador sem permissão pede; o mestre faz
+L.execute('PODE=false'); faz('muda("Bênção")'); confere('pede ao mestre', (ev('efs(AT)'), ev('PEDIDOS[1]'), ev('PEDIDO.codigo'), ev('PEDIDO.magia'), ev('PEDIDO.rodadas')), ('Caído/nil', 'aedConcentracao', 77, 'Bênção', 10))
+faz('clica("Tracker")'); confere('diz que pediu', 'Pedido enviado ao mestre' in aviso(), True)
+faz('OUVE("ana","aedConcentracao",PEDIDO)'); confere('jogador não atende pedido', ev('efs(AT)'), 'Caído/nil')
+L.execute('M1=NOVOJOG("mestre",true); M0=NOVOJOG("aux",true); MESA.meuJogador=M1; MESA.jogadores={EU,M1}'); faz('OUVE("ana","aedConcentracao",PEDIDO)'); confere('mestre atende', ev('efs(AT)'), 'Caído/nil|Concentração: Bênção/10')
+faz('OUVE("ana","aedConcentracao","lixo")', 'OUVE("ana","aedConcentracao",{magia={}, codigo=77})'); confere('pedido estranho', ev('efs(AT)'), 'Caído/nil')
+faz('MESA.jogadores={M0,EU,M1}', 'ESPERA={}', 'OUVE("ana","aedConcentracao",PEDIDO)'); confere('segundo mestre espera', ev('efs(AT)'), 'Caído/nil'); faz('passaTempo()'); confere('e então confere', ev('efs(AT)'), 'Caído/nil|Concentração: Bênção/10')
+# sem o código: pelo login e pelo nome
+faz('BANCO.atores={}; A1=ator{nome="ana"}; A2=ator{nome="x",login="EU"}', 'muda("Bênção")'); confere('pelo login', (ev('efs(A1)'), ev('efs(A2)')), ('', 'Concentração: Bênção/10'))
+faz('BANCO.atores={}; A1=ator{nome="Ana"}; A3=ator{nome="Czar",chavePer=3}', 'muda("Bênção")'); confere('pelo nome', (ev('efs(A1)'), ev('efs(A3)')), ('Concentração: Bênção/10', ''))
+faz('BANCO.atores={}', 'clica("Tracker")'); confere('fora do tracker', 'não está no Tracker' in aviso(), True)
+faz('MESA.codigoInterno=6; MESA.abrirNDBDeMesa=function(_,n,cb) cb(nil) end', 'clica("Tracker")'); confere('tracker fechado', 'Não foi possível abrir' in aviso(), True)
+faz('MESA.abrirNDBDeMesa=function() error("x") end', 'Aedrim.conjura(BE,true)', resp=[1]); confere('erro não atrapalha', ev('CZ.concentracao'), 'Bênção')
+L.execute('common.onClick=ROT; MESA.meuJogador=EU; form:setNodeObject(sheet)')
+# listas dos recursos: o clique na tampa abre a lista que está embaixo dela; as outras são as normais
+tampas = [t for lua in sorted(__import__('pathlib').Path(pasta).glob('*.lfm.lua')) for t in re.findall(r'setName\("aedTampa(\w+)"\)', lua.read_text('utf-8-sig'))]
+confere('tampas só nos recursos', tampas, ['aedCmbCurto', 'aedCmbLongo'])
+L.execute('ABERTAS={}; for _,c in ipairs({fr.aedCmbCurto, fr.aedCmbLongo}) do rawset(c,"dropDown",function(o) ABERTAS[#ABERTAS+1]=o:getName() end) end')
+faz('dispara(fr.aedTampaaedCmbCurto)', 'dispara(fr.aedTampaaedCmbLongo)'); confere('abrem', ev('table.concat(ABERTAS,",")'), 'aedCmbCurto,aedCmbLongo')
 # ida para o site
 faz('Aedrim.aplicaDano(sheet, 6)', 'clica("Copiar")')
 open(saida, 'w', encoding='utf-8').write(G.CLIP)

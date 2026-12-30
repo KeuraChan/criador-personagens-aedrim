@@ -43,6 +43,7 @@
 			</scrollBox>
 		</rectangle>
 	</popup>
+	<aedDados aba="Mag"/>
 	<scrollBox name="aedRolMagias" align="client">
 		<flowLayout name="aedFluMagias" align="top" height="700" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0" margins="{left=8, right=14, top=8, bottom=16}">
 			<template name="aedCirculo">
