@@ -489,7 +489,7 @@ function Aedrim.anotaNoTracker(sheet, renova, depois)
 	mandaAoTracker(mesa, "aedConcentracao", p, depois);
 end;
 --- common.rolaIniciativa chama isto com o resultado final, já com vantagem ou desvantagem.
-function common.aoRolarIniciativa(sheet, resultado)
+function Aedrim.aoRolarIniciativa(sheet, resultado)
 	local ok, erro = pcall(function()
 		local mesa, p = noTracker(sheet);
 		if not mesa then return; end;

@@ -2,6 +2,9 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.10
+- Ficha do Firecast 1.16.1: a iniciativa rolada pela ficha vai para o Tracker de Combate; corrigido o erro "attempt to index nil" que a 1.16.0 dava ao iniciar o Firecast.
+
 ## 1.1.9
 - O download da ficha do Firecast voltou para a 1.15.0.2, porque a 1.16.0 deu erro no Firecast ("attempt to index nil value" em aedrim.lua). O código da 1.16.0 continua em firecast/ até a correção.
 
