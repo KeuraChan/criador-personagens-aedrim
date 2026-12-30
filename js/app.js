@@ -2726,7 +2726,7 @@ function problemasFicha(f) {
 const idiomasNaFicha = f => { const t = semAcento(f.idiomas);
   return window.IDIOMAS.filter(x => { const n = semAcento(x).replace(/\s*\(.*\)\s*/, ''), alt = (semAcento(x).match(/\(([^)]*)\)/) || [])[1]; return (n && t.includes(n)) || (alt && t.includes(alt)); }); };
 /**
- * Card de avisos, preso no canto superior direito (Keura, 30/12): cada problema tem "Corrigir", que abre só a
+ * Card de avisos, preso no canto inferior direito (Keura, 30/12): cada problema tem "Corrigir", que abre só a
  * correção daquela parte, e "Ignorar", que esconde o aviso nesta ficha.
  */
 function avisoProblemasHTML(f) {
