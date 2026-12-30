@@ -460,24 +460,43 @@ function Aedrim.rodadasDaMagia(magia)
 	if not n then n = tonumber(t:match("(%d+)%s*minuto")); n = n and n * 10; end;
 	return n and n > 0 and n <= 100 and math.floor(n) or nil;
 end;
+--- Quem é o personagem, para achá-lo no Tracker de Combate: devolve a mesa e os dados dele, ou nada se não dá para mexer.
+local function noTracker(sheet)
+	local mesa, personagem, dono = podeNasBarras(sheet);
+	if not mesa then return; end;
+	local item = Firecast.getBibliotecaItemDe(personagem);
+	local usa = emUso(sheet, dono); -- a segunda ficha de um jogador não vale pelo ator que só tem o nome dele
+	return mesa, {codigo = item and item.codigoInterno, nome = personagem.nome or sheet.nome, login = usa and dono.login or nil, nick = usa and dono.nick or nil};
+end;
+local function mandaAoTracker(mesa, qual, p, depois)
+	local ok, erro = pcall(Tracker.anota, mesa, qual, p, depois); -- um problema no tracker nunca atrapalha a ficha
+	if not ok then Log.i("Ficha de Aedrim", "tracker: " .. tostring(erro)); depois("fechado"); end;
+end;
 --- Põe no Tracker de Combate a magia em que o personagem se concentra, ou tira se ele parou. "renova" recomeça a
 --- contagem de rodadas. depois(resultado) recebe o que Tracker.anota devolve, ou "sem" se não dá para mexer.
 function Aedrim.anotaNoTracker(sheet, renova, depois)
 	depois = depois or function() end;
-	local mesa, personagem, dono = podeNasBarras(sheet);
+	local mesa, p = noTracker(sheet);
 	if not mesa then depois("sem"); return; end;
-	local item, magia = Firecast.getBibliotecaItemDe(personagem), nil;
-	local usa = emUso(sheet, dono); -- a segunda ficha de um jogador não vale pelo ator que só tem o nome dele
+	local magia = nil;
 	for n = 0, 9 do
 		local lista = sheet.magias and sheet.magias.magias and sheet.magias.magias["nivel" .. n];
 		for _, m in ipairs(NDB.getChildNodes(lista)) do
 			if not vazio(m.nome) and m.nome == sheet.concentracao then magia = magia or m; end;
 		end;
 	end;
-	local p = {codigo = item and item.codigoInterno, nome = personagem.nome or sheet.nome, login = usa and dono.login or nil, nick = usa and dono.nick or nil,
-		magia = not vazio(sheet.concentracao) and sheet.concentracao or nil, rodadas = Aedrim.rodadasDaMagia(magia), renova = renova == true};
-	local ok, erro = pcall(Tracker.anota, mesa, p, depois); -- um problema no tracker nunca atrapalha a conjuração
-	if not ok then Log.i("Ficha de Aedrim", "tracker: " .. tostring(erro)); depois("fechado"); end;
+	p.magia, p.rodadas, p.renova = not vazio(sheet.concentracao) and sheet.concentracao or nil, Aedrim.rodadasDaMagia(magia), renova == true;
+	mandaAoTracker(mesa, "aedConcentracao", p, depois);
+end;
+--- common.rolaIniciativa chama isto com o resultado final, já com vantagem ou desvantagem.
+function common.aoRolarIniciativa(sheet, resultado)
+	local ok, erro = pcall(function()
+		local mesa, p = noTracker(sheet);
+		if not mesa then return; end;
+		p.iniciativa = resultado;
+		mandaAoTracker(mesa, "aedIniciativa", p, function() end);
+	end);
+	if not ok then Log.i("Ficha de Aedrim", "iniciativa no tracker: " .. tostring(erro)); end;
 end;
 function Aedrim.concentracaoMudou(sheet, form)
 	quandoParar(form, "_aedVezConc", function() Aedrim.anotaNoTracker(sheet, true); end);

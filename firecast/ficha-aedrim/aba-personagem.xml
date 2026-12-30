@@ -97,7 +97,7 @@
 						<aedCampo id="Desl" text="Deslocamento" field="deslocamento" min="84" altura="66" fontSize="20"/>
 						<flowPart name="aedParteIni" minWidth="84" maxWidth="600" height="66" margins="{left=3, right=3, bottom=4}">
 							<aedRotulo id="Ini" text="Iniciativa"/>
-							<rectangle name="aedBtnIniciativa" align="right" width="34" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="8" yradius="8" margins="{left=3}" padding="{left=7, right=7, top=7, bottom=7}" hitTest="true" cursor="handPoint" hint="Clique rola a iniciativa. Botão direito escolhe o tipo.">
+							<rectangle name="aedBtnIniciativa" align="right" width="34" color="#9E1F32" strokeColor="#E5566B" strokeSize="1" xradius="8" yradius="8" margins="{left=3}" padding="{left=7, right=7, top=7, bottom=7}" hitTest="true" cursor="handPoint" hint="Clique rola a iniciativa e a anota no Tracker de Combate. Botão direito escolhe o tipo.">
 								<image name="aedImgIniciativa" align="client" src="imagens/dado.png" style="proportional" hitTest="false"/>
 								<event name="onClick">Aedrim.iniciativa(sheet, true);</event>
 								<event name="onMenu">Aedrim.iniciativa(sheet, false);</event>

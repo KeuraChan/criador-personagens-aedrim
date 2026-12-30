@@ -516,7 +516,7 @@ faz('clica("RicoNotas")', 'dispara(form.aedLinkRicoNotas)'); confere('editor ric
 L.execute("""
   form:setNodeObject(CZ); ROT=common.onClick; common.onClick=function(n,f,a) f(CZ,"normal",a,MESA.chat) end; BANCO=NDB.newMemNodeDatabase(); PODE=true; PEDIDOS={}; OUVE=nil; ABRIU={}
   NDB.getState=function() return "open" end; NDB.testPermission=function() return PODE end
-  NDB.newBroadcastListener=function(_,id,cb) OUVE=cb; return {destroy=function() end} end
+  NDB.newBroadcastListener=function(_,id,cb) OUVIDOS=OUVIDOS or {}; OUVIDOS[id]=cb; OUVE=function(q,i,p) OUVIDOS[i](q,i,p) end; return {destroy=function() end} end
   NDB.broadcastMessage=function(_,id,p) PEDIDOS[#PEDIDOS+1]=id; PEDIDO=p end
   Utils.removerFmtChat=function(t) return (t:gsub("%[§.-%]","")) end
   Firecast.getBibliotecaItemDe=function() return {codigoInterno=77} end
@@ -542,6 +542,17 @@ faz('OUVE("ana","aedConcentracao",PEDIDO)'); confere('jogador não atende pedido
 L.execute('M1=NOVOJOG("mestre",true); M0=NOVOJOG("aux",true); MESA.meuJogador=M1; MESA.jogadores={EU,M1}'); faz('OUVE("ana","aedConcentracao",PEDIDO)'); confere('mestre atende', ev('efs(AT)'), 'Caído/nil|Concentração: Bênção/10')
 faz('OUVE("ana","aedConcentracao","lixo")', 'OUVE("ana","aedConcentracao",{magia={}, codigo=77})'); confere('pedido estranho', ev('efs(AT)'), 'Caído/nil')
 faz('MESA.jogadores={M0,EU,M1}', 'ESPERA={}', 'OUVE("ana","aedConcentracao",PEDIDO)'); confere('segundo mestre espera', ev('efs(AT)'), 'Caído/nil'); faz('passaTempo()'); confere('e então confere', ev('efs(AT)'), 'Caído/nil|Concentração: Bênção/10')
+# iniciativa: o resultado final vai para o ator, sem mexer nos efeitos
+L.execute('MESA.jogadores={EU,M1}; EF=efs(AT); PEDIDOS={}; local n=0; for _ in pairs(OUVIDOS) do n=n+1 end; assert(n==2)'); faz('DADOS={17}; Aedrim.iniciativa(CZ,true)'); confere('mestre rola a iniciativa', (ev('AT.iniciativa'), ev('OUTRO.iniciativa'), ev('efs(AT)==EF'), ev('#PEDIDOS')), (17, None, True, 0))
+def dado(total, *d20): return '{resultado=%d,ops={{resultados={%s}}}}' % (total, ','.join(map(str, d20)))
+faz('DADOS={%s}; common.rolaIniciativa(CZ,"vantagem",nil,MESA.chat)' % dado(24, 5, 16)); confere('vantagem vale o maior', ev('AT.iniciativa'), 19)
+faz('DADOS={%s}; common.rolaIniciativa(CZ,"desvantagem",nil,MESA.chat)' % dado(24, 5, 16)); confere('desvantagem vale o menor', ev('AT.iniciativa'), 8)
+L.execute('MESA.meuJogador=EU; PEDIDO=nil'); faz('DADOS={12}; Aedrim.iniciativa(CZ,true)'); confere('jogador pede a iniciativa', (ev('AT.iniciativa'), ev('PEDIDOS[1]'), ev('PEDIDO.codigo'), ev('PEDIDO.iniciativa')), (8, 'aedIniciativa', 77, 12))
+L.execute('MESA.meuJogador=M1'); faz('OUVE("ana","aedIniciativa",PEDIDO)'); confere('mestre anota a do jogador', (ev('AT.iniciativa'), ev('efs(AT)==EF')), (12, True))
+faz(*['OUVE("ana","aedIniciativa",%s)' % p for p in ('"lixo"', '{codigo=77}', '{codigo=77,iniciativa={}}', '{codigo=77,iniciativa=1e9}', '{codigo=77,iniciativa=0/0}')]); confere('iniciativa estranha', (ev('AT.iniciativa'), ev('efs(AT)==EF')), (12, True))
+L.execute('MESA.meuJogador=EU; PODE=true'); faz('DADOS={3}; Aedrim.iniciativa(CZ,true)'); confere('jogador com permissão grava', (ev('AT.iniciativa'), ev('#PEDIDOS')), (3, 1))
+L.execute('AB=MESA.codigoInterno; MESA.codigoInterno=9; OA=MESA.abrirNDBDeMesa; MESA.abrirNDBDeMesa=function() error("x") end; NR=#ROLAGENS'); faz('DADOS={9}; Aedrim.iniciativa(CZ,true)'); confere('erro no tracker não atrapalha a rolagem', (ev('#ROLAGENS-NR'), ev('AT.iniciativa')), (1, 3))
+L.execute('MESA.codigoInterno=AB; MESA.abrirNDBDeMesa=OA; MESA.meuJogador=M1; PODE=false')
 # sem o código: pelo login e pelo nome
 faz('BANCO.atores={}; A1=ator{nome="ana"}; A2=ator{nome="x",login="EU"}', 'muda("Bênção")'); confere('pelo login', (ev('efs(A1)'), ev('efs(A2)')), ('', 'Concentração: Bênção/10'))
 faz('BANCO.atores={}; A1=ator{nome="Ana"}; A3=ator{nome="Czar",chavePer=3}', 'muda("Bênção")'); confere('pelo nome', (ev('efs(A1)'), ev('efs(A3)')), ('Concentração: Bênção/10', ''))
