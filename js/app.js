@@ -582,12 +582,21 @@ function featuresSub(sc, ate) {
   return featsCompSub(classe(), sc, ate);
 }
 /**
- * Espaços de magia de "terço de conjurador" (Cavaleiro Arcano e Ladrão Arcano) por nível, do Livro do Jogador.
+ * Espaços de magia de "terço de conjurador" (Cavaleiro Arcano e Ladrão Arcano) por nível: iguais no Livro do Jogador e em Aedrim.
  * Fica aqui porque o SRD só traz a tabela das classes conjuradoras completas.
  */
 const TERCO = { 3: [2], 4: [3], 5: [3], 6: [3], 7: [4, 2], 8: [4, 2], 9: [4, 2], 10: [4, 3], 11: [4, 3], 12: [4, 3], 13: [4, 3, 2], 14: [4, 3, 2], 15: [4, 3, 2], 16: [4, 3, 3], 17: [4, 3, 3], 18: [4, 3, 3], 19: [4, 3, 3, 1], 20: [4, 3, 3, 1] };
-/** Magias conhecidas do terço de conjurador por nível da classe (Cavaleiro Arcano e Ladino Trapaceiro). */
-const TERCO_CONHECIDAS = { 3: 3, 4: 4, 5: 4, 6: 4, 7: 5, 8: 6, 9: 6, 10: 7, 11: 8, 12: 8, 13: 9, 14: 10, 15: 10, 16: 11, 17: 11, 18: 11, 19: 12, 20: 13 };
+/**
+ * Magias conhecidas do terço de conjurador por nível da classe, pelas tabelas de Aedrim (doc v7, p. 50 e 52).
+ * Regra de Keura (31/12/2026): vale a tabela de Aedrim, não a do Livro do Jogador. As duas subclasses têm a
+ * mesma coluna "Magias": 4 no 3º nível e 16 no 20º (no Livro do Jogador eram 3 e 13).
+ */
+const TERCO_CONHECIDAS = { 3: 4, 4: 5, 5: 5, 6: 6, 7: 7, 8: 8, 9: 8, 10: 9, 11: 10, 12: 11, 13: 11, 14: 12, 15: 13, 16: 13, 17: 14, 18: 14, 19: 15, 20: 16 };
+/**
+ * Truques do terço de conjurador (tabelas de Aedrim): quantos sabe no 3º nível e em que níveis ganha mais um.
+ * Cavaleiro Arcano: 2, mais um no 8º e no 12º. Ladrão Arcano: 3 (Mãos Mágicas e mais dois), mais um no 10º e no 15º.
+ */
+const TERCO_TRUQUES = { 'cavaleiro-arcano': { inicio: 2, mais: [8, 12] }, 'ladrao-arcano': { inicio: 3, mais: [10, 15] } };
 /** Valores da API medidos em pés: viram metros (5 pés = 1,5 m). */
 const PES_KEYS = new Set(['unarmored_movement', 'aura_range']);
 /** Tradução dos valores específicos de cada classe que a API devolve em inglês (ex.: rage_count). */
@@ -602,8 +611,9 @@ function infoNivel(c, sc, n) {
   let espacos = [];
   if (c.id !== 'monge' && l?.magia) espacos = Array.from({ length: 9 }, (_, i) => l.magia['spell_slots_level_' + (i + 1)] || 0);
   if (sc?.conjuracao && n >= 3) espacos = TERCO[n] || [];
-  // Cavaleiro Arcano / Ladino Trapaceiro (Livro do Jogador): truques e magias conhecidas da própria tabela.
-  const terco = sc?.conjuracao && n >= 3 ? { truques: (sc.id === 'ladrao-arcano' ? 3 : 2) + (n >= 10 ? 1 : 0), conhecidas: TERCO_CONHECIDAS[n] } : null;
+  // Cavaleiro Arcano / Ladrão Arcano (Aedrim): truques e magias conhecidas da própria tabela.
+  const tt = TERCO_TRUQUES[sc?.id] || TERCO_TRUQUES['cavaleiro-arcano'];
+  const terco = sc?.conjuracao && n >= 3 ? { truques: tt.inicio + tt.mais.filter(m => n >= m).length, conhecidas: TERCO_CONHECIDAS[n] } : null;
   // Classe fora do SRD (Artífice): tabela do compêndio, cada nível = [truques, espaços do 1º círculo em diante].
   const tab = !l && c.comp ? COMP?.classes?.[c.comp]?.tabela?.[n] : null;
   if (tab) return { espacos: tab.slice(1), truques: tab[0], conhecidas: undefined, esp: [], maxCirculo: tab.length - 1 };
