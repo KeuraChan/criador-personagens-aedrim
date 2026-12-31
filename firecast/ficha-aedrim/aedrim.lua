@@ -1851,8 +1851,21 @@ function Aedrim.novoRecurso(c)
 	c.barColor = "red"; c.valMax = 1; c.valCur = 1; c.valPrev = 1;
 	c[CURTO] = "Não Muda"; c[LONGO] = "Completa";
 end;
+--- "Rolar ao gastar um uso", dos detalhes do recurso: rola os dados com o nome dele. Aceita PROF, FOR... e número fixo.
+local function rolaRecurso(c)
+	local sheet = NDB.getRoot(c);
+	local chat = chatDe(sheet);
+	if vazio(c.rolagem) or not chat then return; end; -- fora de uma mesa o uso é gasto do mesmo jeito
+	local conta, nome = common.interpreta(sheet, tostring(c.rolagem)), vazio(c.name) and "Recurso" or c.name;
+	if tonumber(conta) then chat:enviarAcao(nome .. ": " .. int(conta)); -- sem dados não há o que rolar
+	elseif not vazio(conta) then rola(sheet, conta, nome, function() end); end;
+end;
+--- Botões − e +. Só quem clica passa por aqui, então os dados saem uma vez, mesmo com a ficha aberta em dois lugares.
 function Aedrim.usaRecurso(c, delta)
-	if c then c.valCur = math.max(0, math.min(int(c.valMax), int(c.valCur) + delta)); end;
+	if c == nil then return; end;
+	local antes = int(c.valCur);
+	c.valCur = math.max(0, math.min(int(c.valMax), antes + delta));
+	if delta < 0 and int(c.valCur) < antes then rolaRecurso(c); end;
 end;
 --- Até a 1.10.7 a aba Magias tinha "Pontos / Ki" (magias.spKi). O valor escrito lá vira um recurso, a não ser que a
 --- ficha já tenha o de Chi ou o de feitiçaria; nesse caso ele fica guardado como está.

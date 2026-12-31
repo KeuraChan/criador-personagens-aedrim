@@ -245,6 +245,14 @@ L.execute('CH0=#CHAT; R=NDB.createChildNode(sheet.contadores,"item"); Aedrim.nov
 confere('nome repetido', ev('R.name ~= "Sorte" or NDB.getChildNodes(sheet.contadores)[2].name ~= "Sorte"'), True)
 faz('dispara(fr.aedDevolve)', 'dispara(fr.aedLinkUsos)'); confere('recuperou', ev('CHAT[#CHAT]').startswith('recuperou 1'), True)
 faz('dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedGasta)', 'dispara(fr.aedLinkUsos)'); confere('gastou', ev('CHAT[#CHAT]').startswith('gastou 2'), True); confere('não passa de zero', ev('R.valCur'), 0)
+# dados do recurso: rolam uma vez a cada uso gasto no −, e só nele
+def gasta(rolagem, usos=2, botao='aedGasta'):
+    L.execute(f'R.rolagem={rolagem}; R.valCur={usos}; R.valMax=3; NR=#ROLAGENS; NC=#CHAT; DADOS={{4,4}}'); faz(f'dispara(fr.{botao})', 'DADOS={}')
+    return ev('#ROLAGENS-NR'), (ev('ROLAGENS[#ROLAGENS]') or '').split(' | ')[0] if ev('#ROLAGENS-NR') else None, ev('R.valCur')
+confere('− rola os dados', gasta('"1d8 + 2"'), (1, '1d8+2', 1)); confere('com o nome do recurso', ev('R.name') in ev('ROLAGENS[#ROLAGENS]'), True)
+confere('− com PROF', gasta('"1d6+PROF"')[:2], (1, '1d6+%d' % ev('math.floor(tonumber(sheet.bonusProficiencia) or 0)')))
+confere('− sem dados', gasta('nil'), (0, None, 1)); confere('− com zero usos', gasta('"1d8"', 0), (0, None, 0)); confere('+ não rola', gasta('"1d8"', 1, 'aedDevolve'), (0, None, 2))
+confere('número fixo vai ao chat', (gasta('"5"'), ev('CHAT[#CHAT]').endswith(': 5')), ((0, None, 1), True))
 L.execute('NDB.deleteNode(R)')
 # sobrepeso: limites calculados pela Força ou escritos à mão
 L.execute('CG=NDB.newMemNodeDatabase(); CG.atributos={}; CG.atributos.forca=15; function carga(p,l,m,x) CG.weight=p; CG.cargaLeve=l; CG.cargaMaxima=m; CG.weightAdd=x; Aedrim.recalcula(CG, form); return CG.cargaEstado:match("^[^:.]+").."|"..form.aedRotCargaLeve:getText():gsub("^Carga leve:? ?","").."|"..form.aedRotCargaMaxima:getText():gsub("^Máxima:? ?","") end')
