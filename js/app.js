@@ -483,7 +483,9 @@ const telemCriacao = () => mongeElemCriacao() ? arr(E.truquesElem).filter(n => M
 const linhaDisciplina = d => `Disciplina elemental: ${d.nome} (${d.ki ? d.ki + ' ki' : 'sem custo de ki'}${d.magia ? ', conjura ' + d.magia : ''}): ${d.texto}`;
 /** Magias que as disciplinas e o Iniciado no Caminho põem na ficha (extras do grimório). */
 /** Magias que vêm de escolhas (truque da Tradição do Arqueiro Arcano): entram como extras do grimório. */
-const magiasDeEscolhas = (lista, vals, nivelDe) => lista.filter(e => e.magia).flatMap(e => arr(vals[e.id]).slice(0, nivelDe(e)).filter(Boolean).map(nome => ({ nome, fonte: e.label })));
+const magiasDeEscolhas = (lista, vals, nivelDe) => lista.filter(e => e.magia).flatMap(e => arr(vals[e.id]).slice(0, nivelDe(e)).filter(Boolean).map(v => ({ nome: magiaDaEscolha(e, v), fonte: e.label })));
+/** Nome da magia de um valor escolhido: a própria opção ou, se a opção disser, outra magia (Afinidade "Bem" → Curar Ferimentos). */
+const magiaDaEscolha = (e, v) => opcoesEscolha(e).find(o => o.nome === v)?.magia || v;
 const extrasDisciplinas = (disc, truques) => truques.map(n => ({ nome: n, fonte: 'Iniciado no Caminho' }))
   .concat(disc.map(discPorNome).filter(d => d && d.magia).map(d => ({ nome: d.magia, fonte: `Disciplina: ${d.nome} (${d.ki} ki)` })));
 /**
@@ -820,9 +822,9 @@ function opcionaisHTML(c) {
 function compHTML(c) {
   // Só a contagem de magias, e só das que a classe pode usar (lista da classe, ou do Mago para
   // subclasses conjuradoras como Cavaleiro Arcano e Trapaceiro Arcano).
-  const sc = subclasse(), lista = c?.conjuracao ? c.srd : sc?.conjuracao ? 'wizard' : '';
+  const sc = subclasse(), lista = c?.conjuracao ? c.srd : sc?.conjuracao ? 'wizard' : '', extra = c?.conjuracao ? listaExtraSub(sc, c) : '';
   const resumo = !c ? '' : lista
-    ? `${listaMagias().filter(x => x.classes.includes(lista)).length} magias disponíveis para ${c.nome}${!c.conjuracao ? ' (' + sc.nome + ', lista do Mago)' : ''} — Livro do Jogador, Aedrim${E.livroExtra && E.livroExtra !== 'Nenhum' ? ' e ' + E.livroExtra : ''}.`
+    ? `${listaMagias().filter(x => x.classes.includes(lista) || (extra && x.classes.includes(extra))).length} magias disponíveis para ${c.nome}${!c.conjuracao ? ' (' + sc.nome + ', lista do Mago)' : ''}${extra ? ' (' + sc.nome + ': com a lista do ' + nomeLista(extra) + ')' : ''} — Livro do Jogador, Aedrim${E.livroExtra && E.livroExtra !== 'Nenhum' ? ' e ' + E.livroExtra : ''}.`
     : `${c.nome}${sc && sc.id !== 'outra' ? ' (' + sc.nome + ')' : ''} não conjura magias.`;
   // O site já vem com o compêndio base; o painel só serve para acrescentar arquivos de outros livros.
   return `<div class="painel"><h3 style="margin-top:0">Magias disponíveis</h3>
@@ -1509,10 +1511,21 @@ function limitesMagiaClasse() {
   if (!info.maxCirculo && !info.truques) return null;
   const todas = ['clerigo', 'druida', 'paladino', 'artifice'].includes(c.id);
   const magias = todas ? 0 : c.id === 'mago' ? 6 + 2 * (E.nivel - 1) : Number(info.conhecidas) || 0;
-  return { lista, truques: Number(info.truques) || 0, magias, maxCirculo: info.maxCirculo, todas, rotulo: c.id === 'mago' ? 'Magias no grimório' : 'Magias conhecidas' };
+  return { lista, extra: c.conjuracao ? listaExtraSub(sc, c) : '', truques: Number(info.truques) || 0, magias, maxCirculo: info.maxCirculo, todas, rotulo: c.id === 'mago' ? 'Magias no grimório' : 'Magias conhecidas' };
 }
-/** Magias de uma lista até o círculo max (só as permitidas para o personagem). */
-const magiasDaLista = (lista, max, min = 0) => listaMagias().filter(x => x.nivel >= min && x.nivel <= max && (!lista || x.classes.includes(lista)));
+/** Magias de uma lista (ou de várias: ['sorcerer', 'cleric']) até o círculo max (só as permitidas para o personagem). */
+const magiasDaLista = (lista, max, min = 0) => { const ls = [].concat(lista || []).filter(Boolean);
+  return listaMagias().filter(x => x.nivel >= min && x.nivel <= max && (!ls.length || ls.some(l => x.classes.includes(l)))); };
+/**
+ * Subclasses que somam a lista de magias de outra classe à da classe (pedido de Keura, 31/12/2026).
+ * Alma Divina (Feiticeiro, Guia de Xanathar), "Magia Divina" do 1º nível: sempre que a Conjuração deixa aprender
+ * ou trocar um truque ou uma magia, ela pode vir da lista do Clérigo ou da do Feiticeiro (e vira magia de feiticeiro).
+ * Chave: nome em inglês da subclasse, em minúsculas → lista extra (chave do Livro do Jogador).
+ */
+const LISTA_EXTRA_SUB = { 'divine soul': 'cleric' };
+/** Lista extra da subclasse ('' se não tiver). Fichas importadas sem a subclasse ligada: procura pelo nome escrito. */
+const listaExtraSub = (sc, c, nomeSub) => (sc?.en && LISTA_EXTRA_SUB[nucleo(sc.en).toLowerCase()])
+  || (c?.id === 'feiticeiro' && !sc && /alma divina|divine soul/i.test(String(nomeSub || '')) ? 'cleric' : '');
 /** Escolhas guardadas: E.magiasEscolha = { classe: { truques:[], magias:[] }, '<fonte>': { lista, truques:[], magias:[] } } */
 const escMag = id => { E.magiasEscolha = E.magiasEscolha || {}; return E.magiasEscolha[id] = Object.assign({ truques: [], magias: [], lista: '' }, E.magiasEscolha[id]); };
 /** O que ainda falta escolher de magias (vazio = completo). */
@@ -1543,9 +1556,12 @@ function magiasPassoHTML() {
   let h = '<div class="painel"><h3 style="margin-top:0">Magias</h3>'
     + `<div class="linha"><div><label for="mag-livro">Livro</label><select id="mag-livro"><option value="">Todos os livros do personagem</option>${livros.map(l => `<option ${E.magLivro === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>`
     + '<p class="nota">Toque no ⓘ ou aperte e segure sobre uma magia para ler a descrição inteira; passando o mouse aparece o começo. Você pode trocar as magias depois, na ficha.</p>';
-  if (lc) { const e = escMag('classe'), c = classe();
-    if (lc.truques) h += caixasMagia('classe', 't', magiasDaLista(lc.lista, 0), e.truques, lc.truques, `Truques de ${c.nome}`);
-    if (lc.magias) h += caixasMagia('classe', 'm', magiasDaLista(lc.lista, lc.maxCirculo, 1), e.magias, lc.magias, `${lc.rotulo} (até o ${lc.maxCirculo}º círculo)`);
+  if (lc) { const e = escMag('classe'), c = classe(), listas = [lc.lista, lc.extra];
+    // Magias que já vêm de escolhas (ex.: a da Afinidade Divina) não aparecem de novo nas da classe.
+    const deEscolha = new Set(magiasDeEscolhas(escolhasCriacao(), E.escolhasNivel || {}, x => qtdEscolha(x, E.nivel)).map(x => x.nome)), semEsc = l => l.filter(x => !deEscolha.has(x.nome));
+    if (lc.extra) h += `<p class="nota">${esc(subclasse()?.nome || '')}: os truques e as magias também podem vir da lista do ${esc(nomeLista(lc.extra))} (viram magias de ${esc(c.nome.toLowerCase())}).</p>`;
+    if (lc.truques) h += caixasMagia('classe', 't', semEsc(magiasDaLista(listas, 0)), e.truques, lc.truques, `Truques de ${c.nome}${lc.extra ? ' ou ' + nomeLista(lc.extra) : ''}`);
+    if (lc.magias) h += caixasMagia('classe', 'm', semEsc(magiasDaLista(listas, lc.maxCirculo, 1)), e.magias, lc.magias, `${lc.rotulo} (até o ${lc.maxCirculo}º círculo${lc.extra ? ', listas do ' + c.nome + ' e do ' + nomeLista(lc.extra) : ''})`);
     if (lc.todas && lc.maxCirculo) h += `<p class="nota">${esc(c.nome)} conhece toda a lista da classe: as magias preparadas são marcadas na ficha.</p>`; }
   fontes.forEach(f => { const r = f.regra, e = escMag(f.id);
     h += `<h4 style="margin-bottom:4px">${esc(f.nome)} <span class="nota">(${f.tipo})</span></h4>`;
@@ -1944,7 +1960,9 @@ function dadosGrimorio(f) {
   const todas = listaMagias();
   // Lista da classe: a guardada na ficha ou, em fichas importadas do Firecast, a da classe reconhecida pelo nome.
   const lista = f.listaMagias || (c?.conjuracao ? c.srd : '');
-  const disponiveis = todas.filter(x => x.nivel <= max && (!lista || x.classes.includes(lista) || daSub(x)));
+  // Alma Divina (e outras de LISTA_EXTRA_SUB): a lista extra entra em "as que posso pegar" do Adicionar magia.
+  const extraL = c?.conjuracao && lista === c.srd ? listaExtraSub(sc, c, f.subclasse) : '';
+  const disponiveis = todas.filter(x => x.nivel <= max && (!lista || x.classes.includes(lista) || daSub(x) || (extraL && x.classes.includes(extraL))));
   const sempre = new Set(modo === 'conhecidas' ? [] : disponiveis.filter(x => x.nivel > 0 && daSub(x)).map(x => x.nome));
   const porNome = Object.fromEntries(todas.map(x => [x.nome, x]));
   let conhecidas = g.conhecidas.map(n => porNome[n] || { nome: n, nivel: 0, escola: '', texto: '', avulsa: true });
@@ -3117,7 +3135,7 @@ function aplicarLevelUp(f) {
     escL.forEach(({ e, n }) => arr(LVL.esc?.[e.id]).slice(0, n).forEach((v, j) => { if (!v) return; const tx = arr(LVL.escTxt?.[e.id])[j] || '';
       loja[e.id] = arr(loja[e.id]).concat([v]); lojaTxt[e.id] = arr(lojaTxt[e.id]).concat([tx]);
       extras.push(linhaEscolha(e, v, tx, e.sub ? (sc?.nome || c.nome) : c.nome));
-      if (e.magia) { const g = grim(f); g.extras = arr(g.extras); if (!g.extras.some(y => y.nome === v)) g.extras.push({ nome: v, fonte: e.label }); } }));
+      if (e.magia) { const g = grim(f), nm = magiaDaEscolha(e, v); g.extras = arr(g.extras); if (!g.extras.some(y => y.nome === nm)) g.extras.push({ nome: nm, fonte: e.label }); } }));
   }
   // 2b. características opcionais marcadas
   const opcNovas = [...document.querySelectorAll('.lvl-opc:checked')].map(x => x.value);
@@ -3268,6 +3286,9 @@ document.addEventListener('click', ev => {
     if (t.closest('.cartoes.bloq')) return; // abaixo do nível da subclasse: só consulta
     E.subclasseId = E.subclasseId === t.dataset.id ? null : t.dataset.id;
     E.periciasSub = []; E.especializacao = [];
+    // Magias da classe já marcadas que não estão mais na lista (ex.: as de Clérigo ao trocar a Alma Divina por outra).
+    { const lc = limitesMagiaClasse(), e = E.magiasEscolha?.classe;
+      if (lc && e) { const ok = new Set(magiasDaLista([lc.lista, lc.extra], 9).map(x => x.nome)); e.truques = arr(e.truques).filter(n => ok.has(n)); e.magias = arr(e.magias).filter(n => ok.has(n)); } }
     // "Outra" foge das subclasses listadas: avisa que precisa do aval do mestre.
     if (E.subclasseId === 'outra') { salvar(); render(); return modal('Confirme com seu mestre', `<p>Você escolheu uma subclasse que não está na lista do site. Confirme com seu mestre antes de usá-la.</p><p>Escreva o nome da subclasse e registre as características na ficha a partir do livro.</p><button type="button" class="btn pri" id="modal-ok">Entendi</button>`); }
   }
