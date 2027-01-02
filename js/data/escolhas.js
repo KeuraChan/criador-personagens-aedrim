@@ -17,7 +17,8 @@
  *   requer   { escolha, valor }: a opção só aparece se outra escolha tiver esse valor (ex.: melhoria do estilo)
  *   excluiEstilo  a opção some se for o Estilo de Luta do 1º nível (não se repete estilo)
  *   livre    a opção pede um texto (ex.: "Duas raças humanoides" pede quais)
- *   magia    o valor escolhido é uma magia que entra na ficha (truque da Tradição do Arqueiro Arcano)
+ *   magia    o valor escolhido é uma magia que entra na ficha (truque da Tradição do Arqueiro Arcano); se a opção
+ *            tiver "magia", entra essa magia (Afinidade Divina: "Bem" põe Curar Ferimentos)
  *   oculta   nomes de características que só valem para quem as escolhe: saem da lista automática e
  *            entram na ficha pela escolha (ex.: os seis "Estilo Adicional" do Campeão)
  *   nota     aviso curto mostrado junto da escolha
@@ -85,6 +86,17 @@
 
     { id: 'metamagia', classe: 'feiticeiro', label: 'Metamagia', qtd: { 3: 2, 10: 3, 17: 4 }, opcoes: { srd: 'metamagic-' } },
     { id: 'ancestral', classe: 'feiticeiro', sub: 'draconica', label: 'Ancestral Dracônico', qtd: { 1: 1 }, opcoes: { srd: 'dragon-ancestor-' } },
+    // Alma Divina (Guia de Xanathar), Magia Divina do 1º nível (Keura, 31/12): a afinidade dá uma magia a mais, que é
+    // magia de feiticeiro mas não conta no limite de magias conhecidas. "magia" na opção = a magia que entra na ficha.
+    { id: 'afinidade-divina', classe: 'feiticeiro', sub: 'livro:Alma Divina', label: 'Afinidade Divina', qtd: { 1: 1 }, magia: true,
+      nota: 'A magia da afinidade não conta no limite de magias conhecidas. Se trocá-la depois, a nova tem que ser da lista do Clérigo.',
+      opcoes: [
+        { nome: 'Bem', magia: 'Curar Ferimentos', texto: 'Você aprende Curar Ferimentos. Com Asas de Outro Mundo (14º nível), as asas são de águia.' },
+        { nome: 'Mal', magia: 'Infligir Ferimentos', texto: 'Você aprende Infligir Ferimentos. Com Asas de Outro Mundo (14º nível), as asas são de morcego.' },
+        { nome: 'Ordem', magia: 'Bênção', texto: 'Você aprende Bênção. Com Asas de Outro Mundo (14º nível), as asas são de águia.' },
+        { nome: 'Caos', magia: 'Perdição', texto: 'Você aprende Perdição. Com Asas de Outro Mundo (14º nível), as asas são de morcego.' },
+        { nome: 'Neutralidade', magia: 'Proteção contra o Bem e o Mal', texto: 'Você aprende Proteção contra o Bem e o Mal. Com Asas de Outro Mundo (14º nível), as asas são de libélula.' }
+      ] },
 
     { id: 'terreno-druida', classe: 'druida', sub: 'terra', label: 'Terreno do Círculo da Terra', qtd: { 2: 1 }, opcoes: { srd: 'circle-of-the-land-' } },
 
