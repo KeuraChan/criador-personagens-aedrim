@@ -1192,7 +1192,7 @@ function telaInicio() {
         <label class="btn grande" for="arquivo" style="margin:0;font-weight:600">Importar ficha (XML)<small>Abra um arquivo exportado por este criador.</small></label>
         <input type="file" id="arquivo" accept=".xml,text/xml,application/xml" hidden>
         <button type="button" class="btn" id="colar">Colar XML em vez de abrir arquivo</button>
-        <button type="button" class="btn grande" id="inicio-ficha-fc">⬇ Baixar a Ficha de Aedrim para o Firecast<small>O plugin da ficha${versaoFichaTxt() ? ` (${versaoFichaTxt()})` : ''}, com o passo a passo para instalar.</small></button>
+        <button type="button" class="btn grande" id="inicio-ficha-fc">⬇ Baixar a Ficha de Aedrim para o Firecast<small>O plugin da ficha, com o passo a passo para instalar.</small></button>
       </div>
       ${versaoHTML()}
     </div>
@@ -2100,10 +2100,13 @@ function recursosCalculados(f) {
       daSubclasse: x.sc && x.nivel >= x.c.nivelSub ? featuresSub(x.sc, x.nivel) : [] });
   })));
 }
-/** Todos os recursos da ficha, com os gastos: os das classes e os que o jogador criou no Firecast. */
+/**
+ * Todos os recursos da ficha, com os gastos: os das classes e os que o jogador criou no Firecast.
+ * Duração e concentração (ficha do Firecast 1.17.0) dos recursos de classe ficam em f.recursosAjustes; o site só guarda e devolve.
+ */
 function recursosDaFicha(f) {
-  const gastos = f.recursosGastos || {}, extra = f.recursosExtra || {};
-  const daClasse = recursosCalculados(f).map(q => ({ ...q, max: q.max + (Number(extra[q.nome]) || 0) }));
+  const gastos = f.recursosGastos || {}, extra = f.recursosExtra || {}, ajustes = f.recursosAjustes || {};
+  const daClasse = recursosCalculados(f).map(q => ({ ...q, ...ajustes[q.nome], max: q.max + (Number(extra[q.nome]) || 0) }));
   return daClasse.concat(arr(f.recursosProprios).filter(q => !daClasse.some(x => mesmoNome(x.nome, q.nome))).map(q => ({ ...q, proprio: true })))
     .map(q => ({ ...q, gastos: Math.min(q.max, Number(gastos[q.nome]) || 0) }));
 }
@@ -2118,14 +2121,17 @@ const rotuloPV = f => { const m = pvMaximo(f); return m !== (Number(f.pvMax) || 
 /** Guarda os recursos que vieram do Firecast. "proprio" só existe no XML da nossa ficha; no antigo não dá para saber. */
 function guardaRecursos(f, lista) {
   const daClasse = recursosCalculados(f), temClasse = classesDaFicha(f).length > 0;
-  f.recursosGastos = {}; f.recursosExtra = {}; f.recursosProprios = [];
+  f.recursosGastos = {}; f.recursosExtra = {}; f.recursosProprios = []; f.recursosAjustes = {};
   lista.forEach(q => {
     const c = daClasse.find(x => mesmoNome(x.nome, q.nome));
     if (!c && q.proprio === false && temClasse) return; // recurso do site que o personagem não tem mais
     if (q.gastos) f.recursosGastos[c ? c.nome : q.nome] = q.gastos;
-    if (!c) f.recursosProprios.push({ nome: q.nome, max: q.max, curto: q.curto, longo: q.longo, dado: q.dado, texto: q.texto });
+    // Duração em turnos e "usa concentração" (ficha 1.17.0): só quando vieram no arquivo.
+    const aj = Object.fromEntries([['duracao', q.duracao], ['concentra', q.concentra]].filter(([, v]) => v !== undefined && v !== ''));
+    if (!c) f.recursosProprios.push({ nome: q.nome, max: q.max, curto: q.curto, longo: q.longo, dado: q.dado, texto: q.texto, ...aj });
+    else if (Object.keys(aj).length) f.recursosAjustes[c.nome] = aj;
     // Só o que passa da tabela é ajuste do jogador; a menos quer dizer que o atributo ou o nível subiu depois.
-    else if (q.max > c.max) f.recursosExtra[c.nome] = q.max - c.max;
+    if (c && q.max > c.max) f.recursosExtra[c.nome] = q.max - c.max;
   });
 }
 /** Aplica um descanso na ficha: 'curto' ou 'longo'. */
@@ -2300,8 +2306,11 @@ function abrirListaMagias() {
 // Botões da aba de consulta do topo (fora do #app, então têm tratador próprio).
 /** Arquivo do plugin da Ficha de Aedrim para o Firecast (gerado na pasta firecast/ do repositório e copiado para downloads/). */
 const ARQ_FICHA_FC = 'downloads/Ficha-de-Aedrim.rpk';
-/** "versão 1.16.0" do plugin (window.VERSAO_FICHA, em js/versao.js), para os avisos do download. Vazio se faltar. */
-const versaoFichaTxt = () => window.VERSAO_FICHA ? `versão ${esc(String(window.VERSAO_FICHA))}` : '';
+/**
+ * "(v1.17.0.1)" do plugin (window.VERSAO_FICHA, em js/versao.js), ao lado do botão de baixar. Vazio se faltar.
+ * Pedido de Keura (02/01/2027): a versão fica discreta, só ali; saiu do aviso da janela e dos outros textos.
+ */
+const versaoFichaTxt = () => window.VERSAO_FICHA ? `(v${esc(String(window.VERSAO_FICHA))})` : '';
 /**
  * Aba "Ficha do Firecast" (pedido de Keura, 28/12): baixa o plugin e mostra, com as imagens de img/firecast/,
  * o caminho para instalar: Configurações → Plugins → Instalar um plugin → escolher o arquivo → Abrir.
@@ -2309,8 +2318,7 @@ const versaoFichaTxt = () => window.VERSAO_FICHA ? `versão ${esc(String(window.
 function abrirDownloadFicha() {
   modal('Ficha de Aedrim para o Firecast', `<div class="dl-ficha">
     <p>A Ficha de Aedrim é um plugin do Firecast com o mesmo formato que este site exporta: o XML do menu "Exportar" (ou o "Copiar para o Firecast") abre nela sem perder nada, e o que você muda lá volta para cá pela importação.</p>
-    ${versaoFichaTxt() ? `<p class="dl-ficha-versao">Este download é a Ficha de Aedrim <b>${versaoFichaTxt()}</b>. No Firecast, a versão instalada aparece em Configurações → Plugins.</p>` : ''}
-    <p><a class="btn pri" id="dl-ficha-baixar" href="${ARQ_FICHA_FC}" download="Ficha-de-Aedrim.rpk">⬇ Baixar a Ficha de Aedrim${window.VERSAO_FICHA ? ' ' + esc(String(window.VERSAO_FICHA)) : ''} (.rpk)</a> <span class="nota" id="dl-ficha-msg"></span></p>
+    <p><a class="btn pri" id="dl-ficha-baixar" href="${ARQ_FICHA_FC}" download="Ficha-de-Aedrim.rpk">⬇ Baixar a Ficha de Aedrim (.rpk)</a>${versaoFichaTxt() ? ` <span class="nota dl-ficha-v">${versaoFichaTxt()}</span>` : ''} <span class="nota" id="dl-ficha-msg"></span></p>
     <h4>Como instalar</h4>
     <ol>
       <li>No Firecast, clique em <b>Configurações</b> (a engrenagem, à esquerda).</li>
@@ -2337,7 +2345,7 @@ document.addEventListener('click', async e => {
   try {
     const r = await fetch(ARQ_FICHA_FC); if (!r.ok) throw new Error(r.status);
     const ok = await baixar('Ficha-de-Aedrim.rpk', new Uint8Array(await r.arrayBuffer()), 'application/octet-stream');
-    if (msg) msg.textContent = ok ? `Pronto: Ficha de Aedrim ${versaoFichaTxt()}. Se veio um .zip, descompacte para obter o .rpk.` : 'Não foi possível baixar.';
+    if (msg) msg.textContent = ok ? 'Pronto. Se veio um .zip, descompacte para obter o .rpk.' : 'Não foi possível baixar.';
   } catch (err) { if (msg) msg.textContent = 'Não foi possível baixar o arquivo da ficha.'; }
 }, true);
 $('#consulta-itens').addEventListener('click', abrirCatalogoItens);

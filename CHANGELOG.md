@@ -2,6 +2,11 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.13
+- Ficha do Firecast 1.17.0.1 (1.16.2 a 1.17.0.1): o botão − do recurso rola os dados dele; recurso com duração (em turnos) e concentração, que vão ao Tracker de Combate e ao campo Concentração; "Muda em" com valor negativo tira usos no descanso.
+- O XML da Ficha de Aedrim guarda e devolve a duração e a concentração dos recursos (atributos duracao e concentra), tanto dos recursos de classe quanto dos criados na ficha.
+- Download da ficha do Firecast: a versão do plugin fica discreta, só "(v1.17.0.1)" ao lado do botão de baixar (pedido de Keura).
+
 ## 1.1.12
 - Tags de magia (ideia de Keura): o que cada classe, subclasse, talento e traço de raça libera (listas, escolas, magias certas) fica numa tabela só, em js/data/acesso-magias.js, usada na criação, na ficha e no LVL UP.
 - Feiticeiro da Alma Divina (Guia de Xanathar): aprende também da lista do Clérigo. A Afinidade Divina (Bem, Mal, Ordem, Caos ou Neutralidade) é escolhida na criação e no LVL UP e dá a magia dela, que não conta no limite de magias conhecidas. Trocar de subclasse tira as magias que saíram da lista.
