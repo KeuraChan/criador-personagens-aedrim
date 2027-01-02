@@ -21,7 +21,7 @@
  *   recurso      usos que o traço dá (vão para "Dados de vida e recursos" da ficha e para os XMLs do Firecast):
  *                { nome?, usos, recarga, nivel?, dado? } ou uma lista deles (um por magia, por exemplo).
  *                usos: número, 'pb' (bônus de proficiência) ou atributo ('int', 'con'...), que vale o modificador
- *                (sem usos se for 0 ou menos). recarga: 'longo' ou 'curto' (curto = curto ou longo).
+ *                (sem usos se for 0 ou menos; min: 1 garante pelo menos um). recarga: 'longo' ou 'curto' (curto = curto ou longo).
  *                nivel: nível do personagem em que começa. dado: o que rola ao gastar, com {pb}, {nivel} ou {con}...,
  *                ou uma tabela por nível ({ 1: '1d10', 5: '2d10' }). Sem nome, vale o nome do traço.
  *   recursosEscolhas  { 'opção': recurso } — o mesmo para opções de "escolhas" (Características Felinas, Pais Élficos)
@@ -110,7 +110,7 @@ window.RACAS = [
       { nome: 'Parede Viva', texto: 'Ação bônus: posição defensiva com +4 de CA, vantagem em salvaguardas e testes de For e Con, deslocamento 0. Ação bônus para sair.' },
       { nome: 'Ombros Largos', texto: 'Capacidade de carga e limites de peso dobrados.' },
       { nome: 'Natureza Artificial', texto: 'Constructo e Humanóide; não come, bebe ou respira; Medicina vira Int (Arcanismo); imune a veneno, necrótico, envenenado e doenças; vulnerável a trovejante; desvantagem em Furtividade; só volta à vida no corpo construído com Desejo.' },
-      { nome: 'Conserto', texto: 'Ferramentas de artesão do material (ação) ou Reparar curam 2d8 + nível de personagem; usos = bônus de proficiência. Substitui o pacote de curandeiro para estabilizar.',
+      { nome: 'Conserto', texto: 'Com uma ação, ferramentas de artesão do seu material (pedra: de pedreiro; metal: de ferreiro; argila: de cerâmica) ou a magia Reparar devolvem 2d8 + nível de personagem PV. Usos = bônus de proficiência por descanso longo. A ferramenta ou Reparar substituem o pacote de curandeiro para estabilizar e na regra Dependência de Pacote de Curandeiro.',
         recurso: { usos: 'pb', recarga: 'longo', dado: '2d8+{nivel}' } }
     ]
   },
@@ -239,10 +239,10 @@ window.RACAS = [
     tracos: [
       { nome: 'Idade', texto: 'Adultos aos 13 anos; expectativa de vida parecida com a dos humanos. Medem de 1,60 a 1,80 m.' },
       { nome: 'Treinamento Marcial', texto: 'Proficiência com duas armas marciais e com armaduras leves.' },
-      { nome: 'Preservar Honra', texto: 'Ao errar um ataque ou falhar num teste, bônus igual ao número de aliados visíveis a 9 m (máx. +5). Usos = mod. de Inteligência por descanso longo.',
-        recurso: { usos: 'int', recarga: 'longo' } },
-      { nome: 'Táticas de Combate', texto: 'Ajudar como ação bônus (usos = mod. de Inteligência por descanso longo); você e o aliado ganham +3 m de deslocamento até seu próximo turno.',
-        recurso: { usos: 'int', recarga: 'longo' } },
+      { nome: 'Preservar Honra', texto: 'Ao errar uma jogada de ataque ou falhar num teste de habilidade ou de resistência, bônus na rolagem igual ao número de aliados que você vê a até 9 m (máx. +5). Usos = mod. de Inteligência (mín. 1); recupera todos num descanso curto.',
+        recurso: { usos: 'int', min: 1, recarga: 'curto' } },
+      { nome: 'Táticas de Combate', texto: 'Ajudar como ação bônus, um número de vezes igual ao mod. de Inteligência (mín. 1); você e a criatura ajudada ganham +3 m de deslocamento até o início do seu próximo turno. Recupera todos os usos num descanso curto.',
+        recurso: { usos: 'int', min: 1, recarga: 'curto' } },
       { nome: 'Ressentimento', texto: 'Na primeira vez que o aliado ajudado acertar um alvo, este tem desvantagem no próximo ataque dentro de 1 minuto.' }
     ]
   },

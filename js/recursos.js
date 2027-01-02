@@ -127,8 +127,8 @@ window.Recursos = (function () {
   }
 
   /**
-   * Recurso descrito em dados (traços de raça em js/data/races.js e TALENTOS abaixo): { nome?, usos, recarga, nivel?, dado?, texto? }.
-   * usos: número, 'pb' ou atributo ('int', 'con'...), que vale o modificador (0 ou menos = sem usos).
+   * Recurso descrito em dados (traços de raça em js/data/races.js e TALENTOS abaixo): { nome?, usos, min?, recarga, nivel?, dado?, texto? }.
+   * usos: número, 'pb' ou atributo ('int', 'con'...), que vale o modificador (0 ou menos = sem usos, a não ser que min dê um mínimo).
    * dado: texto com {pb}, {nivel} ou {for}...{car} trocados pelo número, ou tabela por nível do personagem.
    */
   function deDados(q, x, nomePadrao, texto) {
@@ -137,7 +137,7 @@ window.Recursos = (function () {
     const valor = k => k === 'pb' ? x.pb : k === 'nivel' ? x.n : Number(x.mod[k]) || 0;
     const dado = q.dado && typeof q.dado === 'object' ? porNivel(q.dado, x.n)
       : String(q.dado || '').replace(/(\+?)\{(\w+)\}/g, (_, mais, k) => { const v = valor(k); return !mais ? String(v) : v === 0 ? '' : v < 0 ? String(v) : '+' + v; });
-    return monta(q.nome || nomePadrao, Math.max(0, usos), q.recarga, dado, q.texto || texto);
+    return monta(q.nome || nomePadrao, Math.max(q.min || 0, usos), q.recarga, dado, q.texto || texto);
   }
   /**
    * Opções escolhidas numa escolha de raça, lidas na linha que o site escreve nas características de raça:
