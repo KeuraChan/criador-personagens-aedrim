@@ -2093,12 +2093,28 @@ function dadosVidaDaFicha(f) {
 }
 /** Recursos que as classes da ficha dão neste nível, sem os gastos. */
 function recursosCalculados(f) {
-  const pb = prof(Number(f.nivel) || 1), m = Object.fromEntries(ATR.map(a => [a.id, mod(Number(f.atributos[a.id]) || 10)]));
-  return window.Recursos.junta(classesDaFicha(f).map(x => comContextoDaFicha(f, () => {
-    E.classeId = x.c.id;
-    return window.Recursos.daClasse({ classe: x.c.id, nivel: x.nivel, mod: m, pb, daClasse: featuresClasse(x.c, x.nivel),
-      daSubclasse: x.sc && x.nivel >= x.c.nivelSub ? featuresSub(x.sc, x.nivel) : [] });
-  })));
+  const nivel = Number(f.nivel) || 1, pb = prof(nivel), m = Object.fromEntries(ATR.map(a => [a.id, mod(Number(f.atributos[a.id]) || 10)]));
+  const { r, s } = racaDaFicha(f);
+  return window.Recursos.junta([
+    ...classesDaFicha(f).map(x => comContextoDaFicha(f, () => {
+      E.classeId = x.c.id;
+      return window.Recursos.daClasse({ classe: x.c.id, nivel: x.nivel, mod: m, pb, daClasse: featuresClasse(x.c, x.nivel),
+        daSubclasse: x.sc && x.nivel >= x.c.nivelSub ? featuresSub(x.sc, x.nivel) : [] });
+    })),
+    // Raça e talentos usam o nível do personagem (soma das classes), como o bônus de proficiência.
+    window.Recursos.daRaca({ nivel, mod: m, pb, raca: r, subraca: s, texto: f.caracRaca }),
+    window.Recursos.dosTalentos({ nivel, mod: m, pb, texto: f.caracTalentos })
+  ]);
+}
+/**
+ * Raça e sub-raça da ficha: as escolhidas no assistente (f.criacao) ou, numa ficha importada, as do nome
+ * escrito no campo Raça ("Elfo — Elfo da Lua" ou só "Elfo da Lua").
+ */
+function racaDaFicha(f) {
+  const r = window.RACAS.find(x => x.id === f.criacao?.racaId);
+  if (r) return { r, s: (r.subracas || []).find(x => x.id === f.criacao?.subracaId) };
+  const partes = String(f.raca || '').split(/\s+—\s+/);
+  return racaPorNome(partes[partes.length - 1]);
 }
 /**
  * Todos os recursos da ficha, com os gastos: os das classes e os que o jogador criou no Firecast.
