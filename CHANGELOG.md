@@ -2,6 +2,12 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.12
+- Tags de magia (ideia de Keura): o que cada classe, subclasse, talento e traço de raça libera (listas, escolas, magias certas) fica numa tabela só, em js/data/acesso-magias.js, usada na criação, na ficha e no LVL UP.
+- Feiticeiro da Alma Divina (Guia de Xanathar): aprende também da lista do Clérigo. A Afinidade Divina (Bem, Mal, Ordem, Caos ou Neutralidade) é escolhida na criação e no LVL UP e dá a magia dela, que não conta no limite de magias conhecidas. Trocar de subclasse tira as magias que saíram da lista.
+- Cavaleiro Arcano e Ladrão Arcano com a tabela de Aedrim: 4 magias conhecidas no 3º nível, até 16 no 20º. Truques a mais do Cavaleiro Arcano no 8º e no 12º nível, e do Ladrão Arcano no 10º e no 15º. As escolas são conferidas (abjuração ou evocação; encantamento ou ilusão), com as vagas de qualquer escola do 3º, 8º, 14º e 20º nível. O Ladrão Arcano já conhece Mãos Mágicas.
+- Segredos Mágicos do Bardo: 2 magias de qualquer classe no 10º, 14º e 18º nível, que contam nas magias conhecidas, e mais 2 no 6º nível para o Colégio do Conhecimento, que não contam. Na ficha, elas aparecem com "(Segredos Mágicos)".
+
 ## 1.1.11
 - Magias da ficha: "Ver" e "Remover" viraram ícones (olho e lixeira vermelha); "Preparada" virou só a bolinha, à esquerda do nome, com "Preparada"/"Não preparada" ao passar o mouse; olho e lixeira alinhados em todas as magias, e o nome quebra a linha.
 
