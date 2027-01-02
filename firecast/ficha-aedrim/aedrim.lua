@@ -460,6 +460,11 @@ function Aedrim.rodadasDaMagia(magia)
 	if not n then n = tonumber(t:match("(%d+)%s*minuto")); n = n and n * 10; end;
 	return n and n > 0 and n <= 100 and math.floor(n) or nil;
 end;
+--- A duração escrita nos detalhes de um recurso, em turnos (rodadas); nil sem ela.
+local function rodadasDoRecurso(c)
+	local n = c and math.floor(tonumber(c.duracao) or 0) or 0;
+	return n >= 1 and n < 1000 and n or nil;
+end;
 --- Quem é o personagem, para achá-lo no Tracker de Combate: devolve a mesa e os dados dele, ou nada se não dá para mexer.
 local function noTracker(sheet)
 	local mesa, personagem, dono = podeNasBarras(sheet);
@@ -485,7 +490,13 @@ function Aedrim.anotaNoTracker(sheet, renova, depois)
 			if not vazio(m.nome) and m.nome == sheet.concentracao then magia = magia or m; end;
 		end;
 	end;
-	p.magia, p.rodadas, p.renova = not vazio(sheet.concentracao) and sheet.concentracao or nil, Aedrim.rodadasDaMagia(magia), renova == true;
+	local rodadas = Aedrim.rodadasDaMagia(magia);
+	if not rodadas and not vazio(sheet.concentracao) then -- a concentração pode vir de um recurso
+		for _, c in ipairs(NDB.getChildNodes(sheet.contadores)) do
+			if c.concentra == "sim" and c.name == sheet.concentracao then rodadas = rodadas or rodadasDoRecurso(c); end;
+		end;
+	end;
+	p.magia, p.rodadas, p.renova = not vazio(sheet.concentracao) and sheet.concentracao or nil, rodadas, renova == true;
 	mandaAoTracker(mesa, "aedConcentracao", p, depois);
 end;
 --- common.rolaIniciativa chama isto com o resultado final, já com vantagem ou desvantagem.
@@ -497,6 +508,16 @@ function Aedrim.aoRolarIniciativa(sheet, resultado)
 		mandaAoTracker(mesa, "aedIniciativa", p, function() end);
 	end);
 	if not ok then Log.i("Ficha de Aedrim", "iniciativa no tracker: " .. tostring(erro)); end;
+end;
+--- Um recurso com duração foi gasto: vira um efeito no tracker.
+local function anotaRecurso(sheet, c)
+	local ok, erro = pcall(function()
+		local mesa, p = noTracker(sheet);
+		if not mesa then return; end;
+		p.recurso, p.rodadas = c.name, rodadasDoRecurso(c);
+		mandaAoTracker(mesa, "aedRecurso", p, function() end);
+	end);
+	if not ok then Log.i("Ficha de Aedrim", "recurso no tracker: " .. tostring(erro)); end;
 end;
 function Aedrim.concentracaoMudou(sheet, form)
 	quandoParar(form, "_aedVezConc", function() Aedrim.anotaNoTracker(sheet, true); end);
@@ -926,7 +947,7 @@ function Aedrim.alternaCampo(sheet, campo)
 end;
 local function secundariasDe(ficha) return NDB.getChildNodes(ficha.magias and ficha.magias.secundarias); end;
 -- Largura e altura de cada janela de detalhes quando a ficha tem espaço para elas, e as medidas de agora.
-local QUADROS = {popAedMagia = {760, 720}, popAedAtaque = {534, 600}, popAedRecurso = {534, 400}};
+local QUADROS = {popAedMagia = {760, 720}, popAedAtaque = {534, 600}, popAedRecurso = {534, 452}};
 local medidas = {};
 local function medida(quadro) return medidas[quadro] or QUADROS[quadro]; end;
 --- Mede quanto a janela de detalhes pode ter para caber na ficha. O que passa da ficha o Firecast corta, sem rolar.
@@ -958,7 +979,7 @@ local MINIMO = {
 	popAedAtaque = function(ataque) -- títulos 72, imagem e campos 156, ajuda 18, botão 40, folga 8
 		return 294 + math.max(1, #NDB.getChildNodes(ataque.optsAttack)) * Aedrim.alturaDaOpcao();
 	end,
-	popAedRecurso = function() return 370; end,
+	popAedRecurso = function() return 422; end,
 };
 --- Dá a altura do miolo da janela de detalhes. Se tudo couber, ele ocupa a janela; senão, a janela rola do título aos botões.
 function Aedrim.arrumaPop(pop, quadro)
@@ -999,6 +1020,7 @@ function Aedrim.detalhes(item, quadro)
 	if quadro == "popAedAtaque" then pop:setNodeObject(nil); end; -- refaz as opções, com os recursos de agora
 	pop:setNodeObject(item.sheet);
 	if quadro == "popAedMagia" then Aedrim.mostraMarcasMagia(pop); end;
+	if quadro == "popAedRecurso" then Aedrim.mostraMarcaRecurso(pop); end;
 	if quadro == "popAedAtaque" then Aedrim.recursosNaCaixa(item.sheet, pop:findControlByName("aedCmbPopAtqMun")); end;
 	Aedrim.arrumaPop(pop, quadro);
 	pop:showPopupEx("center", item);
@@ -1794,11 +1816,15 @@ local function escolheForma(ficha, magia, fonte, depois)
 		Dialogs.choose("Em qual círculo?", circulos, function(ok, j) if ok then depois(base + j - 1, nil); end; end, 1);
 	end, 1);
 end;
---- Se a magia pede concentração e já há outra, avisa antes de trocar.
-local function confirmaConcentracao(ficha, magia, depois)
-	if not Aedrim.pedeConcentracao(magia) or vazio(ficha.concentracao) or ficha.concentracao == magia.nome then depois(); return; end;
-	Dialogs.confirmYesNo('Você vai parar de se concentrar em "' .. ficha.concentracao .. '" para conjurar ' .. (vazio(magia.nome) and "esta magia" or '"' .. magia.nome .. '"') .. ". Continuar?",
+--- Se já há concentração em outra coisa, avisa antes de trocar. para: "conjurar esta magia", "usar este recurso".
+local function confirmaTroca(ficha, nome, para, depois)
+	if vazio(ficha.concentracao) or ficha.concentracao == nome then depois(); return; end;
+	Dialogs.confirmYesNo('Você vai parar de se concentrar em "' .. ficha.concentracao .. '" para ' .. para .. ". Continuar?",
 		function(sim) if sim then depois(); end; end);
+end;
+local function confirmaConcentracao(ficha, magia, depois)
+	if not Aedrim.pedeConcentracao(magia) then depois(); return; end;
+	confirmaTroca(ficha, magia.nome, "conjurar " .. (vazio(magia.nome) and "esta magia" or '"' .. magia.nome .. '"'), depois);
 end;
 
 function Aedrim.conjura(magia, direto)
@@ -1860,12 +1886,51 @@ local function rolaRecurso(c)
 	if tonumber(conta) then chat:enviarAcao(nome .. ": " .. int(conta)); -- sem dados não há o que rolar
 	elseif not vazio(conta) then rola(sheet, conta, nome, function() end); end;
 end;
+--- O círculo "Usa concentração" nos detalhes do recurso.
+function Aedrim.mostraMarcaRecurso(pop)
+	local c = pop:getNodeObject();
+	if c then pop:findControlByName("aedMarcaRecConc"):setText(c.concentra == "sim" and "●" or "○"); end;
+end;
+function Aedrim.alternaMarcaRecurso(pop)
+	local c = pop:getNodeObject();
+	if c == nil then return; end;
+	c.concentra = c.concentra == "sim" and "nao" or "sim";
+	Aedrim.mostraMarcaRecurso(pop);
+end;
+--- Faz depois() se o recurso não usa concentração ou se o jogador aceita largar a de agora.
+local function confirmaRecurso(c, depois)
+	if c.concentra ~= "sim" then depois(); return; end;
+	confirmaTroca(NDB.getRoot(c), c.name, "usar " .. (vazio(c.name) and "este recurso" or '"' .. c.name .. '"'), depois);
+end;
+--- O recurso foi gasto: com concentração, ele ocupa o campo Concentração (e o tracker o mostra por lá, com a duração);
+--- sem ela, mas com duração, vira um efeito próprio no tracker.
+local function comecaRecurso(c)
+	if vazio(c.name) then return; end;
+	local ficha = NDB.getRoot(c);
+	if c.concentra == "sim" then
+		local antiga = ficha.concentracao;
+		ficha.concentracao = c.name;
+		Aedrim.marcaConcentracao(ficha);
+		if antiga == c.name then Aedrim.anotaNoTracker(ficha, true); return; end; -- o campo não mudou, mas as rodadas recomeçam
+		avisaChat(ficha, "começou a se concentrar em " .. c.name .. (vazio(antiga) and "" or " e parou de se concentrar em " .. antiga) .. ".");
+	elseif rodadasDoRecurso(c) then
+		anotaRecurso(ficha, c);
+	end;
+end;
+--- Um ataque gastou o recurso (common.rolaAtaque). O uso já saiu; a pergunta é só sobre a concentração.
+function Aedrim.recursoGasto(c) confirmaRecurso(c, function() comecaRecurso(c); end); end;
 --- Botões − e +. Só quem clica passa por aqui, então os dados saem uma vez, mesmo com a ficha aberta em dois lugares.
 function Aedrim.usaRecurso(c, delta)
 	if c == nil then return; end;
-	local antes = int(c.valCur);
-	c.valCur = math.max(0, math.min(int(c.valMax), antes + delta));
-	if delta < 0 and int(c.valCur) < antes then rolaRecurso(c); end;
+	local function muda()
+		local antes = int(c.valCur);
+		c.valCur = math.max(0, math.min(int(c.valMax), antes + delta));
+		return int(c.valCur) < antes;
+	end;
+	if delta > 0 or int(c.valCur) <= 0 then muda(); return; end;
+	confirmaRecurso(c, function() -- quem desiste da troca não gasta o uso
+		if delta < 0 and muda() then rolaRecurso(c); comecaRecurso(c); end;
+	end);
 end;
 --- Até a 1.10.7 a aba Magias tinha "Pontos / Ki" (magias.spKi). O valor escrito lá vira um recurso, a não ser que a
 --- ficha já tenha o de Chi ou o de feitiçaria; nesse caso ele fica guardado como está.

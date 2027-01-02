@@ -1,5 +1,6 @@
 --[[
-  tracker.lua — Anota no Tracker de Combate do Firecast a magia em que o personagem se concentra e a iniciativa rolada.
+  tracker.lua — Anota no Tracker de Combate do Firecast a magia em que o personagem se concentra, os
+  recursos gastos que têm duração e a iniciativa rolada.
 
   O tracker é um plugin do próprio Firecast (Plugins/Core/rrpginlua/turnos, no repositório oficial). Os dados dele
   ficam num banco da mesa com o nome do dataType: atores > ator > dadosSensiveis > efeitos > efeito, e cada efeito
@@ -73,10 +74,26 @@ local function podeEscrever(ator)
 	return NDB.testPermission(no, "write") == true and NDB.testPermission(no, "createChild") == true and NDB.testPermission(no, "delete") == true;
 end;
 
+--- O efeito de um recurso gasto, com as rodadas que ele dura. Gastar de novo recomeça a contagem em vez de repetir o efeito.
+local function escreveRecurso(ator, p)
+	if vazio(p.recurso) or p.rodadas == nil then return; end;
+	if ator.dadosSensiveis == nil then ator.dadosSensiveis = {}; end;
+	if ator.dadosSensiveis.efeitos == nil then ator.dadosSensiveis.efeitos = {}; end;
+	local meu = nil;
+	for _, e in ipairs(NDB.getChildNodes(ator.dadosSensiveis.efeitos)) do
+		if e.aedRecurso == p.recurso then meu = e; end;
+	end;
+	if meu == nil then meu = NDB.createChildNode(ator.dadosSensiveis.efeitos, "item"); meu.aedRecurso = p.recurso; end;
+	meu.descricao = p.recurso;
+	meu.duracaoReal = nil;
+	meu.duracao = p.rodadas;
+end;
+
 --- O que a ficha sabe anotar. A chave é também o nome do pedido ao mestre: cada anotação tem o seu, para que um mestre
 --- com uma versão antiga da ficha ignore o pedido que não conhece em vez de confundi-lo com outro.
 local ANOTACOES = {
 	aedConcentracao = {escreve = escreve, pode = podeEscrever},
+	aedRecurso = {escreve = escreveRecurso, pode = podeEscrever},
 	aedIniciativa = {
 		escreve = function(ator, p) if p.iniciativa ~= nil then ator.iniciativa = p.iniciativa; end; end,
 		pode = function(ator) return NDB.testPermission(ator, "write") == true; end}};
@@ -86,8 +103,9 @@ local function atende(mesa, raiz, qual, pedido)
 	if not souMestre(mesa) or type(pedido) ~= "table" then return; end;
 	local function texto(v) return type(v) == "string" and v:sub(1, 120) or nil; end;
 	local p = {codigo = tonumber(pedido.codigo), login = texto(pedido.login), nick = texto(pedido.nick), nome = texto(pedido.nome),
-		magia = texto(pedido.magia), rodadas = tonumber(pedido.rodadas), renova = pedido.renova == true, iniciativa = tonumber(pedido.iniciativa)};
+		magia = texto(pedido.magia), rodadas = tonumber(pedido.rodadas), renova = pedido.renova == true, iniciativa = tonumber(pedido.iniciativa), recurso = texto(pedido.recurso)};
 	if p.iniciativa and not (math.abs(p.iniciativa) < 1000) then p.iniciativa = nil; end;
+	if p.rodadas and not (p.rodadas >= 1 and p.rodadas < 1000) then p.rodadas = nil; end;
 	-- Com mais de um mestre na mesa, cada um espera a sua vez: quando ela chega, a anotação já está lá e nada se repete.
 	local vez, eu = 0, tostring(mesa.meuJogador.login or "");
 	for _, j in ipairs(mesa.jogadores or {}) do
@@ -132,8 +150,8 @@ function Tracker.abre(mesa, depois)
 	end, {criar = false});
 end;
 
---- qual = "aedConcentracao" ou "aedIniciativa". p = {codigo, login, nick, nome} e mais, na concentração, {magia,
---- rodadas, renova} (sem p.magia, tira a anotação) ou, na iniciativa, {iniciativa}.
+--- qual = "aedConcentracao", "aedRecurso" ou "aedIniciativa". p = {codigo, login, nick, nome} e mais, na concentração, {magia,
+--- rodadas, renova} (sem p.magia, tira a anotação), no recurso gasto, {recurso, rodadas} ou, na iniciativa, {iniciativa}.
 --- depois(resultado): "feito", "pedido" (foi para o mestre), "fora" (o personagem não está no tracker) ou "fechado".
 function Tracker.anota(mesa, qual, p, depois)
 	depois = depois or function() end;

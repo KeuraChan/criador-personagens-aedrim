@@ -412,7 +412,7 @@ def tela(l, a, q='popAedMagia'): L.execute(f'tela({l},{a})'); return ev(f'AL.{q}
 def lista(): return ev('AL.aedPopMagLin'), ev('AL.aedListaEfeitos')
 confere('tela alta', tela(1400, 900), (760, 720, 786)); confere('partes', lista(), (104, 300)); confere('tela baixa', tela(1180, 288), (760, 272, 786))
 confere('estreita', tela(360, 900), (344, 720, 1046)); confere('partes na estreita', lista(), (208, 456)); confere('linha em duas fileiras', (ev('Aedrim.alturaDaRolagem()'), ev('Aedrim.cabeANota()'), ev('Aedrim.alturaDaOpcao()')), (150, False, 168))
-confere('ataque', tela(1180, 288, 'popAedAtaque'), (534, 272, 526)); confere('ataque na alta', tela(1180, 900, 'popAedAtaque'), (534, 600, 576)); confere('recurso', tela(1180, 288, 'popAedRecurso'), (534, 272, 370)); confere('recurso na alta', tela(1180, 900, 'popAedRecurso'), (534, 400, 376))
+confere('ataque', tela(1180, 288, 'popAedAtaque'), (534, 272, 526)); confere('ataque na alta', tela(1180, 900, 'popAedAtaque'), (534, 600, 576)); confere('recurso', tela(1180, 288, 'popAedRecurso'), (534, 272, 422)); confere('recurso na alta', tela(1180, 900, 'popAedRecurso'), (534, 452, 428))
 L.execute('M3.efeitos={}'); confere('sem rolagens, a descrição usa a sobra', tela(1400, 900), (760, 720, 696)); confere('baixa, com a descrição mínima', tela(1180, 288), (760, 272, 492))
 confere('sem medida, tamanho normal', tela(10, 10)[:2], (760, 720)); L.execute('TL,TA=Aedrim.tamanhoDaJanela({getNodeObject=function() return M3 end, findControlByName=function(_,k) return {setHeight=function(_,v) AL[k]=v end} end}, "popAedMagia", {getWidth=function() return 961 end, getHeight=function() return 288 end})')
 confere('a tela diminui com a janela aberta', (ev('TL'), ev('TA'), ev('AL.aedMiolopopAedMagia')), (760, 272, 492)); L.execute('NDB.getChildNodes=NDBFILHOS')
@@ -427,9 +427,11 @@ L.execute("""local gui=require("gui.lua"); local base=gui.Popup
     Aedrim.detalhes({sheet=no, findControlByName=acha}, quadro)
     ABRIU, FINAL, PRIMEIRO, DADOS_OK = ordem.abriu, ordem[#ordem], ordem[1], pop:getNodeObject()==no
   end""")
-for q, no, h in (('popAedMagia', 'DM', None), ('popAedAtaque', 'AT1', None), ('popAedRecurso', 'RC1', 370)):
+for q, no, h in (('popAedMagia', 'DM', None), ('popAedAtaque', 'AT1', None), ('popAedRecurso', 'RC1', 422)):
     L.execute(f'abre("{q}",{no})'); confere('abre ' + q, (ev('ABRIU'), ev('DADOS_OK'), ev('PRIMEIRO')), (True, True, 10)); confere('rola ' + q, ev('FINAL') >= (h or 380), True)
 L.execute('POP=form.popAedMagia; POP:setNodeObject(DM); form.sheet=form.sheet; Aedrim.mostraMarcasMagia(POP)')
+L.execute('abre("popAedRecurso",RC1); RC1.concentra=nil'); faz('dispara(form.aedMarcaRecConc)'); confere('marca concentração do recurso', (ev('RC1.concentra'), ev('form.aedMarcaRecConc:getText()')), ('sim', '●'))
+faz('dispara(form.aedMarcaRotRecConc)'); confere('desmarca', (ev('RC1.concentra'), ev('form.aedMarcaRecConc:getText()')), ('nao', '○')); L.execute('RC1.concentra=nil')
 confere('círculos do quadro', (ev('form.aedMarcaPopRitual:getText()'), ev('form.aedMarcaPopConc:getText()')), ('●', '●'))
 faz('dispara(form.aedMarcaPopRitual)', 'dispara(form.aedMarcaRotPopConc)'); confere('desmarcar', (ev('DM.ritual'), ev('DM.concentra'), ev('form.aedMarcaPopRitual:getText()'), ev('form.aedMarcaPopConc:getText()')), ('nao', 'nao', '○', '○'))
 # XML e descansos
@@ -551,7 +553,7 @@ L.execute('M1=NOVOJOG("mestre",true); M0=NOVOJOG("aux",true); MESA.meuJogador=M1
 faz('OUVE("ana","aedConcentracao","lixo")', 'OUVE("ana","aedConcentracao",{magia={}, codigo=77})'); confere('pedido estranho', ev('efs(AT)'), 'Caído/nil')
 faz('MESA.jogadores={M0,EU,M1}', 'ESPERA={}', 'OUVE("ana","aedConcentracao",PEDIDO)'); confere('segundo mestre espera', ev('efs(AT)'), 'Caído/nil'); faz('passaTempo()'); confere('e então confere', ev('efs(AT)'), 'Caído/nil|Concentração: Bênção/10')
 # iniciativa: o resultado final vai para o ator, sem mexer nos efeitos
-L.execute('MESA.jogadores={EU,M1}; EF=efs(AT); PEDIDOS={}; local n=0; for _ in pairs(OUVIDOS) do n=n+1 end; assert(n==2)'); faz('DADOS={17}; Aedrim.iniciativa(CZ,true)'); confere('mestre rola a iniciativa', (ev('AT.iniciativa'), ev('OUTRO.iniciativa'), ev('efs(AT)==EF'), ev('#PEDIDOS')), (17, None, True, 0))
+L.execute('MESA.jogadores={EU,M1}; EF=efs(AT); PEDIDOS={}; local n=0; for _ in pairs(OUVIDOS) do n=n+1 end; assert(n==3)'); faz('DADOS={17}; Aedrim.iniciativa(CZ,true)'); confere('mestre rola a iniciativa', (ev('AT.iniciativa'), ev('OUTRO.iniciativa'), ev('efs(AT)==EF'), ev('#PEDIDOS')), (17, None, True, 0))
 def dado(total, *d20): return '{resultado=%d,ops={{resultados={%s}}}}' % (total, ','.join(map(str, d20)))
 faz('DADOS={%s}; common.rolaIniciativa(CZ,"vantagem",nil,MESA.chat)' % dado(24, 5, 16)); confere('vantagem vale o maior', ev('AT.iniciativa'), 19)
 faz('DADOS={%s}; common.rolaIniciativa(CZ,"desvantagem",nil,MESA.chat)' % dado(24, 5, 16)); confere('desvantagem vale o menor', ev('AT.iniciativa'), 8)
@@ -561,6 +563,32 @@ faz(*['OUVE("ana","aedIniciativa",%s)' % p for p in ('"lixo"', '{codigo=77}', '{
 L.execute('MESA.meuJogador=EU; PODE=true'); faz('DADOS={3}; Aedrim.iniciativa(CZ,true)'); confere('jogador com permissão grava', (ev('AT.iniciativa'), ev('#PEDIDOS')), (3, 1))
 L.execute('AB=MESA.codigoInterno; MESA.codigoInterno=9; OA=MESA.abrirNDBDeMesa; MESA.abrirNDBDeMesa=function() error("x") end; NR=#ROLAGENS'); faz('DADOS={9}; Aedrim.iniciativa(CZ,true)'); confere('erro no tracker não atrapalha a rolagem', (ev('#ROLAGENS-NR'), ev('AT.iniciativa')), (1, 3))
 L.execute('MESA.codigoInterno=AB; MESA.abrirNDBDeMesa=OA; MESA.meuJogador=M1; PODE=false')
+# recursos com duração ou concentração: ao gastar, vão ao tracker como as magias
+L.execute('''PODE=true; MESA.meuJogador=EU; PEDIDOS={}; NDB.deleteNode(AT.dadosSensiveis.efeitos); AT.dadosSensiveis.efeitos=nil; CZ.concentracao=nil
+  function contador(n,d,c) if CZ.contadores==nil then CZ.contadores={} end; local x=NDB.createChildNode(CZ.contadores,"item"); Aedrim.novoRecurso(x); x.name=n; x.valMax=5; x.valCur=5; x.duracao=d; x.concentra=c; return x end
+  FU=contador("Fúria",10); PE=contador("Postura",3,"sim"); SD=contador("Sorte"); SC2=contador("Transe",nil,"sim")''')
+def usa(c, **k): faz(f'Aedrim.usaRecurso({c},-1)', 'if CZ.concentracao~=CONC0 then CONC0=CZ.concentracao; dispara(form.aedAvisaConc) end; passaTempo()', **k); return ev('efs(AT)'), ev('CZ.concentracao')
+L.execute('CONC0=nil')
+confere('sem duração nem concentração', usa('SD'), ('', None)); confere('com duração', usa('FU'), ('Fúria/10', None))
+L.execute('local e=NDB.getChildNodes(AT.dadosSensiveis.efeitos)[1]; e.duracao=4; e.duracaoReal=3.5'); confere('gastar de novo recomeça', (usa('FU'), ev('NDB.getChildNodes(AT.dadosSensiveis.efeitos)[1].duracaoReal')), (('Fúria/10', None), None))
+confere('com concentração', (usa('PE'), 'começou a se concentrar em Postura.' in ev('CHAT[#CHAT]')), (('Fúria/10|Concentração: Postura/3', 'Postura'), True))
+L.execute('NDB.getChildNodes(AT.dadosSensiveis.efeitos)[2].duracao=1'); confere('a mesma concentração recomeça', usa('PE'), ('Fúria/10|Concentração: Postura/3', 'Postura'))
+confere('recusar a troca não gasta', (usa('SC2', resp=[False]), ev('SC2.valCur')), (('Fúria/10|Concentração: Postura/3', 'Postura'), 5))
+confere('trocar', (usa('SC2', resp=[True]), ev('SC2.valCur'), 'parou de se concentrar em Postura' in ev('CHAT[#CHAT]')), (('Fúria/10|Concentração: Transe/nil', 'Transe'), 4, True))
+L.execute('SC2.valCur=0'); confere('sem usos, nada muda', (usa('SC2'), ev('SC2.valCur')), (('Fúria/10|Concentração: Transe/nil', 'Transe'), 0))
+faz('Aedrim.usaRecurso(FU,1)'); confere('+ não anota', (ev('FU.valCur'), ev('efs(AT)')), (4, 'Fúria/10|Concentração: Transe/nil'))
+faz('Aedrim.conjura(BE,true)', resp=[1, True]); faz('dispara(form.aedAvisaConc)', 'passaTempo()'); confere('magia toma o lugar do recurso', (ev('efs(AT)'), ev('CZ.concentracao')), ('Fúria/10|Concentração: Bênção/10', 'Bênção'))
+# um ataque que gasta o recurso também anota
+L.execute('CZ.concentracao=nil; CONC0=nil; dispara(form.aedAvisaConc); passaTempo(); NDB.getChildNodes(AT.dadosSensiveis.efeitos)[1].duracao=2; if CZ.equipamentos==nil then CZ.equipamentos={} end; AQ=NDB.createChildNode(NDB.createChildNode(CZ.equipamentos,"ataques"),"item"); AQ.nome="Machado"; AQ.ataque="+5"; AQ.municao="Fúria"; AQ.qtMunicao="1"')
+faz('Aedrim.ataque(AQ,true)'); confere('ataque gasta e anota', (ev('FU.valCur'), ev('efs(AT)')), (3, 'Fúria/10'))
+# o jogador sem permissão pede; o mestre anota e recusa valores estranhos
+L.execute('PODE=false; PEDIDOS={}; NDB.deleteNode(AT.dadosSensiveis.efeitos); AT.dadosSensiveis.efeitos=nil'); usa('FU'); confere('pede a anotação do recurso', (ev('PEDIDOS[1]'), ev('PEDIDO.recurso'), ev('PEDIDO.rodadas'), ev('efs(AT)')), ('aedRecurso', 'Fúria', 10, ''))
+L.execute('MESA.meuJogador=M1; MESA.jogadores={EU,M1}'); faz('OUVE("ana","aedRecurso",PEDIDO)'); confere('mestre anota o recurso', ev('efs(AT)'), 'Fúria/10')
+faz(*['OUVE("ana","aedRecurso",%s)' % p for p in ('{codigo=77}', '{codigo=77,recurso="X"}', '{codigo=77,recurso={},rodadas=3}', '{codigo=77,recurso="X",rodadas=0}', '{codigo=77,recurso="X",rodadas=1e9}')]); confere('pedido de recurso estranho', ev('efs(AT)'), 'Fúria/10')
+# XML
+L.execute('XR=XX.exporta(CZ); D5=NDB.newMemNodeDatabase(); XX.importa(D5,XR,false)'); confere('duração e concentração no XML', ev('(function() local r={}; for _,c in ipairs(NDB.getChildNodes(D5.contadores)) do r[#r+1]=c.name..tostring(c.duracao)..tostring(c.concentra) end; return table.concat(r,"|") end)()'), 'Fúria10nil|Postura3sim|Sortenilnil|Transenilsim')
+L.execute('XR=XR:gsub([[ duracao="%d+"]],""):gsub([[ concentra="sim"]],""); XX.importa(D5,XR,false)'); confere('arquivo sem os campos não apaga', ev('(function() local c=NDB.getChildNodes(D5.contadores)[2]; return c.name..tostring(c.duracao)..tostring(c.concentra) end)()'), 'Postura3sim')
+L.execute('CZ.contadores=nil; NDB.deleteNode(AQ); CZ.concentracao=nil; MESA.meuJogador=M1; PODE=false')
 # sem o código: pelo login e pelo nome
 faz('BANCO.atores={}; A1=ator{nome="ana"}; A2=ator{nome="x",login="EU"}', 'muda("Bênção")'); confere('pelo login', (ev('efs(A1)'), ev('efs(A2)')), ('', 'Concentração: Bênção/10'))
 faz('BANCO.atores={}; A1=ator{nome="Ana"}; A3=ator{nome="Czar",chavePer=3}', 'muda("Bênção")'); confere('pelo nome', (ev('efs(A1)'), ev('efs(A3)')), ('Concentração: Bênção/10', ''))

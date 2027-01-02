@@ -6,6 +6,7 @@
   A versão 2 do formato acrescentou <armaduras>, <secundaria>, o bônus das perícias e, nas magias, "origem" e "concentra".
   A versão 3 trocou "dano" por uma linha <efeito> para cada dano ou cura e acrescentou "ritual".
   A versão 4 acrescentou <recursos>, dadosVidaGastos, o bônus das salvaguardas e "nota" nos efeitos.
+  A ficha 1.17.0 somou "duracao" (turnos) e "concentra" (sim, nao) aos recursos, opcionais.
   Arquivos das versões 1 a 3 continuam valendo: o que falta neles fica como está na ficha.
   A importação só mexe nos campos do XML; o resto da ficha (retrato, aliados, contadores...) fica.
 ]]
@@ -204,6 +205,10 @@ local function importaRecursos(sheet, bloco, manterJogo)
 			local resta = math.max(0, max - int(atr(e, "gastos")));
 			c.doSite = not proprio and nome or nil;
 			c.rolagem = atr(e, "rolar"); c.descricao = texto(e);
+			-- da 1.17.0: o que não vem no arquivo fica como está na ficha
+			local turnos, conc = tonumber(atr(e, "duracao")), atr(e, "concentra");
+			if turnos then c.duracao = turnos; end;
+			if conc == "sim" or conc == "nao" then c.concentra = conc; end;
 			recarga(c, CURTO, atr(e, "curto")); recarga(c, LONGO, atr(e, "longo"));
 			c.valPrev = resta; c.valMax = max; c.valCur = resta; -- valPrev antes: importar não avisa no chat
 		end;
@@ -477,7 +482,7 @@ function M.exporta(sheet)
 	for _, c in ipairs(itens(sheet, "contadores")) do
 		if not vazio(c.name) and not M.ehDadoDeVida(c.name) then
 			table.insert(recursos, el("recurso", {{"nome", vazio(c.doSite) and c.name or c.doSite}, {"max", int(c.valMax)}, {"gastos", math.max(0, int(c.valMax) - int(c.valCur))},
-				{"curto", codigo(c, CURTO)}, {"longo", codigo(c, LONGO)}, {"rolar", c.rolagem}, {"proprio", vazio(c.doSite) and "1" or nil}}, escapa(c.descricao or "")));
+				{"curto", codigo(c, CURTO)}, {"longo", codigo(c, LONGO)}, {"rolar", c.rolagem}, {"duracao", int(c.duracao) > 0 and int(c.duracao) or nil}, {"concentra", c.concentra}, {"proprio", vazio(c.doSite) and "1" or nil}}, escapa(c.descricao or "")));
 		end;
 	end;
 	local conj = {};

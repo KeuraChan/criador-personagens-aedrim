@@ -38,12 +38,12 @@
 			</scrollBox>
 		</rectangle>
 	</popup>
-	<popup name="popAedRecurso" width="534" height="400" backOpacity="0.5" autoScopeNode="false">
+	<popup name="popAedRecurso" width="534" height="452" backOpacity="0.5" autoScopeNode="false">
 		<!-- O Firecast pede o tamanho ao abrir e de novo quando a janela dele muda de tamanho -->
 		<event name="onCalculateSize">return Aedrim.tamanhoDaJanela(self.popAedRecurso, 'popAedRecurso', self);</event>
 		<rectangle name="aedFundopopAedRecurso" align="client" color="#1E1823" strokeColor="#3A3040" strokeSize="1" xradius="10" yradius="10" padding="{left=14, right=14, top=10, bottom=12}">
 			<scrollBox name="aedRolpopAedRecurso" align="client">
-				<layout name="aedMiolopopAedRecurso" align="top" height="378" margins="{right=14}">
+				<layout name="aedMiolopopAedRecurso" align="top" height="430" margins="{right=14}">
 					<aedTitulo id="PopRecurso" text="Detalhes do recurso"/>
 					<layout name="aedPopRecTopo" align="top" height="52">
 						<layout name="aedPopRecCor" align="right" width="96" margins="{left=8}">
@@ -52,6 +52,15 @@
 						</layout>
 						<aedRotulo id="PopRecRol" text="Rolar ao gastar um uso" horz="leading"/>
 						<aedCaixa id="PopRecRol" field="rolagem" horz="leading" exemplo="1d10 + 5" margins="{bottom=6}"/>
+					</layout>
+					<layout name="aedPopRecDura" align="top" height="52">
+						<layout name="aedPopRecTurnos" align="left" width="130" margins="{right=14}">
+							<aedRotulo id="PopRecTurnos" text="Duração (turnos)" horz="leading"/>
+							<aedCaixa id="PopRecTurnos" field="duracao" tipo="number" horz="leading" margins="{bottom=6}" hint="Ao gastar um uso, o recurso entra no Tracker de Combate com esta duração. Vazio: não entra."/>
+						</layout>
+						<layout name="aedPopRecMarca" align="client" padding="{top=16, bottom=6}">
+							<aedMarcaTexto id="RecConc" width="150" text="Usa concentração" hint="Ao gastar um uso, o recurso ocupa o campo Concentração" acao="Aedrim.alternaMarcaRecurso(self.popAedRecurso);"/>
+						</layout>
 					</layout>
 					<label name="aedPopRecAjuda" align="top" height="20" text="Valor para &quot;Muda em&quot; e &quot;Muda para&quot; (número ou dados)" fontFamily="Source Sans 3" fontSize="12" fontColor="#B3A8A6" vertTextAlign="center" textTrimming="none"/>
 					<flowLayout name="aedPopRecLin" align="top" height="52" autoHeight="true" horzAlign="center" vertAlign="leading" lineSpacing="0">

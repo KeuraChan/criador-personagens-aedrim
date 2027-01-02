@@ -633,6 +633,7 @@ function common.rolaAtaque(node, modo, args, chat)
 					return;
 				else
 					contador.valCur = (tonumber(contador.valCur) or 0) - qtd;
+					if Aedrim and Aedrim.recursoGasto then Aedrim.recursoGasto(contador); end; -- duração e concentração (aedrim.lua)
 				end;
 			end;
 		end;
@@ -689,6 +690,7 @@ function common.rolaAtaque(node, modo, args, chat)
 			end;
 
 			contador.valCur = (tonumber(contador.valCur) or 0) - qtd;
+			if Aedrim and Aedrim.recursoGasto then Aedrim.recursoGasto(contador); end;
 			return true;
 		end;
 		-- Percorre as opções
