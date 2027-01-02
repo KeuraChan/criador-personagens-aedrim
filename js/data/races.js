@@ -17,7 +17,14 @@
  *                (tipo 'pericia' / 'idioma' diz ao app como contar a escolha na ficha)
  *   idiomas      quantos idiomas livres a raça dá;  idiomasFixos: idiomas já conhecidos
  *   periciasFixas, proficiencias:{ armas, armaduras, ferramentas }
- *   tracos       [{ nome, texto }] — texto que vai para "Características" na ficha
+ *   tracos       [{ nome, texto, recurso? }] — texto que vai para "Características" na ficha
+ *   recurso      usos que o traço dá (vão para "Dados de vida e recursos" da ficha e para os XMLs do Firecast):
+ *                { nome?, usos, recarga, nivel?, dado? } ou uma lista deles (um por magia, por exemplo).
+ *                usos: número, 'pb' (bônus de proficiência) ou atributo ('int', 'con'...), que vale o modificador
+ *                (sem usos se for 0 ou menos; min: 1 garante pelo menos um). recarga: 'longo' ou 'curto' (curto = curto ou longo).
+ *                nivel: nível do personagem em que começa. dado: o que rola ao gastar, com {pb}, {nivel} ou {con}...,
+ *                ou uma tabela por nível ({ 1: '1d10', 5: '2d10' }). Sem nome, vale o nome do traço.
+ *   recursosEscolhas  { 'opção': recurso } — o mesmo para opções de "escolhas" (Características Felinas, Pais Élficos)
  *   Casos especiais de Aedrim usados no cálculo:
  *     caBase + semArmadura (Constructo: CA 17 fixa, só escudo), caNatural (Lacertílio),
  *     pvNivel1 / pvPorNivel (Anão da Colina), pvMetadeNivel (Andarilho do Abismo),
@@ -46,7 +53,8 @@ window.RACAS = [
       { id: 'subterraneo', nome: 'Anão do Subterrâneo', asi: { for: 1 }, visaoEscuro: 18,
         tracos: [
           { nome: 'Visão no Escuro', texto: 'Enxerga em luz fraca até 18 m como luz plena e na escuridão como luz fraca (tons de cinza).' },
-          { nome: 'Magia do Submundo', texto: 'No 3º nível, conjura Ampliar/Reduzir em si (só ampliar) 1x; no 5º, Invisibilidade em si 1x. Sem componentes materiais, não sob luz solar direta. Recupera em descanso longo. Habilidade: Inteligência.' },
+          { nome: 'Magia do Submundo', texto: 'No 3º nível, conjura Ampliar/Reduzir em si (só ampliar) 1x; no 5º, Invisibilidade em si 1x. Sem componentes materiais, não sob luz solar direta. Recupera em descanso longo. Habilidade: Inteligência.',
+            recurso: [{ nome: 'Magia do Submundo: Ampliar/Reduzir', nivel: 3, usos: 1, recarga: 'longo' }, { nome: 'Magia do Submundo: Invisibilidade', nivel: 5, usos: 1, recarga: 'longo' }] },
           { nome: 'Sensibilidade à Luz Solar', texto: 'Desvantagem em ataques e Sabedoria (Percepção) baseada em visão sob luz solar direta.' }
         ] }
     ]
@@ -102,7 +110,8 @@ window.RACAS = [
       { nome: 'Parede Viva', texto: 'Ação bônus: posição defensiva com +4 de CA, vantagem em salvaguardas e testes de For e Con, deslocamento 0. Ação bônus para sair.' },
       { nome: 'Ombros Largos', texto: 'Capacidade de carga e limites de peso dobrados.' },
       { nome: 'Natureza Artificial', texto: 'Constructo e Humanóide; não come, bebe ou respira; Medicina vira Int (Arcanismo); imune a veneno, necrótico, envenenado e doenças; vulnerável a trovejante; desvantagem em Furtividade; só volta à vida no corpo construído com Desejo.' },
-      { nome: 'Conserto', texto: 'Ferramentas de artesão do material (ação) ou Reparar curam 2d8 + nível de personagem; usos = bônus de proficiência. Substitui o pacote de curandeiro para estabilizar.' }
+      { nome: 'Conserto', texto: 'Com uma ação, ferramentas de artesão do seu material (pedra: de pedreiro; metal: de ferreiro; argila: de cerâmica) ou a magia Reparar devolvem 2d8 + nível de personagem PV. Usos = bônus de proficiência por descanso longo. A ferramenta ou Reparar substituem o pacote de curandeiro para estabilizar e na regra Dependência de Pacote de Curandeiro.',
+        recurso: { usos: 'pb', recarga: 'longo', dado: '2d8+{nivel}' } }
     ]
   },
   {
@@ -113,7 +122,8 @@ window.RACAS = [
     tracos: [
       { nome: 'Idade', texto: 'Maturidade como humanos, vivem cerca de 60 anos.' },
       { nome: 'Imitação', texto: 'Imita sons e vozes que já ouviu. Ouvintes percebem com Sabedoria (Intuição) contra seu Carisma (Enganação). Os sons sempre têm leves ecos disformes.' },
-      { nome: 'Ecos do Passado', texto: 'No 5º nível, com uma ação recebe os efeitos de Forma Etérea até o fim do turno; reaparece com som de vozes audível a 21 m. 1x por descanso longo.' },
+      { nome: 'Ecos do Passado', texto: 'No 5º nível, com uma ação recebe os efeitos de Forma Etérea até o fim do turno; reaparece com som de vozes audível a 21 m. 1x por descanso longo.',
+        recurso: { nivel: 5, usos: 1, recarga: 'longo' } },
       { nome: 'Linguagens', texto: 'Conhece 3 idiomas, mas só fala através da Imitação.' }
     ]
   },
@@ -135,6 +145,11 @@ window.RACAS = [
       'Mandíbula Afiada': 'Ação bônus: mordida de 1d10 + For. Usos = bônus de proficiência por descanso longo.',
       'Surto de Movimento': 'Dobra caminhada e escalada até o fim do turno; só repete após um turno sem se mover.',
       'Ancestralidade Feérica': 'Vantagem contra ser enfeitiçado; magia não o faz dormir.'
+    },
+    // Recursos das características escolhidas (a ficha vê a escolha pelo texto das características de raça).
+    recursosEscolhas: {
+      'Rugido Intimidador': { usos: 1, recarga: 'curto' },
+      'Mandíbula Afiada': { usos: 'pb', recarga: 'longo', dado: '1d10+{for}' }
     },
     tracos: [
       { nome: 'Idade', texto: 'Maturidade e longevidade semelhantes às de humanos. De 1,60 a 1,85 m.' },
@@ -162,7 +177,8 @@ window.RACAS = [
       { id: 'lua', nome: 'Elfo da Lua', asi: { int: 1 }, visaoEscuro: 9,
         tracos: [
           { nome: 'Visão no Escuro', texto: '9 m.' },
-          { nome: 'Bênção Lunar', texto: 'Truque Luz. 3º nível: Sono 1x; 5º nível: Invisibilidade (só em si) 1x. Recupera em descanso longo. Habilidade: Inteligência.' }
+          { nome: 'Bênção Lunar', texto: 'Truque Luz. 3º nível: Sono 1x; 5º nível: Invisibilidade (só em si) 1x. Recupera em descanso longo. Habilidade: Inteligência.',
+            recurso: [{ nome: 'Bênção Lunar: Sono', nivel: 3, usos: 1, recarga: 'longo' }, { nome: 'Bênção Lunar: Invisibilidade', nivel: 5, usos: 1, recarga: 'longo' }] }
         ] },
       { id: 'sol', nome: 'Elfo do Sol', asi: { int: 1 }, idiomasExtra: 1,
         proficiencias: { armas: ['Espada curta', 'Espada longa', 'Arco curto', 'Arco longo'] },
@@ -179,7 +195,8 @@ window.RACAS = [
         proficiencias: { armas: ['Rapieira', 'Espada curta', 'Besta leve'] },
         tracos: [
           { nome: 'Visão no Escuro Superior', texto: '18 m.' },
-          { nome: 'Magia das Profundezas', texto: 'Truque Luzes Dançantes. 3º nível: Fogo-Fátuo 1x; 5º nível: Escuridão 1x. Recupera em descanso longo. Habilidade: Carisma.' },
+          { nome: 'Magia das Profundezas', texto: 'Truque Luzes Dançantes. 3º nível: Fogo-Fátuo 1x; 5º nível: Escuridão 1x. Recupera em descanso longo. Habilidade: Carisma.',
+            recurso: [{ nome: 'Magia das Profundezas: Fogo-Fátuo', nivel: 3, usos: 1, recarga: 'longo' }, { nome: 'Magia das Profundezas: Escuridão', nivel: 5, usos: 1, recarga: 'longo' }] },
           { nome: 'Treinamento em Armas das Profundezas', texto: 'Rapieiras, espadas curtas e bestas leves.' }
         ] }
     ]
@@ -196,7 +213,8 @@ window.RACAS = [
       { nome: 'Idade', texto: 'Maturidade aos 12, vivem até 50. De 50 cm a 1,20 m.' },
       { nome: 'Goblinóide', texto: 'Você é considerado um goblinóide.' },
       { nome: 'Escapada Ágil', texto: 'Disparada e Desengajar com ação bônus.' },
-      { nome: 'Fúria dos Pequenos', texto: '1x por turno, ao causar dano corpo-a-corpo a criatura maior que você, dano extra igual ao bônus de proficiência. Usos = bônus de proficiência por descanso longo.' }
+      { nome: 'Fúria dos Pequenos', texto: '1x por turno, ao causar dano corpo-a-corpo a criatura maior que você, dano extra igual ao bônus de proficiência. Usos = bônus de proficiência por descanso longo.',
+        recurso: { usos: 'pb', recarga: 'longo' } }
     ]
   },
   {
@@ -208,7 +226,8 @@ window.RACAS = [
       { nome: 'Nascido das Montanhas', texto: 'Resistência a frio; acostumado a grandes altitudes.' },
       { nome: 'Andarilho dos Sussurros', texto: 'Proficiência em Atletismo; vantagem em Sobrevivência para não se perder em montanhas.' },
       { nome: 'Ombros Largos', texto: 'Capacidade de carga e limites de carregar, puxar e levantar dobrados.' },
-      { nome: 'Pele de Pedra', texto: 'Reação ao sofrer dano: reduz em 1d12 + Con. Usos = bônus de proficiência por descanso longo.' }
+      { nome: 'Pele de Pedra', texto: 'Reação ao sofrer dano: reduz em 1d12 + Con. Usos = bônus de proficiência por descanso longo.',
+        recurso: { usos: 'pb', recarga: 'longo', dado: '1d12+{con}' } }
     ]
   },
   {
@@ -220,8 +239,10 @@ window.RACAS = [
     tracos: [
       { nome: 'Idade', texto: 'Adultos aos 13 anos; expectativa de vida parecida com a dos humanos. Medem de 1,60 a 1,80 m.' },
       { nome: 'Treinamento Marcial', texto: 'Proficiência com duas armas marciais e com armaduras leves.' },
-      { nome: 'Preservar Honra', texto: 'Ao errar um ataque ou falhar num teste, bônus igual ao número de aliados visíveis a 9 m (máx. +5). Usos = mod. de Inteligência por descanso longo.' },
-      { nome: 'Táticas de Combate', texto: 'Ajudar como ação bônus (usos = mod. de Inteligência por descanso longo); você e o aliado ganham +3 m de deslocamento até seu próximo turno.' },
+      { nome: 'Preservar Honra', texto: 'Ao errar uma jogada de ataque ou falhar num teste de habilidade ou de resistência, bônus na rolagem igual ao número de aliados que você vê a até 9 m (máx. +5). Usos = mod. de Inteligência (mín. 1); recupera todos num descanso curto.',
+        recurso: { usos: 'int', min: 1, recarga: 'curto' } },
+      { nome: 'Táticas de Combate', texto: 'Ajudar como ação bônus, um número de vezes igual ao mod. de Inteligência (mín. 1); você e a criatura ajudada ganham +3 m de deslocamento até o início do seu próximo turno. Recupera todos os usos num descanso curto.',
+        recurso: { usos: 'int', min: 1, recarga: 'curto' } },
       { nome: 'Ressentimento', texto: 'Na primeira vez que o aliado ajudado acertar um alvo, este tem desvantagem no próximo ataque dentro de 1 minuto.' }
     ]
   },
@@ -291,22 +312,27 @@ window.RACAS = [
     escolhas: [{ id: 'idioma-celestial', label: 'Idioma de herança', qtd: 1, tipo: 'idioma', opcoes: ['Alto Celestial', 'Erma'] }],
     tracos: [
       { nome: 'Idade', texto: 'Maturidade como humanos, vivem até 800 anos.' },
-      { nome: 'Toque de Cura', texto: 'Ação: toca uma criatura e cura d4s iguais ao bônus de proficiência (não afeta mortos-vivos ou constructos). 1x por descanso curto.' }
+      { nome: 'Toque de Cura', texto: 'Ação: toca uma criatura e cura d4s iguais ao bônus de proficiência (não afeta mortos-vivos ou constructos). 1x por descanso curto.',
+        recurso: { usos: 1, recarga: 'curto', dado: '{pb}d4' } }
     ],
     subracas: [
       { id: 'radiante', nome: 'Alma Radiante', asi: {},
         tracos: [
           { nome: 'Portador da Luz', texto: 'Truque Luz (Sabedoria).' },
           { nome: 'Resistência Celestial', texto: 'Resistência a dano radiante.' },
-          { nome: 'Revelação Celestial', texto: '3º nível, ação bônus por 1 minuto: hostis a 3 m sofrem dano radiante = mod. Sab (mín. 1); 1x por turno, dano radiante extra = mod. Sab. 1x por descanso longo.' },
-          { nome: 'Asas Celestes', texto: '5º nível, ação bônus: voo igual à caminhada por 1 minuto. 1x por descanso longo.' }
+          { nome: 'Revelação Celestial', texto: '3º nível, ação bônus por 1 minuto: hostis a 3 m sofrem dano radiante = mod. Sab (mín. 1); 1x por turno, dano radiante extra = mod. Sab. 1x por descanso longo.',
+            recurso: { nivel: 3, usos: 1, recarga: 'longo' } },
+          { nome: 'Asas Celestes', texto: '5º nível, ação bônus: voo igual à caminhada por 1 minuto. 1x por descanso longo.',
+            recurso: { nivel: 5, usos: 1, recarga: 'longo' } }
         ] },
       { id: 'escura', nome: 'Alma Escura', asi: {},
         tracos: [
           { nome: 'Portador da Sombra', texto: 'Truque Toque Arrepiante (Carisma).' },
           { nome: 'Resistência Celestial', texto: 'Resistência a dano necrótico.' },
-          { nome: 'Revelação Celestial', texto: '3º nível, ação bônus por 1 minuto: não aliados a 3 m que o vejam fazem salvaguarda de Car (CD 8 + prof + Car) ou ficam amedrontados até o fim do seu próximo turno; 1x por turno, dano necrótico extra = mod. Car. 1x por descanso longo.' },
-          { nome: 'Asas Negras', texto: '5º nível, ação: asas esqueléticas; deslocamento extra igual ao seu ao se mover na direção de uma criatura hostil. 1x por descanso curto ou longo.' }
+          { nome: 'Revelação Celestial', texto: '3º nível, ação bônus por 1 minuto: não aliados a 3 m que o vejam fazem salvaguarda de Car (CD 8 + prof + Car) ou ficam amedrontados até o fim do seu próximo turno; 1x por turno, dano necrótico extra = mod. Car. 1x por descanso longo.',
+            recurso: { nivel: 3, usos: 1, recarga: 'longo' } },
+          { nome: 'Asas Negras', texto: '5º nível, ação: asas esqueléticas; deslocamento extra igual ao seu ao se mover na direção de uma criatura hostil. 1x por descanso curto ou longo.',
+            recurso: { nivel: 5, usos: 1, recarga: 'curto' } }
         ] }
     ]
   },
@@ -318,11 +344,13 @@ window.RACAS = [
     // As opções continuam no formato "Cor — Dano (Tipo)" para a ficha e o resumo.
     dragoes: {
       'Cromático': { cores: [['Azul', 'Elétrico'], ['Branco', 'Frio'], ['Preto', 'Ácido'], ['Verde', 'Veneno'], ['Vermelho', 'Ígneo']],
-        heranca: 'A partir do 5º nível, como uma ação, você pode canalizar sua energia dracônica para se proteger. Por 1 minuto, você se torna imune ao tipo de dano associado à sua Ancestralidade Dracônica. Uma vez que use esse traço, só pode usá-lo de novo após um descanso longo.' },
+        heranca: 'A partir do 5º nível, como uma ação, você pode canalizar sua energia dracônica para se proteger. Por 1 minuto, você se torna imune ao tipo de dano associado à sua Ancestralidade Dracônica. Uma vez que use esse traço, só pode usá-lo de novo após um descanso longo.',
+        recurso: { nome: 'Herança Ancestral: Imunidade', nivel: 5, usos: 1, recarga: 'longo' } },
       'Metálico': { cores: [['Prata', 'Frio'], ['Ouro', 'Ígneo'], ['Latão', 'Ígneo'], ['Cobre', 'Ácido'], ['Bronze', 'Elétrico']],
         heranca: 'No 5º nível, você ganha uma segunda arma de sopro. Sempre que usar a Arma de Sopro, em vez de causar dano, pode escolher: Sopro Debilitante (cada criatura no cone faz salvaguarda de Constituição ou fica incapacitada até o início do seu próximo turno) ou Sopro de Repulsão (cada criatura no cone faz salvaguarda de Força ou é empurrada 6 m para longe de você e fica caída).' },
       'Gema': { cores: [['Ametista', 'Energia'], ['Cristal', 'Radiante'], ['Esmeralda', 'Psíquico'], ['Safira', 'Trovejante'], ['Topázio', 'Necrótico']],
-        heranca: 'A partir do 5º nível, você pode usar uma ação bônus para manifestar asas espectrais por 1 minuto. Enquanto ativas, você tem deslocamento de voo igual ao de caminhada e pode pairar. Uma vez que use esse traço, só pode usá-lo de novo após um descanso longo.' }
+        heranca: 'A partir do 5º nível, você pode usar uma ação bônus para manifestar asas espectrais por 1 minuto. Enquanto ativas, você tem deslocamento de voo igual ao de caminhada e pode pairar. Uma vez que use esse traço, só pode usá-lo de novo após um descanso longo.',
+        recurso: { nome: 'Herança Ancestral: Asas', nivel: 5, usos: 1, recarga: 'longo' } }
     },
     escolhas: [{ id: 'ancestral', label: 'Ancestral Dracônico', qtd: 1, opcoes: [
       'Azul — Elétrico (Cromático)', 'Branco — Frio (Cromático)', 'Preto — Ácido (Cromático)', 'Verde — Veneno (Cromático)', 'Vermelho — Ígneo (Cromático)',
@@ -330,7 +358,8 @@ window.RACAS = [
       'Ametista — Energia (Gema)', 'Cristal — Radiante (Gema)', 'Esmeralda — Psíquico (Gema)', 'Safira — Trovejante (Gema)', 'Topázio — Necrótico (Gema)'] }],
     tracos: [
       { nome: 'Idade', texto: 'Maturidade aos 35, vivem cerca de 300 anos. De 1,80 a 2 m.' },
-      { nome: 'Arma de Sopro', texto: 'Substitui um ataque da ação de Ataque: cone de 4,5 m, salvaguarda de Des (CD 8 + Con + prof), 1d10 do tipo do ancestral (metade no sucesso). 2d10 no 5º, 3d10 no 11º, 4d10 no 17º. Usos = bônus de proficiência por descanso longo.' },
+      { nome: 'Arma de Sopro', texto: 'Substitui um ataque da ação de Ataque: cone de 4,5 m, salvaguarda de Des (CD 8 + Con + prof), 1d10 do tipo do ancestral (metade no sucesso). 2d10 no 5º, 3d10 no 11º, 4d10 no 17º. Usos = bônus de proficiência por descanso longo.',
+        recurso: { usos: 'pb', recarga: 'longo', dado: { 1: '1d10', 5: '2d10', 11: '3d10', 17: '4d10' } } },
       { nome: 'Resistência a Dano', texto: 'Resistência ao tipo de dano do ancestral.' },
       { nome: 'Herança Ancestral', texto: 'Cromático: 5º nível, ação, imunidade ao tipo por 1 min (1x/descanso longo). Metálico: 5º nível, sopro alternativo Debilitante (Con ou incapacitado) ou de Repulsão (For ou empurrado 6 m e caído). Gema: 5º nível, ação bônus, asas espectrais com voo por 1 min (1x/descanso longo).' }
     ]
@@ -361,7 +390,8 @@ window.RACAS = [
     tracos: [
       { nome: 'Idade', texto: 'Adulto aos 14, raramente passa dos 75.' },
       { nome: 'Ameaçador', texto: 'Proficiência em Intimidação.' },
-      { nome: 'Persistência Inabalável', texto: 'Ao cair a 0 PV sem morrer, fica com 1 PV. 1x por descanso longo.' },
+      { nome: 'Persistência Inabalável', texto: 'Ao cair a 0 PV sem morrer, fica com 1 PV. 1x por descanso longo.',
+        recurso: { usos: 1, recarga: 'longo' } },
       { nome: 'Ataques Selvagens', texto: 'Em crítico corpo-a-corpo com arma, rola um dado de dano extra.' }
     ]
   },
@@ -385,7 +415,8 @@ window.RACAS = [
       { nome: 'Mordida', texto: 'Arma natural: 1d6 + For perfurante.' },
       { nome: 'Prender a Respiração', texto: 'Até 15 minutos.' },
       { nome: 'Armadura Natural', texto: 'Sem armadura, CA 13 + Des. Escudo se aplica.' },
-      { nome: 'Mandíbulas Famintas', texto: 'Ação bônus: mordida especial; se acertar, PV temporários = mod. Con (mín. 1). Usos = bônus de proficiência por descanso curto ou longo.' },
+      { nome: 'Mandíbulas Famintas', texto: 'Ação bônus: mordida especial; se acertar, PV temporários = mod. Con (mín. 1). Usos = bônus de proficiência por descanso curto ou longo.',
+        recurso: { usos: 'pb', recarga: 'curto' } },
       { nome: 'Camuflagem', texto: 'Pode se esconder levemente obscurecido.' }
     ]
   },
@@ -398,17 +429,20 @@ window.RACAS = [
       { id: 'cria-do-caos', nome: 'Cria do Caos', asiEscolha: [{ valor: 1, qtd: 1, de: 'qualquer' }],
         tracos: [
           { nome: 'Resistência Caótica', texto: 'Ao fim de cada descanso longo, role 1d4: 1 Ígneo, 2 Frio, 3 Energia, 4 Psíquico. Ganha resistência a esse tipo até o próximo descanso longo.' },
-          { nome: 'Legado do Caos', texto: 'A cada descanso longo, rola truque (1º nível), magia de 1º (3º nível, conjurada como 2º círculo) e de 2º (5º nível) na tabela do Legado do Caos. Habilidade: Carisma.' }
+          { nome: 'Legado do Caos', texto: 'A cada descanso longo, rola truque (1º nível), magia de 1º (3º nível, conjurada como 2º círculo) e de 2º (5º nível) na tabela do Legado do Caos. Habilidade: Carisma.',
+            recurso: [{ nome: 'Legado do Caos: magia de 1º círculo', nivel: 3, usos: 1, recarga: 'longo' }, { nome: 'Legado do Caos: magia de 2º círculo', nivel: 5, usos: 1, recarga: 'longo' }] }
         ] },
       { id: 'sangue-de-uro', nome: 'Sangue de Uro', asi: { int: 1 },
         tracos: [
           { nome: 'Resistência Erma', texto: 'Resistência a dano ígneo.' },
-          { nome: 'Legado Infernal', texto: 'Truque Taumaturgia. 3º nível: Repreensão Infernal (2º círculo) 1x; 5º nível: Esfera Flamejante 1x. Recupera em descanso longo. Habilidade: Inteligência.' }
+          { nome: 'Legado Infernal', texto: 'Truque Taumaturgia. 3º nível: Repreensão Infernal (2º círculo) 1x; 5º nível: Esfera Flamejante 1x. Recupera em descanso longo. Habilidade: Inteligência.',
+            recurso: [{ nome: 'Legado Infernal: Repreensão Infernal', nivel: 3, usos: 1, recarga: 'longo' }, { nome: 'Legado Infernal: Esfera Flamejante', nivel: 5, usos: 1, recarga: 'longo' }] }
         ] },
       { id: 'andarilho-abismo', nome: 'Andarilho do Abismo', asi: { con: 1 }, pvMetadeNivel: true,
         tracos: [
           { nome: 'Resistência Abissal', texto: 'PV máximos aumentam em metade do nível (arred. para cima); toda manhã recebe essa quantidade em PV temporários.' },
-          { nome: 'Legado do Abismo', texto: 'Truque Toque Arrepiante. 3º nível: Destruição Cauterizante (2º círculo) 1x; 5º nível: Marca da Punição 1x. Habilidade: Inteligência ou Carisma (a maior).' }
+          { nome: 'Legado do Abismo', texto: 'Truque Toque Arrepiante. 3º nível: Destruição Cauterizante (2º círculo) 1x; 5º nível: Marca da Punição 1x. Recupera em descanso longo. Habilidade: Inteligência ou Carisma (a maior).',
+            recurso: [{ nome: 'Legado do Abismo: Destruição Cauterizante', nivel: 3, usos: 1, recarga: 'longo' }, { nome: 'Legado do Abismo: Marca da Punição', nivel: 5, usos: 1, recarga: 'longo' }] }
         ] }
     ]
   },
@@ -439,4 +473,16 @@ window.RACAS = [
   Object.entries(md.dragoes).forEach(([tipo, d]) => d.cores.forEach(([cor, dano]) => {
     md.detalhesEscolhas[`${cor} — ${dano} (${tipo})`] = `Arma de Sopro causa dano ${dano.toLowerCase()}; resistência a dano ${dano.toLowerCase()}. Herança Ancestral (${tipo}): ${d.heranca}`;
   }));
+  // Recurso da Herança Ancestral (Cromático e Gema; a do Metálico usa os usos da Arma de Sopro).
+  md.recursosEscolhas = {};
+  Object.entries(md.dragoes).forEach(([tipo, d]) => d.recurso && d.cores.forEach(([cor, dano]) => {
+    md.recursosEscolhas[`${cor} — ${dano} (${tipo})`] = { ...d.recurso, texto: d.heranca };
+  }));
+})();
+
+// Meio-Elfo: a característica de sub-raça de elfo escolhida em Pais Élficos dá os mesmos usos que no elfo.
+(() => {
+  const elfo = window.RACAS.find(r => r.id === 'elfo'), me = window.RACAS.find(r => r.id === 'meio-elfo');
+  const doElfo = (sub, nome) => { const t = elfo.subracas.find(s => s.id === sub).tracos.find(x => x.nome === nome); return [].concat(t.recurso).map(q => ({ ...q, texto: t.texto })); };
+  me.recursosEscolhas = { 'Lua — Bênção Lunar': doElfo('lua', 'Bênção Lunar'), 'Profundezas — Magia das Profundezas': doElfo('profundezas', 'Magia das Profundezas') };
 })();

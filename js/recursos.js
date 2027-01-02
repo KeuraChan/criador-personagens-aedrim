@@ -10,12 +10,14 @@
  *   2. O resto sai do texto da característica: "um número de vezes igual ao seu bônus de proficiência...",
  *      "não pode usá-la de novo até terminar um descanso curto ou longo".
  *   3. FORA lista as que falam de descanso, mas não têm usos para contar.
+ *   4. Raças e talentos: os usos vêm descritos em dados (campo "recurso" dos traços em js/data/races.js e a
+ *      tabela TALENTOS daqui), porque os textos de Aedrim não seguem uma frase fixa.
  *
  * Cada recurso: { nome, max, curto, longo, dado, texto }
  *   curto / longo = o que o descanso devolve: 'tudo', 'metade', '4' (soma 4), '=1' (volta a ser 1) ou '' (nada).
  *   Quem volta num descanso curto também volta no longo; por isso curto:'tudo' dispensa o longo.
  *
- * Exposto como window.Recursos = { daClasse, junta }.
+ * Exposto como window.Recursos = { daClasse, daRaca, dosTalentos, junta }.
  */
 window.Recursos = (function () {
   const porNivel = (tab, n) => Object.entries(tab).reduce((v, [k, q]) => n >= Number(k) ? q : v, 0);
@@ -124,6 +126,84 @@ window.Recursos = (function () {
     return [...r.values()];
   }
 
+  /**
+   * Recurso descrito em dados (traços de raça em js/data/races.js e TALENTOS abaixo): { nome?, usos, min?, recarga, nivel?, dado?, texto? }.
+   * usos: número, 'pb' ou atributo ('int', 'con'...), que vale o modificador (0 ou menos = sem usos, a não ser que min dê um mínimo).
+   * dado: texto com {pb}, {nivel} ou {for}...{car} trocados pelo número, ou tabela por nível do personagem.
+   */
+  function deDados(q, x, nomePadrao, texto) {
+    if (x.n < (q.nivel || 0)) return null;
+    const usos = typeof q.usos === 'number' ? q.usos : q.usos === 'pb' ? x.pb : Number(x.mod[q.usos]) || 0;
+    const valor = k => k === 'pb' ? x.pb : k === 'nivel' ? x.n : Number(x.mod[k]) || 0;
+    const dado = q.dado && typeof q.dado === 'object' ? porNivel(q.dado, x.n)
+      : String(q.dado || '').replace(/(\+?)\{(\w+)\}/g, (_, mais, k) => { const v = valor(k); return !mais ? String(v) : v === 0 ? '' : v < 0 ? String(v) : '+' + v; });
+    return monta(q.nome || nomePadrao, Math.max(q.min || 0, usos), q.recarga, dado, q.texto || texto);
+  }
+  /**
+   * Opções escolhidas numa escolha de raça, lidas na linha que o site escreve nas características de raça:
+   * "Rótulo: opção1, opção2 — detalhes". Só vale o que é uma opção da lista, para a descrição de uma
+   * opção não contar como escolha de outra.
+   */
+  function escolhidas(texto, e) {
+    const ops = Array.isArray(e.opcoes) ? e.opcoes : [], ini = e.label + ': ', out = [];
+    let resto = (String(texto || '').split(/\r?\n/).map(l => l.trim()).find(l => l.startsWith(ini)) || '').slice(ini.length);
+    while (resto) {
+      const op = ops.filter(o => resto.startsWith(o)).sort((a, b) => b.length - a.length)[0]; if (!op) break;
+      out.push(op); resto = resto.slice(op.length);
+      if (!resto.startsWith(', ')) break; resto = resto.slice(2);
+    }
+    return out;
+  }
+  /**
+   * Recursos da raça e da sub-raça: os traços com "recurso" e as opções escolhidas que têm recurso (recursosEscolhas).
+   * @param {{ nivel: number, mod: object, pb: number, raca: object, subraca?: object, texto: string }} o
+   *   texto = características de raça da ficha, onde estão as opções escolhidas.
+   */
+  function daRaca(o) {
+    const r = o.raca; if (!r) return [];
+    const x = { n: o.nivel, mod: o.mod, pb: o.pb }, lista = [], rec = r.recursosEscolhas || {};
+    const poe = (spec, nome, texto) => [].concat(spec || []).forEach(q => { const z = deDados(q, x, nome, texto); if (z) lista.push(z); });
+    [...(r.tracos || []), ...(o.subraca?.tracos || [])].forEach(tr => poe(tr.recurso, tr.nome, tr.texto));
+    [...(r.escolhas || []), ...(o.subraca?.escolhas || [])].forEach(e => escolhidas(o.texto, e)
+      .forEach(op => { if (rec[op]) poe(rec[op], op, (r.detalhesEscolhas || {})[op] || ''); }));
+    return lista;
+  }
+  /**
+   * Talentos com usos próprios. Os que dão magias escolhidas no site (Iniciado em Magia, Tocado pelas Fadas...) contam
+   * os usos nas conjurações secundárias; aqui ficam as magias fixas do talento, uma por recurso.
+   */
+  const magia = (talento, nomes, recarga = 'longo') => nomes.map(m => ({ nome: talento + ': ' + m, usos: 1, recarga }));
+  const TALENTOS = {
+    'Sortudo': { nome: 'Pontos de Sorte', usos: 3, recarga: 'longo', dado: '1d20' },
+    'Adepto Marcial': { nome: 'Dado de Superioridade (Adepto Marcial)', usos: 1, recarga: 'curto', dado: '1d6' },
+    'Adepto da Metamagia': { nome: 'Pontos de Feitiçaria (Adepto da Metamagia)', usos: 2, recarga: 'longo' },
+    'Chef': { nome: 'Petiscos do Chef', usos: 'pb', recarga: 'longo' },
+    'Desvanecer': { usos: 1, recarga: 'curto' },
+    'Fúria Órquica': { usos: 1, recarga: 'curto' },
+    'Segunda Chance': { usos: 1, recarga: 'curto' },
+    'Telepático': magia('Telepático', ['Detectar Pensamentos']),
+    'Teletransporte Feérico': magia('Teletransporte Feérico', ['Passo Nebuloso'], 'curto'),
+    'Alta Magia Drow': magia('Alta Magia Drow', ['Levitação', 'Dissipar Magia']),
+    'Magia do Elfo da Floresta': magia('Magia do Elfo da Floresta', ['Passos Largos', 'Passos sem Pegadas']),
+    'Magia Svirfneblin': magia('Magia Svirfneblin', ['Cegueira/Surdez', 'Nublar', 'Disfarçar-se'])
+  };
+  /**
+   * Recursos dos talentos que a ficha tem. O site escreve cada talento numa linha das características de talentos
+   * ("Talento: Sortudo: ..." ou "Sortudo (Talento): ..."), então é ali que eles são procurados.
+   * @param {{ nivel: number, mod: object, pb: number, texto: string }} o
+   */
+  function dosTalentos(o) {
+    const x = { n: o.nivel, mod: o.mod, pb: o.pb }, linhas = String(o.texto || '').split(/\r?\n/), lista = [];
+    Object.entries(TALENTOS).forEach(([nome, spec]) => {
+      const re = new RegExp('^\\s*(?:Talento:\\s*)?' + nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s*[(:]|\\s*$)');
+      const i = linhas.findIndex(l => re.test(l)); if (i < 0) return;
+      // A descrição do recurso é o parágrafo do talento inteiro (os itens "•" vêm nas linhas de baixo).
+      const fim = linhas.findIndex((l, k) => k > i && !l.trim()), texto = linhas.slice(i, fim < 0 ? linhas.length : fim).join('\n').replace(/^\s*Talento:\s*/, '');
+      [].concat(spec).forEach(q => { const z = deDados(q, x, nome, texto); if (z) lista.push(z); });
+    });
+    return lista;
+  }
+
   /** Junta as listas de uma multiclasse. Mesmo recurso em duas classes (Canalizar Divindade) não soma: vale o maior. */
   function junta(listas) {
     const r = new Map();
@@ -131,5 +211,5 @@ window.Recursos = (function () {
     return [...r.values()];
   }
 
-  return { daClasse, junta };
+  return { daClasse, daRaca, dosTalentos, junta };
 })();
