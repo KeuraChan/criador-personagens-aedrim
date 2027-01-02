@@ -2,6 +2,11 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.15
+- Recursos de raças e talentos na aba "Dados de vida e recursos" e nos dois XMLs do Firecast (pedido de Keura), com os usos, o descanso em que voltam e o dado que rola ao gastar. Raças: Arma de Sopro e Herança Ancestral (Cromático e Gema) do Meio-Dragão, Pele de Pedra do Golias, Fúria dos Pequenos do Goblin, Preservar Honra e Táticas de Combate do Hobgoblin, Toque de Cura, Revelação Celestial, Asas Celestes e Asas Negras do Meio-Celestial, Persistência Inabalável do Meio-Orc, Mandíbulas Famintas do Lacertílio, Conserto do Constructo, Ecos do Passado do Eco, as magias de Anão do Subterrâneo, Elfo da Lua, Elfo das Profundezas e Sangue de Fogo, Rugido Intimidador e Mandíbula Afiada do Felindrum, e a Bênção Lunar e a Magia das Profundezas escolhidas nos Pais Élficos do Meio-Elfo.
+- Talentos: Sortudo, Adepto Marcial, Adepto da Metamagia, Chef, Desvanecer, Fúria Órquica, Segunda Chance, e as magias fixas de Telepático, Teletransporte Feérico, Alta Magia Drow, Magia Svirfneblin e Magia do Elfo da Floresta. Os que começam no 3º ou no 5º nível aparecem sozinhos no LVL UP.
+- Textos ajustados por Keura: Conserto (usos iguais ao bônus de proficiência por descanso longo, 2d8 + nível) e, no Hobgoblin, Preservar Honra e Táticas de Combate (modificador de Inteligência, mínimo 1, voltam no descanso curto).
+
 ## 1.1.14
 - Recursos de classe conferidos em todas as classes e subclasses (pedido de Keura). Entraram os que faltavam: Intervenção Divina do Clérigo (volta no descanso longo e rola o d100; no 20º nível só volta em 7 dias, então o descanso não devolve), Aura Sagrada do Juramento de Devoção (o texto estava sem a frase do uso por descanso longo), Presságio Cósmico do Círculo das Estrelas, Um com a Palavra da Ordem dos Escribas, e Movimento Telecinético e Recuperar Energia Psiônica do Guerreiro Psiônico e da Lâmina da Alma.
 - Corrigidos: O Terceiro Olho (Adivinhação) volta também no descanso curto; Maestria Química (Alquimista) virou um uso de cada magia; Desejo Limitado (Gênio) não volta sozinho, porque só volta depois de 1d4 descansos longos, e o uso rola o 1d4; Consciência Primal (opcional do Tasha) tem um uso por magia aprendida.
