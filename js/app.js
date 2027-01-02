@@ -2134,13 +2134,22 @@ function guardaRecursos(f, lista) {
     if (c && q.max > c.max) f.recursosExtra[c.nome] = q.max - c.max;
   });
 }
-/** Aplica um descanso na ficha: 'curto' ou 'longo'. */
+/**
+ * Aplica um descanso na ficha: 'curto' ou 'longo'. Igual ao descanso da ficha do Firecast (1.17.0.1): com o longo em
+ * "não muda", o que volta no curto volta inteiro no longo, menos um curto que tira usos ("-1") ou dá um valor exato ("=1"),
+ * que vale igual no longo.
+ */
 function descansar(f, qual) {
   const longo = qual === 'longo', gastos = f.recursosGastos = f.recursosGastos || {};
+  // "2", "1d4", "-1", "-1d4+1": cada parte com o próprio sinal; os dados são rolados.
+  const conta = t => (String(t).replace(/−/g, '-').replace(/\s/g, '').match(/[+-]?[^+-]+/g) || []).reduce((s, p) => {
+    const sinal = p[0] === '-' ? -1 : 1, m = p.replace(/^[+-]/, '').match(/^(\d*)d(\d+)$/i);
+    return s + sinal * (m ? Array.from({ length: Number(m[1]) || 1 }, () => rolarDado(Number(m[2]))).reduce((a, b) => a + b, 0) : Number(p.replace(/^[+-]/, '')) || 0);
+  }, 0);
   recursosDaFicha(f).forEach(q => {
     const regra = (longo && q.longo) || q.curto; if (!regra) return;
-    const resta = q.max - q.gastos, conta = t => String(t).split('+').reduce((s, p) => { const m = p.trim().match(/^(\d*)d(\d+)$/i); return s + (m ? Array.from({ length: Number(m[1]) || 1 }, () => rolarDado(Number(m[2]))).reduce((a, b) => a + b, 0) : Number(p) || 0); }, 0);
-    const novo = regra === 'tudo' || (longo && !q.longo) ? q.max : regra === 'metade' ? resta + Math.floor(q.max / 2) : regra === 'metade+' ? resta + Math.ceil(q.max / 2)
+    const resta = q.max - q.gastos, doCurtoNoLongo = longo && !q.longo && regra[0] !== '=' && !/^\s*[-−]/.test(regra);
+    const novo = regra === 'tudo' || doCurtoNoLongo ? q.max : regra === 'metade' ? resta + Math.floor(q.max / 2) : regra === 'metade+' ? resta + Math.ceil(q.max / 2)
       : regra[0] === '=' ? conta(regra.slice(1)) : resta + conta(regra);
     gastos[q.nome] = q.max - Math.max(0, Math.min(q.max, novo));
   });

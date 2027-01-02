@@ -17,6 +17,7 @@
  *     <ataques><ataque nome="Adaga" ataque="+5" dano="1d4+2" tipo="perfurante"/></ataques>
  *     <recursos><recurso nome="Recuperação Arcana" max="1" gastos="1" longo="tudo" rolar="1d6">descrição</recurso></recursos>
  *                                       (contadores da aba Combate; curto e longo = o que cada descanso devolve: tudo, metade, 4, =1;
+ *                                        sem o atributo = não muda (Desejo Limitado, que volta em 1d4 descansos longos);
  *                                        um número negativo (-1, -1d4) tira usos; proprio="1" = criado pelo jogador na ficha, não pelo site;
  *                                        duracao="10" = turnos no Tracker de Combate ao gastar; concentra="sim" ou "nao" = usa concentração)
  *     <conjuracao classe="Mago" habilidade="int" cd="14" ataque="+6">
