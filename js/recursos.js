@@ -30,9 +30,14 @@ window.Recursos = (function () {
     barbaro: x => [['Fúria', x.n >= 20 ? 0 : porNivel({ 1: 2, 3: 3, 6: 4, 12: 5, 17: 6 }, x.n), 'longo']],
     bardo: x => [['Inspiração de Bardo', um(x.mod.car), x.n >= 5 ? 'curto' : 'longo', '1d' + porNivel({ 1: 6, 5: 8, 10: 10, 15: 12 }, x.n)]],
     bruxo: x => [[11, 6], [13, 7], [15, 8], [17, 9]].map(([n, c]) => [`Arcana Mística (${c}º círculo)`, x.n >= n ? 1 : 0, 'longo', '', `Arcana Mística (${c}º nível)`]),
+    // Intervenção Divina: se a divindade intervém, só volta em 7 dias; se não, no descanso longo. O descanso longo devolve
+    // (é o que acontece quase sempre até o 19º nível) e o uso rola o d100 do pedido. No 20º ela sempre intervém: o descanso não devolve.
     clerigo: x => [['Canalizar Divindade', porNivel({ 2: 1, 6: 2, 18: 3 }, x.n), 'curto'],
-      ['Aproveitar o Poder Divino', porNivel({ 2: 1, 6: 2, 18: 3 }, x.n), 'longo', '', 'Canalizar Divindade: Aproveitar o Poder Divino', true]],
+      ['Aproveitar o Poder Divino', porNivel({ 2: 1, 6: 2, 18: 3 }, x.n), 'longo', '', 'Canalizar Divindade: Aproveitar o Poder Divino', true],
+      ['Intervenção Divina', x.n >= 10 ? 1 : 0, x.n >= 20 ? { longo: '' } : 'longo', x.n >= 20 ? '' : '1d100']],
     druida: x => [['Forma Selvagem', x.n >= 20 ? 0 : porNivel({ 2: 2 }, x.n), 'curto']],
+    // Consciência Primal (opcional do Tasha): cada magia da tabela uma vez por descanso longo, então um uso por magia já aprendida.
+    guardiao: x => [['Consciência Primal', porNivel({ 3: 1, 5: 2, 9: 3, 13: 4, 17: 5 }, x.n), 'longo', '', 'Consciência Primal', true]],
     feiticeiro: x => [['Pontos de Feitiçaria', x.n >= 2 ? x.n : 0, x.n >= 20 ? { curto: '4', longo: 'tudo' } : 'longo', '', 'Fonte de Magia']],
     guerreiro: x => [['Retomar o Fôlego', 1, 'curto', '1d10+' + x.n], ['Surto de Ação', porNivel({ 2: 1, 17: 2 }, x.n), 'curto'],
       ['Indomável', porNivel({ 9: 1, 13: 2, 17: 3 }, x.n), 'longo'], ['Dado de Superioridade (Técnica Superior)', 1, 'curto', '1d6', 'Estilo de Luta: Técnica Superior', true]],
@@ -41,12 +46,24 @@ window.Recursos = (function () {
     paladino: x => [['Sentido Divino', um(1 + x.mod.car), 'longo'], ['Cura pelas Mãos', 5 * x.n, 'longo'], ['Canalizar Divindade', x.n >= 3 ? 1 : 0, 'curto']],
     artifice: x => [['Item Armazenador de Magia', x.n >= 11 ? 2 * um(x.mod.int) : 0, 'longo']]
   };
-  /** O mesmo para características de subclasse, pelo nome da característica (sem o nome da subclasse na frente). */
+  /**
+   * O mesmo para características de subclasse, pelo nome da característica (sem o nome da subclasse na frente).
+   * Uma característica que dá dois recursos devolve a lista dos dois.
+   */
   const SUBCLASSES = {
     'Atletismo Extraordinário': x => /recuperar fôlego se torna 3/.test(x.texto) ? ['Retomar o Fôlego', 3, 'curto', '1d10+' + x.n] : null,
     'Disparo Arcano': x => /munições/.test(x.texto) ? ['Disparo Arcano', um(Math.floor(x.n / 2) + x.mod.int), x.n >= 10 ? { curto: 'metade', longo: 'tudo' } : 'longo'] : ['Disparo Arcano', 2, 'curto'],
     'Superioridade em Combate': x => ['Dados de Superioridade', porNivel({ 3: 4, 7: 5, 15: 6 }, x.n), 'curto', '1d' + porNivel({ 3: 8, 10: 10, 18: 12 }, x.n)],
-    'Poder Psiônico': x => ['Dados de Energia Psiônica', 2 * x.pb, 'longo', '1d' + porNivel({ 3: 6, 5: 8, 11: 10, 17: 12 }, x.n)],
+    // Guerreiro Psiônico e Lâmina da Alma: além dos dados, recuperar 1 dado com ação bônus uma vez por descanso curto.
+    'Poder Psiônico': x => [['Dados de Energia Psiônica', 2 * x.pb, 'longo', '1d' + porNivel({ 3: 6, 5: 8, 11: 10, 17: 12 }, x.n)],
+      ['Recuperar Energia Psiônica', 1, 'curto']],
+    'Presságio Cósmico': x => ['Presságio Cósmico', x.pb, 'longo', '1d6'],
+    // O uso rola quantos descansos longos as magias perdidas ficam sem poder ser conjuradas.
+    'Um com a Palavra': () => ['Um com a Palavra', 1, 'longo', '1d6'],
+    // Só volta depois de 1d4 descansos longos: o descanso não devolve sozinho, e o uso rola o 1d4 para saber quantos.
+    'Desejo Limitado': () => ['Desejo Limitado', 1, { longo: '' }, '1d4'],
+    // Cada uma das duas magias uma vez por descanso longo.
+    'Maestria Química': () => [['Maestria Química: Restauração Maior', 1, 'longo'], ['Maestria Química: Cura Completa', 1, 'longo']],
     'Espírito de Luta': () => ['Espírito de Luta', 3, 'longo'],
     'Entalhador de Runas': x => ['Runas', porNivel({ 3: 2, 7: 3, 10: 4, 15: 5 }, x.n) * (x.n >= 15 ? 2 : 1), 'curto'],
     'Luz Curativa': x => ['Luz Curativa', 1 + x.n, 'longo', '1d6'],
@@ -59,7 +76,7 @@ window.Recursos = (function () {
     'Tranquilidade': () => null
   };
   /** Falam de descanso ou de usos, mas não gastam uso próprio (ou o uso já está em outro recurso). */
-  const FORA = /^(Fúria Implacável|Canção do Descanso|Conjuração|Espaços De Magia|Infundir Item|Ler Pensamentos|Canalizar Divindade: .*|Resiliência (Abissal|Celestial)|Sobrecanalizar|Restauração Feiticeira|Fonte de (Inspiração|Magia)|Conjuração Flexível.*|Olhar Hipnótico|Charme Instintivo|Mestre das Runas|Arma (Dedicada|de Fogo Arcana)|Bastião da Lei|Presa do Matador|Guerreiro Amaldiçoado|Ira do Gênio|Receptáculo Santuário|Emissário da Redenção|Um com a Palavra|Mestre Escrivão|Vínculo com Arma|Alma Bestial|Presságio Maior|Presságio Cósmico|Bênção da Forja|Defensor de Aço|Companheiro.*|Lar de Luar e Sombra|Mapa Estelar.*Forma|Disparo Sempre Pronto|Mestre Transmutador|Sussurros Psíquicos|Sussurros dos Mortos|Amigo da Morte|Fórmulas de Truques|A Ferramenta Certa.*|Movimento Telecinético|Magia do Andarilho Feérico|Defesa Sem Armadura|Fluxo de Chi|Chi|Arcana Mística)$/;
+  const FORA = /^(Fúria Implacável|Canção do Descanso|Conjuração|Espaços De Magia|Infundir Item|Ler Pensamentos|Canalizar Divindade: .*|Resiliência (Abissal|Celestial)|Sobrecanalizar|Restauração Feiticeira|Fonte de (Inspiração|Magia)|Conjuração Flexível.*|Olhar Hipnótico|Charme Instintivo|Mestre das Runas|Arma (Dedicada|de Fogo Arcana)|Bastião da Lei|Presa do Matador|Guerreiro Amaldiçoado|Ira do Gênio|Receptáculo Santuário|Emissário da Redenção|Mestre Escrivão|Vínculo com Arma|Alma Bestial|Presságio Maior|Bênção da Forja|Defensor de Aço|Companheiro.*|Lar de Luar e Sombra|Mapa Estelar.*Forma|Disparo Sempre Pronto|Mestre Transmutador|Sussurros Psíquicos|Sussurros dos Mortos|Amigo da Morte|Fórmulas de Truques|A Ferramenta Certa.*|Magia do Andarilho Feérico|Defesa Sem Armadura|Fluxo de Chi|Chi|Arcana Mística)$/;
 
   const HAB = { força: 'for', destreza: 'des', constituição: 'con', inteligência: 'int', sabedoria: 'sab', carisma: 'car' };
   /** "Alquimista: Reagentes Restauradores (x)" → "Reagentes Restauradores"; "Perseverança Do Caçador" → "Perseverança do Caçador". */
@@ -72,7 +89,8 @@ window.Recursos = (function () {
     const frase = t.split(/(?<=\.)\s/).find(s => /descanso/.test(s) && !/\b(nela|nele|nessa criatura|nesse atacante|recebê-lo)\b/.test(s)
       && (/recuper(a|ando|e)\b/.test(s) && /usos|dados|capacidade/.test(s) || /(não pode|só pode|precisa|deve).*(até|terminar|após|antes)/.test(s) || /Uso: 1 por descanso|gastos são restaurados/.test(s)));
     if (!frase) return null;
-    const recarga = /descanso curto/.test(frase) ? 'curto' : 'longo';
+    // "Até terminar um descanso", sem dizer qual, vale para os dois (no Livro do Jogador, "finish a rest" = curto ou longo).
+    const recarga = /descanso curto/.test(frase) || (/\bdescanso\b/.test(frase) && !/descanso longo/.test(frase)) ? 'curto' : 'longo';
     const q = t.match(/número de vezes(?: por dia)? igual a(?:o)?\s+(1 \+ )?(?:o )?seu (?:modificador de (Força|Destreza|Constituição|Inteligência|Sabedoria|Carisma)|bônus de proficiência)/i);
     const max = q ? um((q[1] ? 1 : 0) + (q[2] ? x.mod[HAB[q[2].toLowerCase()]] : x.pb)) : 1;
     return { max, recarga };
@@ -96,7 +114,7 @@ window.Recursos = (function () {
     });
     const le = (f, prefixo) => {
       const nome = limpa(f.nome, prefixo);
-      if (prefixo && SUBCLASSES[nome]) { const s = SUBCLASSES[nome]({ ...x, texto: f.texto }); if (s) poe(monta(s[0], s[1], s[2], s[3], f.texto)); return; }
+      if (prefixo && SUBCLASSES[nome]) { const s = SUBCLASSES[nome]({ ...x, texto: f.texto }); if (s) (Array.isArray(s[0]) ? s : [s]).forEach(q => poe(monta(q[0], q[1], q[2], q[3], f.texto))); return; }
       if (FORA.test(nome) || doLivro.has(nome) || doLivro.has(f.nome)) return;
       const u = doTexto(f.texto, x);
       if (u) poe(monta(nome, u.max, u.recarga, '', f.texto));
