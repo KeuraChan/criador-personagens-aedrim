@@ -770,10 +770,14 @@ local function recarrega(sheet, c, regra, valor)
 	if regra == "Completa" then c.valCur = max;
 	elseif regra == "Recupera Metade (⌃)" then c.valCur = math.min(max, atual + math.ceil(max / 2));
 	elseif regra == "Recupera Metade (⌄)" then c.valCur = math.min(max, atual + math.floor(max / 2));
-	elseif (regra == "Muda em" and atual < max) or regra == "Muda para" then
-		local conta = common.interpreta(c, tostring(valor or ""));
+	elseif regra == "Muda em" or regra == "Muda para" then
+		local conta = common.interpreta(c, (tostring(valor or ""):gsub("−", "-")));
+		local perde = conta:sub(1, 1) == "-"; -- "-1" e "-1d4" tiram usos
+		if regra == "Muda em" and atual >= max and not perde then return; end; -- já está cheio
 		local function aplica(n) c.valCur = math.max(0, math.min(max, regra == "Muda em" and atual + n or n)); end;
-		if tonumber(conta) then aplica(int(conta)); elseif not vazio(conta) then rola(sheet, conta, c.name or "Contador", aplica); end;
+		if tonumber(conta) then aplica(int(conta));
+		elseif conta:match("^%-%d*[dD]%d+$") then rola(sheet, conta:sub(2), c.name or "Contador", function(n) aplica(-n); end); -- rola 1d4 e subtrai
+		elseif not vazio(conta) then rola(sheet, (perde and "0" or "") .. conta, c.name or "Contador", aplica); end;
 	end;
 end;
 
@@ -842,8 +846,10 @@ function Aedrim.aplicaDescansoLongo(sheet)
 	local dados = devolveDadosVida(sheet);
 	for _, c in ipairs(NDB.getChildNodes(sheet.contadores)) do
 		if vazio(c[LONGO]) or c[LONGO] == "Não Muda" then
-			-- O que volta num descanso curto também volta num longo.
-			if not vazio(c[CURTO]) and c[CURTO] ~= "Não Muda" then c.valCur = int(c.valMax); end;
+			-- O que volta num descanso curto também volta num longo, inteiro. Se o curto tira usos ou dá um valor exato, o longo faz igual.
+			local curto, valor = c[CURTO], tostring(c[CURTO .. "2"] or "");
+			if curto == "Muda para" or curto == "Muda em" and (valor:find("^%s*%-") or valor:find("^%s*−")) then recarrega(sheet, c, curto, valor);
+			elseif not vazio(curto) and curto ~= "Não Muda" then c.valCur = int(c.valMax); end;
 		else
 			recarrega(sheet, c, c[LONGO], c[LONGO .. "2"]);
 		end;

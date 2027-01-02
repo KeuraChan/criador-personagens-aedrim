@@ -492,6 +492,18 @@ confere('curto recarrega', rec(), 'Recuperação Arcana 1/1s; Retomar o Fôlego 
 faz('Aedrim.aplicaDescansoLongo(Z)'); confere('longo devolve metade', (gastos(), 'recuperou 4d10 em dados de vida' in ev('CHAT[#CHAT]'), 'Sentido Divino 4/4s' in rec()), ('0,2', True, True))
 faz('Aedrim.aplicaDescansoLongo(Z)'); confere('o resto no seguinte', gastos(), '0,0')
 faz('Z.DadosDeVida="1d8"; Z.dadosVidaGastos.d8="1"', 'Aedrim.aplicaDescansoLongo(Z)'); confere('nível 1 devolve um', ev('Z.dadosVidaGastos.d8'), '0')
+# "Muda em" e "Muda para" nos descansos, também com número negativo
+def descansa(regra, valor, usos, longo=False, dado=None):
+    campo = 'Longo' if longo == 'longo' else 'Curto'
+    L.execute(f"""MD=NDB.newMemNodeDatabase(); MD.PVMax=10; MD.contadores={{}}; MC1=NDB.createChildNode(MD.contadores,"item"); Aedrim.novoRecurso(MC1); MC1.name="Teste"; MC1.valMax=5; MC1.valCur={usos}
+      MC1["resetsDescanso Curto"]="Não Muda"; MC1["resetsDescanso Longo"]="Não Muda"; MC1["resetsDescanso {campo}"]="{regra}"; MC1["resetsDescanso {campo}2"]="{valor}" """)
+    faz('Aedrim.aplicaDescansoLongo(MD)' if longo else 'Aedrim.descansoCurto(MD)', dados=[dado] if dado else ())
+    return (ev('MC1.valCur'), ev('ROLAGENS[#ROLAGENS]').split(' | ')[0]) if dado else ev('MC1.valCur')
+for valor, usos, quer in (('-1', 5, 4), ('-1', 2, 1), ('-1', 0, 0), ('-7', 5, 0), ('−2', 5, 3), ('2', 1, 3), ('2', 4, 5), ('2', 5, 5)):
+    confere(f'muda em {valor} com {usos}', descansa('Muda em', valor, usos), quer); confere(f'no longo, muda em {valor} com {usos}', descansa('Muda em', valor, usos, 'longo'), quer)
+confere('muda em com dados', (descansa('Muda em', '1d4', 1, dado=3), descansa('Muda em', '-1d4', 5, dado=3), descansa('Muda em', '-1d4+1', 5, dado=-2)), ((4, '1d4'), (2, '1d4'), (3, '0-1d4+1')))
+confere('muda para', (descansa('Muda para', '2', 5), descansa('Muda para', '0', 5, 'longo')), (2, 0))
+confere('o curto que tira também tira no longo; o que devolve enche', (descansa('Muda em', '-1', 5, True), descansa('Muda para', '0', 5, True), descansa('Muda em', '2', 1, True), descansa('Completa', '', 1, True)), (4, 0, 5, 5))
 # recursos: Atualizar guarda o gasto e o contador do jogador, e tira o de uma classe que saiu
 poexml(xml4); L.execute('C5=NDB.createChildNode(Z.contadores,"item"); Aedrim.novoRecurso(C5); C5.name="Flechas"; C5.valMax=20; C5.valCur=12; for _,c in ipairs(NDB.getChildNodes(Z.contadores)) do if c.name=="Cura pelas Mãos" then c.valCur=1 end end; Z.dadosVidaGastos.d6="4"')
 semfolego = re.sub(r'\s*<recurso nome="Retomar o Fôlego".*?</recurso>', '', xml4, flags=re.S).replace('nome="Cura pelas Mãos" max="5"', 'nome="Cura pelas Mãos" max="10"')
