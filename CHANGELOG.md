@@ -2,6 +2,11 @@
 
 Versões do Criador de Personagens de Aedrim. A versão 1.0.0 é a publicação inicial; cada envio para a `main` soma 1 ao último número.
 
+## 1.1.14
+- Recursos de classe conferidos em todas as classes e subclasses (pedido de Keura). Entraram os que faltavam: Intervenção Divina do Clérigo (volta no descanso longo e rola o d100; no 20º nível só volta em 7 dias, então o descanso não devolve), Aura Sagrada do Juramento de Devoção (o texto estava sem a frase do uso por descanso longo), Presságio Cósmico do Círculo das Estrelas, Um com a Palavra da Ordem dos Escribas, e Movimento Telecinético e Recuperar Energia Psiônica do Guerreiro Psiônico e da Lâmina da Alma.
+- Corrigidos: O Terceiro Olho (Adivinhação) volta também no descanso curto; Maestria Química (Alquimista) virou um uso de cada magia; Desejo Limitado (Gênio) não volta sozinho, porque só volta depois de 1d4 descansos longos, e o uso rola o 1d4; Consciência Primal (opcional do Tasha) tem um uso por magia aprendida.
+- Botões de descanso do site iguais aos da ficha do Firecast 1.17.0.1: com o longo em "Não muda", um curto "=1" ou negativo vale também no longo, e "-1d4" é rolado.
+
 ## 1.1.13
 - Ficha do Firecast 1.17.0.1 (1.16.2 a 1.17.0.1): o botão − do recurso rola os dados dele; recurso com duração (em turnos) e concentração, que vão ao Tracker de Combate e ao campo Concentração; "Muda em" com valor negativo tira usos no descanso.
 - O XML da Ficha de Aedrim guarda e devolve a duração e a concentração dos recursos (atributos duracao e concentra), tanto dos recursos de classe quanto dos criados na ficha.
