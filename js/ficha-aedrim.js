@@ -17,7 +17,8 @@
  *     <ataques><ataque nome="Adaga" ataque="+5" dano="1d4+2" tipo="perfurante"/></ataques>
  *     <recursos><recurso nome="Recuperação Arcana" max="1" gastos="1" longo="tudo" rolar="1d6">descrição</recurso></recursos>
  *                                       (contadores da aba Combate; curto e longo = o que cada descanso devolve: tudo, metade, 4, =1;
- *                                        proprio="1" = criado pelo jogador na ficha, não pelo site)
+ *                                        um número negativo (-1, -1d4) tira usos; proprio="1" = criado pelo jogador na ficha, não pelo site;
+ *                                        duracao="10" = turnos no Tracker de Combate ao gastar; concentra="sim" ou "nao" = usa concentração)
  *     <conjuracao classe="Mago" habilidade="int" cd="14" ataque="+6">
  *       <espacos circulo="1" total="4" gastos="1"/>
  *       <pacto total="2" nivel="3" gastos="1"/>                    (Magia de Pacto do Bruxo, fora dos espaços comuns)
@@ -40,6 +41,8 @@
  * são os dados que entram no 5º, no 11º e no 17º nível do personagem; aCada="3,5,7" lista os círculos em que os dados mudam.
  *
  * A ficha 1.12.0 somou <tesouros> e <carga>, opcionais e ainda na versão 4. O site só guarda e devolve.
+ * A ficha 1.17.0 somou "duracao" e "concentra" aos recursos, opcionais e ainda na versão 4. O site só guarda e devolve;
+ * sem valor, o atributo não vai no arquivo e a ficha mantém o que tem.
  *
  * O outro lado da conversa é firecast/ficha-aedrim/xml-aedrim.lua. Mudou um nome aqui, mude lá também.
  *
@@ -90,7 +93,8 @@ window.FichaAedrim = (function () {
         semArmadura: d.semArmadura ? 1 : '', furtividade: d.furtDesv ? 'desvantagem' : '' }))),
       bloco('ataques', String(f.ataques || '').split('\n').filter(l => l.trim()).map(l => el('ataque', U.lerAtaque(l)))),
       bloco('recursos', (extra.recursos || []).map(q => el('recurso', { nome: q.nome, max: q.max, gastos: q.gastos || 0, curto: q.curto, longo: q.longo,
-        rolar: q.dado, proprio: q.proprio ? 1 : '' }, txt(q.texto)))),
+        rolar: q.dado, duracao: Number(q.duracao) > 0 ? Math.floor(Number(q.duracao)) : '', concentra: ['sim', 'nao'].includes(q.concentra) ? q.concentra : '',
+        proprio: q.proprio ? 1 : '' }, txt(q.texto)))),
       bloco('conjuracao', [
         ...(extra.espacos || []).map((q, i) => q ? el('espacos', { circulo: i + 1, total: q, gastos: (extra.gastos || {})[i + 1] || 0 }) : '').filter(Boolean),
         ...(extra.pacto ? [el('pacto', extra.pacto)] : []),
@@ -162,7 +166,9 @@ window.FichaAedrim = (function () {
       peso: a(e, 'peso'), emUso: a(e, 'emUso') === '1', semArmadura: a(e, 'semArmadura') === '1', furtDesv: a(e, 'furtividade') === 'desvantagem' }));
     if (versao >= 4) {
       ficha.dadosVidaGastos = U.lerDados(a(c, 'dadosVidaGastos'));
-      ficha.recursos = todos(um(r, 'recursos'), 'recurso').map(e => ({ nome: a(e, 'nome').trim(), max: num(a(e, 'max')), gastos: num(a(e, 'gastos')), curto: a(e, 'curto'), longo: a(e, 'longo'), dado: a(e, 'rolar'), proprio: a(e, 'proprio') === '1', texto: e.textContent }));
+      ficha.recursos = todos(um(r, 'recursos'), 'recurso').map(e => ({ nome: a(e, 'nome').trim(), max: num(a(e, 'max')), gastos: num(a(e, 'gastos')), curto: a(e, 'curto'), longo: a(e, 'longo'), dado: a(e, 'rolar'), proprio: a(e, 'proprio') === '1', texto: e.textContent,
+        // da ficha 1.17.0: só entram quando vêm no arquivo
+        ...(num(a(e, 'duracao')) > 0 ? { duracao: num(a(e, 'duracao')) } : {}), ...(['sim', 'nao'].includes(a(e, 'concentra')) ? { concentra: a(e, 'concentra') } : {}) }));
     }
     // Tesouros e carga: textos livres ("5 pp", "12,5"), guardados sem conversão para voltar iguais.
     const ts = um(r, 'tesouros'), cg = um(r, 'carga');
